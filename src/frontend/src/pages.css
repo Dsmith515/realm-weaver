@@ -864,6 +864,59 @@ textarea {
   overflow: auto;
 }
 
+/* Supplies and "Add more" */
+.supplies-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.self-add-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.self-add-row__name {
+  flex: 1 1 14rem;
+  display: flex;
+  flex-direction: column; /* description sits under the name */
+}
+
+.self-add-row__controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: auto; /* push the controls to the right */
+}
+
+.self-add-row__controls input[type='number'] {
+  width: 3.5rem;
+  text-align: center;
+}
+
+.self-add-row__owned {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.supply-group + .supply-group {
+  margin-top: 1rem;
+}
+
+/* A heading with an icon, centred in a modal. */
+.modal-title {
+  display: flex;
+  justify-content: center; /* centre along the row */
+  align-items: flex-end;   /* line up the bottoms of the icon and the text */
+  gap: 0.5rem;
+  margin-left: 2rem;       /* matches the 2rem kept clear for the × on the right, so it's truly centred */
+}
+
 /* Keep headings clear of the × button. */
 .modal__body > h2:first-child,
 .modal__body > .tabs:first-child {
