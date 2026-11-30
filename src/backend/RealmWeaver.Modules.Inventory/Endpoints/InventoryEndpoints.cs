@@ -98,7 +98,8 @@ internal static class InventoryEndpoints
 
         var component = await catalog.GetComponentAsync(input.ComponentId, cancellationToken);
         var errors = new ValidationErrors();
-        errors.Require(component is { IsArchived: false }, "componentId", $"No component has id '{input.ComponentId}'.");
+        errors.Require(component is not null, "componentId", $"No component has id '{input.ComponentId}'.");
+        errors.Require(component is not { IsArchived: true }, "componentId", "This component is archived and cannot be added to inventory.");
         if (component is not null)
         {
             var maxQuantity = component.IsConsumable ? InventoryLimits.MaxAddQuantity : 1;

@@ -19,7 +19,7 @@ export function ItemModal({ playerId, item, onClose }: ItemModalProps) {
   const { component } = item
   const settings = useSettings()
   // "Add more" only makes sense for consumables the GM lets players add themselves, while self-add is on.
-  const canAddMore = component.isConsumable && component.isPlayerAssignable && (settings.data?.playersCanSelfAssign ?? false)
+  const canAddMore = !component.isArchived && component.isConsumable && component.isPlayerAssignable && (settings.data?.playersCanSelfAssign ?? false)
   return (
     <Modal title={component.name} onClose={onClose}>
       <h2>{component.name}</h2>

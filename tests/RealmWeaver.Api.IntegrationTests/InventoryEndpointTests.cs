@@ -148,6 +148,26 @@ public class InventoryEndpointTests(RealmWeaverApiFactory factory)
     }
 
     [Fact]
+    public async Task Self_add_refuses_an_archived_component_and_says_why()
+    {
+        using var client = factory.CreateClient();
+        await SetSelfAssignAsync(client, true);
+        var player = await CreatePlayerAsync(client);
+        // Player-assignable, so the only reason to refuse it is the archive.
+        var created = await (await client.PostJsonAsync("/api/components", new ComponentInput(
+            ComponentType.Needle, "Test Shelved Needle", Rarity.Common, 1, null, true, Needle: new NeedleDetails(1, "Tin", []))))
+            .ReadJsonAsync<ComponentDto>();
+        await client.DeleteAsync(new Uri($"/api/components/{created.Id}", UriKind.Relative));
+
+        var response = await client.PostJsonAsync($"/api/players/{player.Id}/inventory", new AddInventoryItemInput(created.Id));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.ReadJsonAsync<Problem>();
+        Assert.Contains("archived", Assert.Single(problem.Errors!["componentId"]), StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(0, QuantityOf(await GetInventoryAsync(client, player.Id), created.Id));
+    }
+
+    [Fact]
     public async Task Gm_assign_ignores_the_self_assign_rules()
     {
         using var client = factory.CreateClient();

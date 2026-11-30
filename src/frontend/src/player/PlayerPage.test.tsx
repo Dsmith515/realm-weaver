@@ -169,6 +169,23 @@ describe('Player page', () => {
     await waitFor(() => expect(api.callsTo('POST', `/api/players/${player.id}/inventory`)[0]?.body).toEqual({ componentId: moss.id, quantity: 1 }))
   })
 
+  it('offers no Add more for an owned component the GM has since archived', async () => {
+    const archivedMoss = { ...moss, isArchived: true }
+    fakeApi(routes(true, { 'GET /api/players/:id/inventory': [owned(archivedMoss, 3), owned(wax, 2)] }))
+    const user = userEvent.setup()
+    renderApp('/player')
+
+    // A live consumable shows Add more, so the settings have loaded before the archived one is checked.
+    await user.click(await screen.findByRole('button', { name: 'Open Beastward Wax' }))
+    expect(await within(screen.getByRole('dialog', { name: 'Beastward Wax' })).findByRole('region', { name: 'Add more' })).toBeInTheDocument()
+    await user.click(within(screen.getByRole('dialog', { name: 'Beastward Wax' })).getByRole('button', { name: 'Close dialog' }))
+
+    await user.click(screen.getByRole('button', { name: 'Open Mossgreen Thread' }))
+    const card = screen.getByRole('dialog', { name: 'Mossgreen Thread' })
+    expect(within(card).queryByRole('region', { name: 'Add more' })).not.toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: 'Add Mossgreen Thread' })).not.toBeInTheDocument()
+  })
+
   it('disables adding when the GM has turned self-assign off', async () => {
     fakeApi(routes(false))
     const user = userEvent.setup()
