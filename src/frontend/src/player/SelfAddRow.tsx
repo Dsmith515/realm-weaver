@@ -1,11 +1,9 @@
 import { useState } from 'react'
 import { errorMessage } from '../api/client'
+import { maxAddQuantity } from '../api/limits'
 import { useSelfAdd } from '../api/queries'
 import type { Component } from '../api/types'
 import { describe } from '../catalog/describe'
-
-/** The most a player can add at once. The API enforces the same limit (InventoryEndpoints.MaxSelfAddQuantity). */
-const maxQuantity = 10
 
 interface SelfAddRowProps {
   playerId: string
@@ -27,8 +25,8 @@ export function SelfAddRow({ playerId, component, enabled, owned, showName = tru
   const [quantity, setQuantity] = useState(1)
   const selfAdd = useSelfAdd(playerId)
   const locked = !enabled || selfAdd.isPending
-  // Keep the amount between 1 and maxQuantity, whether it came from −/+ or was typed.
-  const clamp = (n: number) => Math.min(maxQuantity, Math.max(1, n))
+  // Keep the amount between 1 and maxAddQuantity, whether it came from −/+ or was typed.
+  const clamp = (n: number) => Math.min(maxAddQuantity, Math.max(1, n))
   const change = (by: number) => setQuantity((q) => clamp(q + by))
 
   return (
@@ -49,12 +47,12 @@ export function SelfAddRow({ playerId, component, enabled, owned, showName = tru
             <input
               type="number"
               min={1}
-              max={maxQuantity}
+              max={maxAddQuantity}
               aria-label={`Quantity of ${component.name}`}
               value={quantity}
               onChange={(e) => setQuantity(Number(e.target.value))}
             />
-            <button type="button" aria-label={`More ${component.name}`} disabled={locked || quantity >= maxQuantity} onClick={() => change(1)}>
+            <button type="button" aria-label={`More ${component.name}`} disabled={locked || quantity >= maxAddQuantity} onClick={() => change(1)}>
               +
             </button>
           </>
@@ -66,7 +64,7 @@ export function SelfAddRow({ playerId, component, enabled, owned, showName = tru
           onClick={() =>
             selfAdd.mutate(
               { componentId: component.id, quantity: component.isConsumable ? clamp(quantity) : 1 },
-              // { onSuccess: () => setQuantity(1) },
+              { onSuccess: () => setQuantity(1) },
             )
           }
         >

@@ -115,6 +115,20 @@ describe('Player page', () => {
     await waitFor(() => expect(api.callsTo('POST', `/api/players/${player.id}/inventory`)[0]?.body).toEqual({ componentId: moss.id, quantity: 3 }))
   })
 
+  it('resets the amount to 1 when the player clicks the Add button', async () => {
+    const api = fakeApi(routes(true, { 'POST /api/players/:id/inventory': owned(moss, 5) }))
+    const user = userEvent.setup()
+    renderApp('/player')
+
+    await user.click(await screen.findByRole('button', { name: 'Supplies' }))
+    const supplies = screen.getByRole('dialog', { name: 'Supplies' })
+    await user.click(within(supplies).getByRole('button', { name: 'More Mossgreen Thread' }))
+    await user.click(within(supplies).getByRole('button', { name: 'Add Mossgreen Thread' }))
+
+    await waitFor(() => expect(api.callsTo('POST', `/api/players/${player.id}/inventory`)[0]?.body).toEqual({ componentId: moss.id, quantity: 2 }))
+    await waitFor(() => expect(within(supplies).getByRole('spinbutton', { name: 'Quantity of Mossgreen Thread' })).toHaveValue(1))
+  })
+
   it('shows how many of each supply the player already has', async () => {
     fakeApi(routes(true))
     const user = userEvent.setup()

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { errorMessage } from '../api/client'
 import { useArchiveComponent, useAssignComponent, useComponents, useSettings, useUpdateSettings, type ComponentFilters, type ComponentSort } from '../api/queries'
+import { maxAddQuantity } from '../api/limits'
 import type { Component } from '../api/types'
 import { biomes, componentTypes, label, rarities } from '../api/types'
 import { Modal } from '../components/Modal'
@@ -8,8 +9,8 @@ import { Pager } from '../components/Pager'
 import { PlayerSelect } from '../components/PlayerPicker'
 import { MapDetailsView } from '../maps/MapDetailsView'
 import { ComponentForm } from './ComponentForm'
-import { creatableTypes } from './randomComponent'
 import { describe } from './describe'
+import { creatableTypes } from './randomComponent'
 
 const pageSize = 25
 
@@ -239,7 +240,7 @@ function AssignForm({ component, onDone }: { component: Component; onDone: () =>
       <h2>Give {component.name} to</h2>
       <PlayerSelect label="Player" value={chosen} onChange={setPlayerId} />
       {component.isConsumable && (
-        <input type="number" aria-label="Quantity" min={1} max={99} value={quantity} onChange={(e) => setQuantity(Number(e.target.value))} />
+        <input type="number" aria-label="Quantity" min={1} max={maxAddQuantity} value={quantity} onChange={(e) => setQuantity(Number(e.target.value))} />
       )}
       <div className="actions">
         <button type="submit" className="button--primary" disabled={!chosen || assign.isPending}>

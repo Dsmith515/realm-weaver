@@ -141,7 +141,7 @@ public class InventoryEndpointTests(RealmWeaverApiFactory factory)
         var player = await CreatePlayerAsync(client);
 
         var unknown = await client.PostJsonAsync($"/api/players/{player.Id}/inventory", new AddInventoryItemInput(Guid.NewGuid()));
-        var tooMany = await client.PostJsonAsync($"/api/players/{player.Id}/inventory", new AddInventoryItemInput(MossgreenThreadId, 50));
+        var tooMany = await client.PostJsonAsync($"/api/players/{player.Id}/inventory", new AddInventoryItemInput(MossgreenThreadId, InventoryLimits.MaxAddQuantity + 1));
 
         Assert.Contains("componentId", (await unknown.ReadJsonAsync<Problem>()).Errors!.Keys);
         Assert.Contains("quantity", (await tooMany.ReadJsonAsync<Problem>()).Errors!.Keys);
