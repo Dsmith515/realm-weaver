@@ -113,3 +113,9 @@ public sealed class InsufficientComponentsException : Exception
 
     public IReadOnlyList<Guid> ComponentIds { get; } = [];
 }
+
+public static class InventoryLimits
+{
+    /// <summary>The most of a consumable that one add brings in, whether the GM assigns it or a player adds it.</summary>
+    public const int MaxAddQuantity = 99;
+}

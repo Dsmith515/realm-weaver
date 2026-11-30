@@ -57,7 +57,6 @@ export function ComponentForm({ component, template, onDone, rng }: ComponentFor
 
   return (
     <form className="form" onSubmit={(e) => void submit(e)} aria-label={title}>
-      <h2>{title}</h2>
 
       {!component && !template && (
         <div className="form__row">

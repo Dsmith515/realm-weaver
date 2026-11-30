@@ -13,9 +13,6 @@ namespace RealmWeaver.Modules.Inventory.Endpoints;
 
 internal static class InventoryEndpoints
 {
-    public const int MaxSelfAddQuantity = 10;
-    public const int MaxAssignQuantity = 99;
-
     public static void Map(IEndpointRouteBuilder app)
     {
         var players = app.MapGroup("/api/players").WithTags("Players");
@@ -101,10 +98,11 @@ internal static class InventoryEndpoints
 
         var component = await catalog.GetComponentAsync(input.ComponentId, cancellationToken);
         var errors = new ValidationErrors();
-        errors.Require(component is { IsArchived: false }, "componentId", $"No component has id '{input.ComponentId}'.");
+        errors.Require(component is not null, "componentId", $"No component has id '{input.ComponentId}'.");
+        errors.Require(component is not { IsArchived: true }, "componentId", "This component is archived and cannot be added to inventory.");
         if (component is not null)
         {
-            var maxQuantity = component.IsConsumable ? MaxSelfAddQuantity : 1;
+            var maxQuantity = component.IsConsumable ? InventoryLimits.MaxAddQuantity : 1;
             errors.Require(input.Quantity >= 1 && input.Quantity <= maxQuantity, "quantity", $"Quantity must be between 1 and {maxQuantity}.");
         }
 
@@ -160,7 +158,7 @@ internal static class InventoryEndpoints
         var errors = new ValidationErrors();
         errors.Require(!component.IsArchived, "id", "Archived components can't be assigned.");
         errors.Require(await inventory.GetPlayerAsync(input.PlayerId, cancellationToken) is not null, "playerId", $"No player has id '{input.PlayerId}'.");
-        var maxQuantity = component.IsConsumable ? MaxAssignQuantity : 1;
+        var maxQuantity = component.IsConsumable ? InventoryLimits.MaxAddQuantity : 1;
         errors.Require(input.Quantity >= 1 && input.Quantity <= maxQuantity, "quantity", $"Quantity must be between 1 and {maxQuantity}.");
         if (!errors.IsValid)
         {

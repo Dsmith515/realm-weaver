@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { errorMessage } from '../api/client'
+import { maxAddQuantity } from '../api/limits'
 import { useArchiveComponent, useAssignComponent, useComponents, useSettings, useUpdateSettings, type ComponentFilters, type ComponentSort } from '../api/queries'
 import type { Component } from '../api/types'
 import { biomes, componentTypes, label, rarities } from '../api/types'
@@ -8,8 +9,8 @@ import { Pager } from '../components/Pager'
 import { PlayerSelect } from '../components/PlayerPicker'
 import { MapDetailsView } from '../maps/MapDetailsView'
 import { ComponentForm } from './ComponentForm'
-import { creatableTypes } from './randomComponent'
 import { describe } from './describe'
+import { creatableTypes } from './randomComponent'
 
 const pageSize = 25
 
@@ -95,7 +96,6 @@ export function ComponentsPage() {
           )}
           {editing.mode === 'edit' && editing.tab === 'details' ? (
             <>
-              <h2>{editing.component.name}</h2>
               <MapDetailsView mapId={editing.component.id} audience="gm" />
               <div className="actions">
                 <button type="button" className="button--quiet" onClick={() => setEditing(undefined)}>
@@ -113,7 +113,7 @@ export function ComponentsPage() {
         </Modal>
       )}
       {assigning && (
-        <Modal title={`Assign ${assigning.name}`} onClose={() => setAssigning(undefined)}>
+        <Modal title={`Assign ${assigning.name}`} heading={`Give ${assigning.name} to`} onClose={() => setAssigning(undefined)}>
           <AssignForm component={assigning} onDone={() => setAssigning(undefined)} />
         </Modal>
       )}
@@ -236,10 +236,9 @@ function AssignForm({ component, onDone }: { component: Component; onDone: () =>
         assign.mutate({ componentId: component.id, playerId: chosen, quantity: component.isConsumable ? quantity : 1 }, { onSuccess: onDone })
       }}
     >
-      <h2>Give {component.name} to</h2>
       <PlayerSelect label="Player" value={chosen} onChange={setPlayerId} />
       {component.isConsumable && (
-        <input type="number" aria-label="Quantity" min={1} max={99} value={quantity} onChange={(e) => setQuantity(Number(e.target.value))} />
+        <input type="number" aria-label="Quantity" min={1} max={maxAddQuantity} value={quantity} onChange={(e) => setQuantity(Number(e.target.value))} />
       )}
       <div className="actions">
         <button type="submit" className="button--primary" disabled={!chosen || assign.isPending}>

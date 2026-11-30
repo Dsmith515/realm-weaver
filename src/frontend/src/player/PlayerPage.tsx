@@ -1,26 +1,36 @@
 import { useState } from 'react'
 import { errorMessage } from '../api/client'
-import { useComponents, useInventory, usePlayers, useSelfAdd, useSettings } from '../api/queries'
+import { useInventory, usePlayers } from '../api/queries'
 import { label } from '../api/types'
+import componentsIcon from '../assets/icons/components.svg'
 import { describe } from '../catalog/describe'
+import { NavIcon } from '../nav/NavMenu'
 import { groupByType } from '../ritual/slots'
 import { AttunementCard } from './AttunementCard'
 import { ItemModal } from './ItemModal'
 import { usePlayerSelection } from './playerContext'
+import { SupplyModal } from './SupplyModal'
 
 export function PlayerPage() {
   const { playerId } = usePlayerSelection()
   const players = usePlayers()
   const player = players.data?.find((p) => p.id === playerId)
+  const [suppliesOpen, setSuppliesOpen] = useState(false)
 
   return (
     <section>
       <h1>Player</h1>
       {!playerId && <p>Choose or create a player in the header.</p>}
       {player && <p className="muted">Inventory of {player.name}.</p>}
+      {playerId && (
+        <button type="button" className="supplies-button" onClick={() => setSuppliesOpen(true)}>
+          <NavIcon icon={componentsIcon} tone="soft" size={22} />
+          Supplies
+        </button>
+      )}
       {player && <AttunementCard player={player} />}
       {playerId && <Inventory playerId={playerId} />}
-      {playerId && <SelfAdd playerId={playerId} />}
+      {playerId && suppliesOpen && <SupplyModal playerId={playerId} onClose={() => setSuppliesOpen(false)} />}
     </section>
   )
 }
@@ -62,68 +72,5 @@ function Inventory({ playerId }: { playerId: string }) {
         </section>
       ))}
     </div>
-  )
-}
-
-function SelfAdd({ playerId }: { playerId: string }) {
-  const settings = useSettings()
-  const assignable = useComponents({ assignable: true, pageSize: 200 })
-  const selfAdd = useSelfAdd(playerId)
-  const [quantities, setQuantities] = useState<Record<string, number>>({})
-  const enabled = settings.data?.playersCanSelfAssign ?? false
-
-  return (
-    <section className="card">
-      <h2>Add components yourself</h2>
-      {!enabled && settings.data && <p className="muted">Your GM has turned off adding components yourself.</p>}
-      {selfAdd.isError && (
-        <p className="error-text" role="alert">
-          {errorMessage(selfAdd.error)}
-        </p>
-      )}
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Component</th>
-            <th>Type</th>
-            <th>Quantity</th>
-            <th>
-              <span className="visually-hidden">Add</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {assignable.data?.items.map((c) => (
-            <tr key={c.id}>
-              <td>{c.name}</td>
-              <td>{label(c.type)}</td>
-              <td>
-                {c.isConsumable ? (
-                  <input
-                    type="number"
-                    min={1}
-                    max={10}
-                    aria-label={`Quantity of ${c.name}`}
-                    value={quantities[c.id] ?? 1}
-                    onChange={(e) => setQuantities({ ...quantities, [c.id]: Number(e.target.value) })}
-                  />
-                ) : (
-                  1
-                )}
-              </td>
-              <td>
-                <button
-                  type="button"
-                  disabled={!enabled || selfAdd.isPending}
-                  onClick={() => selfAdd.mutate({ componentId: c.id, quantity: c.isConsumable ? (quantities[c.id] ?? 1) : 1 })}
-                >
-                  Add {c.name}
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </section>
   )
 }

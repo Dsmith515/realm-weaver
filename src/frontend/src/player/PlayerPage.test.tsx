@@ -86,25 +86,132 @@ describe('Player page', () => {
     expect(within(screen.getByRole('region', { name: 'Maps' })).getByText('Forest field map 1A2B3C')).toBeInTheDocument()
   })
 
-  it('adds an assignable component when self-assign is on', async () => {
+  it('heads each Supplies group with its name and how many components it holds', async () => {
+    fakeApi(routes(true))
+    const user = userEvent.setup()
+    renderApp('/player')
+
+    await user.click(await screen.findByRole('button', { name: 'Supplies' }))
+    const supplies = screen.getByRole('dialog', { name: 'Supplies' })
+    const groups = await within(supplies).findAllByRole('region')
+
+    expect(groups.length).toBeGreaterThan(0)
+    for (const group of groups) {
+      const rows = within(group).getAllByRole('button', { name: /^Add / }).length
+      const heading = within(group).getByRole('heading', { level: 3 })
+      expect(heading).toHaveTextContent(`${group.getAttribute('aria-label')} ${rows}`)
+    }
+  })
+
+  it('adds a component from Supplies when self-assign is on', async () => {
     const api = fakeApi(routes(true, { 'POST /api/players/:id/inventory': owned(moss, 5) }))
     const user = userEvent.setup()
     renderApp('/player')
 
-    const quantity = await screen.findByRole('spinbutton', { name: 'Quantity of Mossgreen Thread' })
+    await user.click(await screen.findByRole('button', { name: 'Supplies' }))
+    const supplies = screen.getByRole('dialog', { name: 'Supplies' })
+    const quantity = await within(supplies).findByRole('spinbutton', { name: 'Quantity of Mossgreen Thread' })
     await user.clear(quantity)
     await user.type(quantity, '2')
-    await user.click(screen.getByRole('button', { name: 'Add Mossgreen Thread' }))
+    await user.click(within(supplies).getByRole('button', { name: 'Add Mossgreen Thread' }))
 
     await waitFor(() => expect(api.callsTo('POST', `/api/players/${player.id}/inventory`)[0]?.body).toEqual({ componentId: moss.id, quantity: 2 }))
   })
 
-  it('disables adding when the GM has turned self-assign off', async () => {
-    fakeApi(routes(false))
+  it('steps the amount up with +', async () => {
+    const api = fakeApi(routes(true, { 'POST /api/players/:id/inventory': owned(moss, 6) }))
+    const user = userEvent.setup()
     renderApp('/player')
 
-    expect(await screen.findByText('Your GM has turned off adding components yourself.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Add Beastward Wax' })).toBeDisabled()
+    await user.click(await screen.findByRole('button', { name: 'Supplies' }))
+    const supplies = screen.getByRole('dialog', { name: 'Supplies' })
+    await user.click(within(supplies).getByRole('button', { name: 'More Mossgreen Thread' }))
+    await user.click(within(supplies).getByRole('button', { name: 'More Mossgreen Thread' }))
+    await user.click(within(supplies).getByRole('button', { name: 'Add Mossgreen Thread' }))
+
+    await waitFor(() => expect(api.callsTo('POST', `/api/players/${player.id}/inventory`)[0]?.body).toEqual({ componentId: moss.id, quantity: 3 }))
+  })
+
+  it('resets the amount to 1 when the player clicks the Add button', async () => {
+    const api = fakeApi(routes(true, { 'POST /api/players/:id/inventory': owned(moss, 5) }))
+    const user = userEvent.setup()
+    renderApp('/player')
+
+    await user.click(await screen.findByRole('button', { name: 'Supplies' }))
+    const supplies = screen.getByRole('dialog', { name: 'Supplies' })
+    await user.click(within(supplies).getByRole('button', { name: 'More Mossgreen Thread' }))
+    await user.click(within(supplies).getByRole('button', { name: 'Add Mossgreen Thread' }))
+
+    await waitFor(() => expect(api.callsTo('POST', `/api/players/${player.id}/inventory`)[0]?.body).toEqual({ componentId: moss.id, quantity: 2 }))
+    await waitFor(() => expect(within(supplies).getByRole('spinbutton', { name: 'Quantity of Mossgreen Thread' })).toHaveValue(1))
+  })
+
+  it('shows how many of each supply the player already has', async () => {
+    fakeApi(routes(true))
+    const user = userEvent.setup()
+    renderApp('/player')
+
+    await user.click(await screen.findByRole('button', { name: 'Supplies' }))
+    const supplies = screen.getByRole('dialog', { name: 'Supplies' })
+
+    const mossRow = (await within(supplies).findByRole('button', { name: 'Add Mossgreen Thread' })).closest('.self-add-row') as HTMLElement
+    const waxRow = within(supplies).getByRole('button', { name: 'Add Beastward Wax' }).closest('.self-add-row') as HTMLElement
+
+    expect(await within(mossRow).findByText('Owned: 3')).toBeInTheDocument()
+    expect(within(waxRow).getByText('Owned: 2')).toBeInTheDocument()
+  })
+
+  it('sends at least one when the amount box is left empty', async () => {
+    const api = fakeApi(routes(true, { 'POST /api/players/:id/inventory': owned(moss, 4) }))
+    const user = userEvent.setup()
+    renderApp('/player')
+
+    await user.click(await screen.findByRole('button', { name: 'Supplies' }))
+    const supplies = screen.getByRole('dialog', { name: 'Supplies' })
+    await user.clear(await within(supplies).findByRole('spinbutton', { name: 'Quantity of Mossgreen Thread' }))
+    await user.click(within(supplies).getByRole('button', { name: 'Add Mossgreen Thread' }))
+
+    await waitFor(() => expect(api.callsTo('POST', `/api/players/${player.id}/inventory`)[0]?.body).toEqual({ componentId: moss.id, quantity: 1 }))
+  })
+
+  it('adds more of an owned component from its card', async () => {
+    const api = fakeApi(routes(true, { 'POST /api/players/:id/inventory': owned(moss, 4) }))
+    const user = userEvent.setup()
+    renderApp('/player')
+
+    await user.click(await screen.findByRole('button', { name: 'Open Mossgreen Thread' }))
+    const card = screen.getByRole('dialog', { name: 'Mossgreen Thread' })
+    await user.click(await within(card).findByRole('button', { name: 'Add Mossgreen Thread' }))
+
+    await waitFor(() => expect(api.callsTo('POST', `/api/players/${player.id}/inventory`)[0]?.body).toEqual({ componentId: moss.id, quantity: 1 }))
+  })
+
+  it('offers no Add more for an owned component the GM has since archived', async () => {
+    const archivedMoss = { ...moss, isArchived: true }
+    fakeApi(routes(true, { 'GET /api/players/:id/inventory': [owned(archivedMoss, 3), owned(wax, 2)] }))
+    const user = userEvent.setup()
+    renderApp('/player')
+
+    // A live consumable shows Add more, so the settings have loaded before the archived one is checked.
+    await user.click(await screen.findByRole('button', { name: 'Open Beastward Wax' }))
+    expect(await within(screen.getByRole('dialog', { name: 'Beastward Wax' })).findByRole('region', { name: 'Add more' })).toBeInTheDocument()
+    await user.click(within(screen.getByRole('dialog', { name: 'Beastward Wax' })).getByRole('button', { name: 'Close dialog' }))
+
+    await user.click(screen.getByRole('button', { name: 'Open Mossgreen Thread' }))
+    const card = screen.getByRole('dialog', { name: 'Mossgreen Thread' })
+    expect(within(card).queryByRole('region', { name: 'Add more' })).not.toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: 'Add Mossgreen Thread' })).not.toBeInTheDocument()
+  })
+
+  it('disables adding when the GM has turned self-assign off', async () => {
+    fakeApi(routes(false))
+    const user = userEvent.setup()
+    renderApp('/player')
+
+    await user.click(await screen.findByRole('button', { name: 'Supplies' }))
+    const supplies = screen.getByRole('dialog', { name: 'Supplies' })
+    expect(await within(supplies).findByText('Your GM has turned off adding components yourself.')).toBeInTheDocument()
+    expect(await within(supplies).findByRole('button', { name: 'Add Beastward Wax' })).toBeDisabled()
   })
 
   it('shows the reason when the server refuses', async () => {
@@ -112,7 +219,8 @@ describe('Player page', () => {
     const user = userEvent.setup()
     renderApp('/player')
 
-    await user.click(await screen.findByRole('button', { name: 'Add Beastward Wax' }))
+    await user.click(await screen.findByRole('button', { name: 'Supplies' }))
+    await user.click(await within(screen.getByRole('dialog', { name: 'Supplies' })).findByRole('button', { name: 'Add Beastward Wax' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent("This component can't be self-assigned.")
   })
