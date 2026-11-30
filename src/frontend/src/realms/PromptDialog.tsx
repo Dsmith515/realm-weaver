@@ -28,7 +28,6 @@ export function PromptDialog({ realmId, areaId, onClose }: PromptDialogProps) {
 
   return (
     <Modal title="Image prompt" onClose={onClose}>
-      <h2>Image prompt</h2>
       {prompt.isPending && <p className="muted">Loading the prompt…</p>}
       {prompt.isError && <p className="error-text">{errorMessage(prompt.error)}</p>}
       {prompt.data && (

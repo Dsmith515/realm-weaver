@@ -86,6 +86,23 @@ describe('Player page', () => {
     expect(within(screen.getByRole('region', { name: 'Maps' })).getByText('Forest field map 1A2B3C')).toBeInTheDocument()
   })
 
+  it('heads each Supplies group with its name and how many components it holds', async () => {
+    fakeApi(routes(true))
+    const user = userEvent.setup()
+    renderApp('/player')
+
+    await user.click(await screen.findByRole('button', { name: 'Supplies' }))
+    const supplies = screen.getByRole('dialog', { name: 'Supplies' })
+    const groups = await within(supplies).findAllByRole('region')
+
+    expect(groups.length).toBeGreaterThan(0)
+    for (const group of groups) {
+      const rows = within(group).getAllByRole('button', { name: /^Add / }).length
+      const heading = within(group).getByRole('heading', { level: 3 })
+      expect(heading).toHaveTextContent(`${group.getAttribute('aria-label')} ${rows}`)
+    }
+  })
+
   it('adds a component from Supplies when self-assign is on', async () => {
     const api = fakeApi(routes(true, { 'POST /api/players/:id/inventory': owned(moss, 5) }))
     const user = userEvent.setup()

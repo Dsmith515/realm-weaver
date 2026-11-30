@@ -22,7 +22,6 @@ export function ItemModal({ playerId, item, onClose }: ItemModalProps) {
   const canAddMore = !component.isArchived && component.isConsumable && component.isPlayerAssignable && (settings.data?.playersCanSelfAssign ?? false)
   return (
     <Modal title={component.name} onClose={onClose}>
-      <h2>{component.name}</h2>
       <p className="muted">
         {label(component.type)} · {label(component.rarity)}
         {component.type !== 'map' && ` · ${describe(component)}`}

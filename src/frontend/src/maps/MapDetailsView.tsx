@@ -178,8 +178,7 @@ interface MapDetailsModalProps {
 /** GM: a quick look at what a map holds, from anywhere on the GM side. */
 export function MapDetailsModal({ mapId, name, fromRealm, onClose }: MapDetailsModalProps) {
   return (
-    <Modal title={`${name} details`} onClose={onClose}>
-      <h2>{name}</h2>
+    <Modal title={`${name} details`} heading={name} onClose={onClose}>
       <MapDetailsView mapId={mapId} audience="gm" fromRealm={fromRealm} />
       <div className="actions">
         <button type="button" className="button--quiet" onClick={onClose}>
