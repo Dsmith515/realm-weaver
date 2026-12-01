@@ -75,12 +75,9 @@ internal sealed class RitualService(
         var existingMap = preview.Map?.Component;
         var variant = RitualResolver.EncounterVariantFor(preview.IsMismatch, needle.Id, thread.Id, coating.Id);
         var recipe = resolution.MapRecipe ?? (existingMap is null ? null : LegacyRecipe(resolution));
-        // A new map from a ritual gets structure ideas for the GM, not placed buildings: where buildings stand inside a
-        // settlement is still the GM's call, and image generators shouldn't be handed buildings to draw. This matches
-        // Quick Weave's defaults. A recorded map keeps whatever its recipe says.
+        // A ritual leaves settlements to the event rolls; shaping them is for a GM's Quick Weave (and Thimbles, later).
         var request = BuildRequest(
-            existingMap?.Map, recipe, preview.IsMismatch, needle, thread, coating, preview.DangerModifier, variant, selection.Width, selection.Height, selection.EventCount,
-            includeStructures: false, suggestStructures: true);
+            existingMap?.Map, recipe, preview.IsMismatch, needle, thread, coating, preview.DangerModifier, variant, selection.Width, selection.Height, selection.EventCount);
 
         RealmDocument document;
         try
@@ -196,8 +193,7 @@ internal sealed class RitualService(
         int? height,
         int? eventCount,
         SettlementPopulation? population = null,
-        bool includeStructures = false,
-        bool suggestStructures = false)
+        SettlementRule settlements = SettlementRule.Random)
     {
         // Layout (shape, size, biome) comes from the map's recorded recipe (ADR 0006), so editing a component never
         // re-shapes an existing map. A matching ritual takes its encounter inputs from the recipe too and rebuilds the
@@ -222,8 +218,7 @@ internal sealed class RitualService(
 
             // A recorded map keeps its settlement settings so it rebuilds the same realm.
             SettlementPopulation = recipe is null ? population : recipe.SettlementPopulation,
-            IncludeStructures = recipe?.IncludeStructures ?? includeStructures,
-            SuggestStructures = recipe?.SuggestStructures ?? suggestStructures,
+            Settlements = recipe?.Settlements ?? settlements,
         };
     }
 
@@ -246,9 +241,8 @@ internal sealed class RitualService(
         [.. request.MobTags],
         request.Difficulty,
         request.SettlementPopulation,
-        request.IncludeStructures,
         needle.Needle?.BaseType,
-        request.SuggestStructures);
+        request.Settlements);
 
     /// <summary>"Beginner's Reedwoven Beastward Wax Swamp Field and Dungeon Map": the components without their type word.</summary>
     internal static string MapNameFor(ComponentDto needle, ComponentDto thread, ComponentDto coating, Biome biome, RealmKind kind)

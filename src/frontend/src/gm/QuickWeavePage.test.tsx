@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { QuickWeavePreview, QuickWeaveRequest } from '../api/types'
 import { biomes, realmKinds } from '../api/types'
 import { fakeApi, json, type ApiCall } from '../test/fakeApi'
-import { moss, needle, player, slot, wax, wheat } from '../test/fixtures'
+import { component, moss, needle, player, slot, wax, wheat } from '../test/fixtures'
 import { renderApp } from '../test/render'
 
 const rolled = (threadPick = moss): QuickWeavePreview => ({
@@ -20,13 +20,15 @@ const rolled = (threadPick = moss): QuickWeavePreview => ({
   canWeave: true,
 })
 
+const cavePitch = component('coating', 'Cave Pitch', { id: 'coating-cave', coating: { mobTypes: ['beast'], realmKind: 'dungeon', floorCount: 2 } })
+
 function routes(previews: QuickWeavePreview[]) {
   let call = 0
   return {
     'GET /api/info': { name: 'Realm Weaver', version: '1.0.0' },
     'GET /api/players': [player],
     'GET /api/components': (call: ApiCall) => {
-      const items = [needle, moss, wheat, wax].filter((c) => c.type === call.query.get('type'))
+      const items = [needle, moss, wheat, wax, cavePitch].filter((c) => c.type === call.query.get('type'))
       return { items, page: 1, pageSize: 200, totalCount: items.length }
     },
     'POST /api/gm/weave/preview': () => previews[Math.min(call++, previews.length - 1)],
@@ -63,7 +65,7 @@ describe('Quick Weave page', () => {
     await waitFor(() => expect(api.callsTo('POST', '/api/gm/weave')[0]?.body).toMatchObject({ needleId: needle.id, threadId: wheat.id, coatingId: wax.id, mapId: null }))
   })
 
-  it('sends the settlement population and structures choice', async () => {
+  it('sends the settlement rule and population, and drops the population when there are no settlements', async () => {
     const api = fakeApi(routes([rolled()]))
     const user = userEvent.setup()
     renderApp('/weave/quick')
@@ -71,20 +73,47 @@ describe('Quick Weave page', () => {
     await screen.findByRole('option', { name: needle.name })
     await user.click(screen.getByRole('button', { name: 'Roll' }))
     await screen.findByRole('region', { name: 'Rolled components' })
-    expect(api.callsTo('POST', '/api/gm/weave/preview')[0].body).toMatchObject({ population: null, includeStructures: false, suggestStructures: false })
+    expect(api.callsTo('POST', '/api/gm/weave/preview')[0].body).toMatchObject({ population: null, settlements: 'random' })
 
     await user.click(screen.getByText('Settlements (new maps only)'))
     await user.selectOptions(screen.getByRole('combobox', { name: 'Population' }), 'bustling')
-    // Including structures replaces the suggestions.
-    await user.click(screen.getByRole('switch', { name: 'Include settlement structures' }))
-    expect(screen.getByRole('switch', { name: 'Suggest structure placement only' })).toBeDisabled()
-    await user.click(screen.getByRole('switch', { name: 'Include settlement structures' }))
-    await user.click(screen.getByRole('switch', { name: 'Suggest structure placement only' }))
-    await user.click(within(screen.getByRole('main')).getByRole('button', { name: 'Weave' }))
 
-    await waitFor(() =>
-      expect(api.callsTo('POST', '/api/gm/weave')[0]?.body).toMatchObject({ population: 'bustling', includeStructures: false, suggestStructures: true }),
-    )
+    // No settlements: nothing to populate, so the population isn't sent.
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Settlements' }), 'none')
+    expect(screen.queryByRole('combobox', { name: 'Population' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Roll' }))
+    await waitFor(() => expect(api.callsTo('POST', '/api/gm/weave/preview').at(-1)?.body).toMatchObject({ population: null, settlements: 'none' }))
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Settlements' }), 'onField')
+    await user.click(within(screen.getByRole('main')).getByRole('button', { name: 'Weave' }))
+    await waitFor(() => expect(api.callsTo('POST', '/api/gm/weave')[0]?.body).toMatchObject({ population: 'bustling', settlements: 'onField' }))
+  })
+
+  it('offers "on the field" by the chosen coating’s kind, not by the limits for a random one', async () => {
+    const api = fakeApi(routes([rolled()]))
+    const user = userEvent.setup()
+    renderApp('/weave/quick')
+    await screen.findByRole('option', { name: needle.name })
+    await user.click(screen.getByText('Settlements (new maps only)'))
+    const settlements = () => screen.getByRole('combobox', { name: 'Settlements' })
+    const onField = () => within(settlements()).queryByRole('option', { name: /on the field/ })
+
+    // Random coating limited to dungeons: no field, so "on the field" isn't offered.
+    await user.click(within(screen.getByRole('group', { name: 'Realm kind' })).getByRole('button', { name: 'Dungeon' }))
+    expect(onField()).not.toBeInTheDocument()
+
+    // A hand-picked field coating has a field whatever the limits say, and the choice is sent as is.
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Coating' }), wax.id)
+    await user.selectOptions(settlements(), 'onField')
+    await user.click(screen.getByRole('button', { name: 'Roll' }))
+    await waitFor(() => expect(api.callsTo('POST', '/api/gm/weave/preview').at(-1)?.body).toMatchObject({ coatingId: wax.id, settlements: 'onField' }))
+
+    // A dungeon-only coating: shown and sent as "anywhere", but the choice comes back with a field coating.
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Coating' }), cavePitch.id)
+    expect(onField()).not.toBeInTheDocument()
+    expect(settlements()).toHaveValue('anywhere')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Coating' }), wax.id)
+    expect(settlements()).toHaveValue('onField')
   })
 
   it('selects and unselects every option in a limit at once', async () => {

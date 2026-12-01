@@ -254,8 +254,6 @@ namespace RealmWeaver.Modules.Catalog.Persistence.Migrations
 
                                     b2.Property<int>("FloorCount");
 
-                                    b2.Property<bool?>("IncludeStructures");
-
                                     b2.Property<string>("Kind")
                                         .IsRequired();
 
@@ -266,7 +264,7 @@ namespace RealmWeaver.Modules.Catalog.Persistence.Migrations
 
                                     b2.Property<string>("SettlementPopulation");
 
-                                    b2.Property<bool?>("SuggestStructures");
+                                    b2.Property<string>("Settlements");
 
                                     b2.HasKey("MapDataComponentDefinitionId")
                                         .HasName("pk_component_definitions");

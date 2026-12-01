@@ -353,7 +353,7 @@ describe('Realm pages', () => {
     expect(svg.querySelector('[data-event-id="E1"]')).not.toHaveClass('rw-highlight')
   })
 
-  it('shows a settlement’s population and the structures inside it', async () => {
+  it('shows a settlement’s population and its structures by kind, and shows them on the map only when asked', async () => {
     const village = area('field', 'E1', 'Village')
     village.events[0] = {
       ...village.events[0],
@@ -363,15 +363,34 @@ describe('Realm pages', () => {
       structures: [
         { id: 'B1', templateId: 'hut-cluster', name: 'Hut cluster', footprint: { x: 1, y: 1, width: 2, height: 2 }, location: 'B2:C3' },
         { id: 'B2', templateId: 'training-pit', name: 'Training pit', footprint: { x: 4, y: 1, width: 3, height: 3 }, location: 'E2:G4', ruined: true },
+        { id: 'B3', templateId: 'hut-cluster', name: 'Hut cluster', footprint: { x: 1, y: 5, width: 2, height: 2 }, location: 'B6:C7' },
       ],
     }
-    fakeApi({ ...routes(), 'GET /api/realms/:id': { ...realm, document: { ...realm.document, areas: [village, realm.document.areas[1]] } } })
+    const api = fakeApi({ ...routes(), 'GET /api/realms/:id': { ...realm, document: { ...realm.document, areas: [village, realm.document.areas[1]] } } })
+    const user = userEvent.setup()
     renderApp('/realms/realm-1')
 
     expect(await screen.findByText('Bustling · 3× Grey wolf')).toBeInTheDocument()
     const structures = screen.getByRole('list', { name: 'Structures in E1' })
-    expect(within(structures).getByText('B1 Hut cluster B2:C3')).toBeInTheDocument()
-    expect(within(structures).getByText('B2 Training pit (ruined) E2:G4')).toBeInTheDocument()
+    expect(within(structures).getByText('Hut cluster ×2: B1 B2:C3, B3 B6:C7')).toBeInTheDocument()
+    expect(within(structures).getByText('Training pit (ruined): B2 E2:G4')).toBeInTheDocument()
+
+    // Hidden from the map and every export until the GM asks for them.
+    await waitFor(() => expect(api.callsTo('GET', '/api/realms/realm-1/export')).not.toHaveLength(0))
+    expect(api.callsTo('GET', '/api/realms/realm-1/export').at(-1)!.query.get('structures')).toBeNull()
+    await user.click(screen.getByRole('switch', { name: 'Show structures' }))
+    await waitFor(() => expect(api.callsTo('GET', '/api/realms/realm-1/export').at(-1)!.query.get('structures')).toBe('show'))
+    expect(screen.getByRole('link', { name: 'Download SVG' })).toHaveAttribute('href', '/api/realms/realm-1/export?format=svg&area=field&structures=show')
+    expect(screen.getByRole('link', { name: 'Placement sheet (Markdown)' })).toHaveAttribute('href', '/api/realms/realm-1/export?format=md&structures=show')
+    expect(screen.getByRole('link', { name: 'JSON' })).toHaveAttribute('href', '/api/realms/realm-1/export?format=json&structures=show')
+  })
+
+  it('has no structures switch on a realm without structures', async () => {
+    fakeApi(routes())
+    renderApp('/realms/realm-1')
+
+    await screen.findByRole('link', { name: 'Download SVG' })
+    expect(screen.queryByRole('switch', { name: 'Show structures' })).not.toBeInTheDocument()
   })
 
   it('switches floors and offers exports for the shown area', async () => {

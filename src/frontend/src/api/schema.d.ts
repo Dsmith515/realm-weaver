@@ -382,7 +382,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description format=svg|prompt (one area; area defaults to the first) or json|md (the whole realm). */
+        /** @description format=svg|prompt (one area; area defaults to the first) or json|md (the whole realm). structures=hide|show (default hide) leaves settlement buildings out of, or puts them in, every format. view=gm|player (default gm; svg only): the player view draws terrain and grid with no markers, seed or placement legend. */
         get: operations["ExportRealm"];
         put?: never;
         post?: never;
@@ -666,8 +666,7 @@ export interface components {
             /** Format: int32 */
             floorEventCount?: null | number;
             settlementPopulation?: null | components["schemas"]["SettlementPopulation"];
-            includeStructures?: boolean;
-            suggestStructures?: boolean;
+            settlements?: components["schemas"]["SettlementRule"];
         };
         GridPoint: {
             /** Format: int32 */
@@ -769,11 +768,8 @@ export interface components {
             /** Format: int32 */
             difficulty: number;
             settlementPopulation?: null | components["schemas"]["SettlementPopulation"];
-            /** @default true */
-            includeStructures: boolean;
             needleBaseType?: null | string;
-            /** @default false */
-            suggestStructures: boolean;
+            settlements?: components["schemas"]["SettlementRule"];
         };
         MobGroup: {
             archetypeId: string;
@@ -833,7 +829,6 @@ export interface components {
             population?: null | components["schemas"]["SettlementPopulation"];
             wealth?: null | components["schemas"]["SettlementWealth"];
             structures?: components["schemas"]["PlacedStructure"][];
-            suggestedStructures?: components["schemas"]["StructureSuggestion"][];
         };
         PlacedFeature: {
             id: string;
@@ -949,10 +944,7 @@ export interface components {
             /** Format: int32 */
             eventCount?: null | number;
             population?: null | components["schemas"]["SettlementPopulation"];
-            /** @default false */
-            includeStructures: boolean;
-            /** @default false */
-            suggestStructures: boolean;
+            settlements?: components["schemas"]["SettlementRule"];
         };
         QuickWeaveResultDto: {
             /** Format: uuid */
@@ -1270,6 +1262,11 @@ export interface components {
         };
         /** @enum {unknown} */
         SettlementPopulation: "abandoned" | "sparse" | "modest" | "bustling" | "overcrowded" | null;
+        /**
+         * @default random
+         * @enum {unknown}
+         */
+        SettlementRule: "random" | "none" | "anywhere" | "onField";
         /** @enum {unknown} */
         SettlementWealth: "destitute" | "poor" | "comfortable" | "prosperous" | "opulent" | null;
         SlotPreview: {
@@ -1280,10 +1277,6 @@ export interface components {
         };
         /** @enum {unknown} */
         SlotSource: "selected" | "fromMap" | "matchingMap" | "knownRecipe" | "random";
-        StructureSuggestion: {
-            templateId: string;
-            name: string;
-        };
         ThreadDetails: {
             biome: components["schemas"]["Biome"];
             element: components["schemas"]["Element"];
@@ -2173,6 +2166,8 @@ export interface operations {
             query?: {
                 format?: string;
                 area?: string;
+                structures?: string;
+                view?: string;
             };
             header?: never;
             path: {

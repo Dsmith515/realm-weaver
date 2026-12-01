@@ -33,8 +33,10 @@ public sealed class FieldEventPlacer
     /// <summary>
     /// Places <paramref name="count"/> events; when <paramref name="host"/> is set it is placed first and counts as one of them.
     /// The spawn point and host come from <paramref name="layoutRng"/> so they stay put when encounters are rerolled.
+    /// When <paramref name="settlementRng"/> is set this field must hold a settlement: one is placed right after the host,
+    /// from that stream, and counts as one of the events.
     /// </summary>
-    public Result Place(int count, SeededRandom rng, SeededRandom layoutRng, EventTemplate? host = null)
+    public Result Place(int count, SeededRandom rng, SeededRandom layoutRng, EventTemplate? host = null, SeededRandom? settlementRng = null)
     {
         ArgumentNullException.ThrowIfNull(rng);
         ArgumentNullException.ThrowIfNull(layoutRng);
@@ -46,6 +48,7 @@ public sealed class FieldEventPlacer
             .Where(t => t.Environments.HasFlag(Environments.Field))
             .Where(t => t.Biomes.Count == 0 || t.Biomes.Contains(_request.Biome))
             .Where(t => !t.IsDungeonHost && !t.IsBoss)
+            .Where(t => _request.Settlements != SettlementRule.None || t.Category != EventCategory.Settlement)
             .ToList();
         var fallbacks = eligible.Where(t => t.Footprint.MaxSide <= 2 && t.MaxPerArea == int.MaxValue).ToList();
 
@@ -64,7 +67,16 @@ public sealed class FieldEventPlacer
             placed.Add((host, hostFootprint.Value));
         }
 
-        var plan = ChooseTemplates(eligible, count - placed.Count, planRng)
+        var picked = new Dictionary<string, int>(StringComparer.Ordinal);
+        if (settlementRng is not null)
+        {
+            var (settlement, footprint) = PlaceSettlement(eligible, settlementRng);
+            Commit(settlement, footprint);
+            placed.Add((settlement, footprint));
+            picked[settlement.Id] = 1;
+        }
+
+        var plan = ChooseTemplates(eligible, count - placed.Count, planRng, picked)
             .Select((template, index) => (template, index))
             .OrderByDescending(p => p.template.Footprint.MaxSide)
             .ThenBy(p => p.index)
@@ -117,7 +129,6 @@ public sealed class FieldEventPlacer
         SettlementPopulation? population = null;
         SettlementWealth? wealth = null;
         IReadOnlyList<PlacedStructure> structures = [];
-        IReadOnlyList<StructureSuggestion> suggestions = [];
         IReadOnlyList<MobGroup> groups;
         if (template.Category == EventCategory.Settlement)
         {
@@ -125,14 +136,7 @@ public sealed class FieldEventPlacer
             population = level;
             wealth = Settlements.RollWealth(level, _request, rng.Fork("wealth"));
             groups = mobs.ResolveSettlement(template, footprint.Area, level, rng);
-            if (_request.IncludeStructures)
-            {
-                structures = Settlements.PlaceStructures(footprint, level, _catalog, _request, rng.Fork("structures"), firstStructure);
-            }
-            else if (_request.SuggestStructures)
-            {
-                suggestions = Settlements.SuggestStructures(footprint, level, _catalog, _request, rng.Fork("structures"));
-            }
+            structures = Settlements.PlaceStructures(footprint, level, _catalog, _request, rng.Fork("structures"), firstStructure);
         }
         else
         {
@@ -152,13 +156,34 @@ public sealed class FieldEventPlacer
             Population = population,
             Wealth = wealth,
             Structures = structures,
-            SuggestedStructures = suggestions,
         };
     }
 
-    private List<EventTemplate> ChooseTemplates(List<EventTemplate> eligible, int count, SeededRandom rng)
+    /// <summary>
+    /// The guaranteed settlement: a weighted pick among the settlements that suit this field, placed before the rest. If
+    /// it doesn't fit, smaller settlements are tried before giving up, rather than swapping in a small non-settlement.
+    /// </summary>
+    private (EventTemplate Template, GridRect Footprint) PlaceSettlement(List<EventTemplate> eligible, SeededRandom rng)
     {
-        var used = new Dictionary<string, int>(StringComparer.Ordinal);
+        var settlements = eligible.Where(t => t.Category == EventCategory.Settlement && FitsMapAtAll(t)).ToList();
+        if (settlements.Count > 0)
+        {
+            var first = rng.Fork("pick").PickWeighted(settlements, t => t.Weight);
+            var placeRng = rng.Fork("place");
+            foreach (var template in settlements.OrderBy(t => t == first ? 0 : 1).ThenBy(t => t.Footprint.MinSide).ThenBy(t => t.Id, StringComparer.Ordinal))
+            {
+                if (TryPlace(template, placeRng) is { } footprint)
+                {
+                    return (template, footprint);
+                }
+            }
+        }
+
+        throw new RealmGenerationException($"No settlement fits on a {_map.Width}x{_map.Height} {_request.Biome} field. Try a larger map.");
+    }
+
+    private List<EventTemplate> ChooseTemplates(List<EventTemplate> eligible, int count, SeededRandom rng, Dictionary<string, int> used)
+    {
         var chosen = new List<EventTemplate>(count);
         while (chosen.Count < count)
         {

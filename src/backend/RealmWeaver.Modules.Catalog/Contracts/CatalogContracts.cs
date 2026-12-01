@@ -75,9 +75,8 @@ public sealed record MapRecipe(
     IReadOnlyList<string> MobTags,
     int Difficulty,
     SettlementPopulation? SettlementPopulation = null,
-    bool IncludeStructures = true,
     string? NeedleBaseType = null,
-    bool SuggestStructures = false);
+    SettlementRule Settlements = SettlementRule.Random);
 
 /// <summary>
 /// Map: a realm already visited. Its seed and recipe rebuild the same realm.

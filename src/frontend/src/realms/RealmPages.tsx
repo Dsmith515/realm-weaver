@@ -184,9 +184,14 @@ function RealmView({ realm }: { realm: Realm }) {
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [placementsOpen, setPlacementsOpen] = useState(true)
   const [sheetOpen, setSheetOpen] = useState(false)
+  // Off by default: image generators add buildings on their own, and a GM may prefer to place them by hand. The switch
+  // applies to the map and every export, so the prompt and downloads always match what the map shows.
+  const [showStructures, setShowStructures] = useState(false)
+  const hasStructures = document.areas.some((a) => a.events.some((e) => (e.structures?.length ?? 0) > 0))
+  const view = { structures: showStructures }
   // On a phone the placements open in a bottom sheet over the map, which then gets the full width.
   const phone = useMediaQuery('(max-width: 767px)')
-  const svg = useRealmSvg(summary.id, areaId)
+  const svg = useRealmSvg(summary.id, areaId, view)
   const area = document.areas.find((a) => a.id === areaId)
   const objectives = [...(summary.pinnedObjective ? [summary.pinnedObjective] : []), ...(document.objectives ?? []).filter((o) => o.key !== summary.pinnedObjective?.key)]
   const placements = area ? placementsOf(area, objectives) : []
@@ -277,20 +282,26 @@ function RealmView({ realm }: { realm: Realm }) {
             />
           )}
           <div className="actions">
-            <a className="button" href={exportUrl(summary.id, 'svg', areaId)} download>
+            {hasStructures && (
+              <label className="checkbox switch" title="Settlement buildings on the map and in the downloads, image prompt, placement sheet and JSON">
+                Show structures
+                <input type="checkbox" role="switch" checked={showStructures} onChange={(e) => setShowStructures(e.target.checked)} />
+              </label>
+            )}
+            <a className="button" href={exportUrl(summary.id, 'svg', areaId, view)} download>
               Download SVG
             </a>
             <button type="button" onClick={() => setPromptOpen(true)}>
               Image prompt
             </button>
-            <a className="button" href={exportUrl(summary.id, 'md')} download>
+            <a className="button" href={exportUrl(summary.id, 'md', undefined, view)} download>
               Placement sheet (Markdown)
             </a>
-            <a className="button" href={exportUrl(summary.id, 'json')} download>
+            <a className="button" href={exportUrl(summary.id, 'json', undefined, view)} download>
               JSON
             </a>
           </div>
-          {promptOpen && <PromptDialog realmId={summary.id} areaId={areaId} onClose={() => setPromptOpen(false)} />}
+          {promptOpen && <PromptDialog realmId={summary.id} areaId={areaId} structures={showStructures} onClose={() => setPromptOpen(false)} />}
         </div>
 
         {phone ? (
@@ -348,11 +359,6 @@ function PlacementList({ placements, highlight, onPick }: { placements: Placemen
               ))}
             </ul>
           )}
-          {p.ideas && p.ideas.length > 0 && (
-            <p className="placements__ideas" aria-label={`Structure ideas for ${p.id}`}>
-              <span className="badge">Ideas, not placed</span> {p.ideas.join(', ')}
-            </p>
-          )}
         </li>
       ))}
     </ul>
@@ -386,10 +392,8 @@ interface Placement {
   name: string
   location: string
   detail?: string
-  /** Buildings inside a settlement, one line each. */
+  /** Buildings inside a settlement, one line per kind: "Den mound ×3: B1 C3, B4 D5:E6, B7 F2". */
   structures?: string[]
-  /** Structure suggestions for the GM to place themselves. */
-  ideas?: string[]
   /** Where the party enters the area: the spawn, a dungeon entrance, the way up, or the host structure. */
   isEntry: boolean
   /** The objective this event carries, if any (GM only). */
@@ -397,6 +401,18 @@ interface Placement {
 }
 
 const entryFeatures = new Set(['dungeonEntrance', 'stairsUp'])
+
+type PlacedStructure = NonNullable<RealmArea['events'][number]['structures']>[number]
+
+/** One line per kind of building, in order of first appearance, with a count and where each one stands. */
+function structureLines(structures: PlacedStructure[]): string[] {
+  const groups = new Map<string, PlacedStructure[]>()
+  for (const b of structures) {
+    const name = `${b.name}${b.ruined ? ' (ruined)' : ''}`
+    groups.set(name, [...(groups.get(name) ?? []), b])
+  }
+  return [...groups].map(([name, list]) => `${name}${list.length > 1 ? ` ×${list.length}` : ''}: ${list.map((b) => `${b.id} ${b.location ?? ''}`.trim()).join(', ')}`)
+}
 
 /** Events and features for the placements list, with the ways in first so they're easy to find. */
 function placementsOf(area: RealmArea, objectives: RealmObjective[]): Placement[] {
@@ -412,8 +428,7 @@ function placementsOf(area: RealmArea, objectives: RealmObjective[]): Placement[
       name: e.name,
       location: e.location ?? '',
       detail: detail || undefined,
-      structures: e.structures?.map((b) => `${b.id} ${b.name}${b.ruined ? ' (ruined)' : ''} ${b.location ?? ''}`.trim()),
-      ideas: e.suggestedStructures?.map((s) => s.name),
+      structures: structureLines(e.structures ?? []),
       isEntry: e.category === 'structure',
       objective: objective?.title,
     }

@@ -6,7 +6,10 @@ using RealmWeaver.Generation.Model;
 
 namespace RealmWeaver.Generation.Export;
 
-/// <summary>Renders one area of a realm as a bird's-eye SVG with grid labels, events and a legend.</summary>
+/// <summary>
+/// Renders one area of a realm as a bird's-eye SVG with grid labels, events and a legend. The player view draws only the
+/// terrain, grid and a terrain key, so a player holding the map sees its shape without the GM's placements.
+/// </summary>
 public static class SvgExporter
 {
     private const int Tile = 20;
@@ -20,27 +23,32 @@ public static class SvgExporter
     /// </summary>
     private const double LegendCharWidth = 7.2;
 
-    public static string Render(RealmDocument realm, string? areaId = null)
+    public static string Render(RealmDocument realm, string? areaId = null, RenderOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(realm);
+        options ??= RenderOptions.Default;
+        realm = options.Apply(realm);
         var area = areaId is null ? realm.Areas[0] : realm.Areas.Single(a => a.Id == areaId);
+        var gm = options.View == RenderView.Gm;
 
         var mapWidth = area.Width * Tile;
         var mapHeight = area.Height * Tile;
         var legendTop = TopGutter + mapHeight + 24;
         var terrains = area.TerrainRows.SelectMany(r => r).Distinct().Select(TerrainInfo.FromCode).OrderBy(t => t.Terrain).ToList();
         var materials = area.Rooms.Select(r => r.Material).Distinct().Order().Select(DungeonMaterials.Of).ToList();
-        var legendLines = 2 + terrains.Count + materials.Count + area.Events.Count + area.Events.Sum(e => e.Structures.Count) + area.Features.Count + 4;
+        var legendLines = gm
+            ? 2 + terrains.Count + materials.Count + area.Events.Count + area.Events.Sum(e => e.Structures.Count) + area.Features.Count + 4
+            : 2 + terrains.Count + 1;
         var totalHeight = legendTop + (legendLines * LegendLine) + 16;
 
         // The legend is written first, so the SVG can be made wide enough for its longest line.
         var legend = new StringBuilder();
-        var widest = RenderLegend(legend, realm, area, terrains, materials, legendTop);
+        var widest = RenderLegend(legend, realm, area, terrains, materials, legendTop, gm);
         var totalWidth = Math.Max(LeftGutter + mapWidth + 16, widest + 16);
 
         var svg = new StringBuilder();
         Append(svg, $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{totalWidth}\" height=\"{totalHeight}\" viewBox=\"0 0 {totalWidth} {totalHeight}\" font-family=\"Segoe UI, Roboto, sans-serif\">");
-        Append(svg, $"<title>{Escape(area.Name)} - seed {realm.Seed}</title>");
+        Append(svg, $"<title>{Escape(area.Name)}{(gm ? $" - seed {realm.Seed}" : "")}</title>");
         Append(svg, $"<rect width=\"{totalWidth}\" height=\"{totalHeight}\" fill=\"#fbf8f1\"/>");
 
         // Terrain
@@ -90,6 +98,13 @@ public static class SvgExporter
         }
 
         AppendRaw(svg, "</g>");
+
+        if (!gm)
+        {
+            svg.Append(legend);
+            AppendRaw(svg, "</svg>");
+            return svg.ToString();
+        }
 
         // Dungeon rooms: outlined in their material's color; transition rooms are dashed.
         if (area.Rooms.Count > 0)
@@ -153,7 +168,7 @@ public static class SvgExporter
 
     /// <summary>Writes the legend group and returns the x (px) where its longest line ends.</summary>
     private static int RenderLegend(
-        StringBuilder svg, RealmDocument realm, RealmArea area, List<TerrainInfo> terrains, List<DungeonMaterials> materials, int legendTop)
+        StringBuilder svg, RealmDocument realm, RealmArea area, List<TerrainInfo> terrains, List<DungeonMaterials> materials, int legendTop, bool gm)
     {
         var widest = 0.0;
         void Measure(int x, string text, double factor = 1) => widest = Math.Max(widest, x + (text.Length * LegendCharWidth * factor));
@@ -161,7 +176,7 @@ public static class SvgExporter
         // Legend
         var line = legendTop;
         AppendRaw(svg, "<g id=\"legend\" font-size=\"12\" fill=\"#222\">");
-        var heading = $"{area.Name} - {area.Width}x{area.Height} - seed {realm.Seed} - threat {realm.Threat}";
+        var heading = gm ? $"{area.Name} - {area.Width}x{area.Height} - seed {realm.Seed} - threat {realm.Threat}" : $"{area.Name} - {area.Width}x{area.Height}";
         Measure(LeftGutter, heading, factor: 1.1); // bold
         Append(svg, $"<text x=\"{LeftGutter}\" y=\"{line}\" font-weight=\"700\">{Escape(heading)}</text>");
         line += LegendLine * 2;
@@ -171,6 +186,12 @@ public static class SvgExporter
             Measure(LeftGutter + 18, $"{t.Name}{(t.Passable ? "" : " (impassable)")}");
             Append(svg, $"<rect x=\"{LeftGutter}\" y=\"{line - 10}\" width=\"12\" height=\"12\" fill=\"{t.Color}\" stroke=\"#0003\"/><text x=\"{LeftGutter + 18}\" y=\"{line}\">{Escape(t.Name)}{(t.Passable ? "" : " (impassable)")}</text>");
             line += LegendLine;
+        }
+
+        if (!gm)
+        {
+            AppendRaw(svg, "</g>");
+            return (int)Math.Ceiling(widest);
         }
 
         foreach (var m in materials)

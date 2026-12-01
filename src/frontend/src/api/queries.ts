@@ -383,11 +383,11 @@ export function usePinObjective(realmId: string) {
 }
 
 /** The rendered SVG for one area. Fetched as text so the page can highlight placements inside it. */
-export function useRealmSvg(id: string, area: string | undefined) {
+export function useRealmSvg(id: string, area: string | undefined, view: ExportView = {}) {
   return useQuery({
-    queryKey: ['realm-svg', id, area],
+    queryKey: ['realm-svg', id, area, view.structures ?? false, view.player ?? false],
     queryFn: async () => {
-      const response = await fetch(exportUrl(id, 'svg', area))
+      const response = await fetch(exportUrl(id, 'svg', area, view))
       if (!response.ok) throw new Error(`The map couldn't be loaded (${response.status}).`)
       return response.text()
     },
@@ -397,11 +397,11 @@ export function useRealmSvg(id: string, area: string | undefined) {
 }
 
 /** The image prompt for one area, as plain text. Fetched only while the prompt window is open. */
-export function useRealmPrompt(id: string, area: string | undefined, enabled: boolean) {
+export function useRealmPrompt(id: string, area: string | undefined, enabled: boolean, view: ExportView = {}) {
   return useQuery({
-    queryKey: ['realm-prompt', id, area],
+    queryKey: ['realm-prompt', id, area, view.structures ?? false],
     queryFn: async () => {
-      const response = await fetch(exportUrl(id, 'prompt', area))
+      const response = await fetch(exportUrl(id, 'prompt', area, view))
       if (!response.ok) throw new Error(`The image prompt couldn't be loaded (${response.status}).`)
       return response.text()
     },
@@ -410,9 +410,20 @@ export function useRealmPrompt(id: string, area: string | undefined, enabled: bo
   })
 }
 
-export function exportUrl(realmId: string, format: 'svg' | 'prompt' | 'json' | 'md', area?: string) {
+/**
+ * How an export presents the realm. Settlement buildings are left out unless `structures` is on, in every format, so
+ * an image generator isn't handed buildings to draw. `player` (SVG only) draws the terrain without the GM's markers.
+ */
+export interface ExportView {
+  structures?: boolean
+  player?: boolean
+}
+
+export function exportUrl(realmId: string, format: 'svg' | 'prompt' | 'json' | 'md', area?: string, view: ExportView = {}) {
   const query = new URLSearchParams({ format })
   if (area) query.set('area', area)
+  if (view.structures) query.set('structures', 'show')
+  if (view.player) query.set('view', 'player')
   return `/api/realms/${realmId}/export?${query}`
 }
 

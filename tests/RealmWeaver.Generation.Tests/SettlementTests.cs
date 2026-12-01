@@ -10,7 +10,7 @@ public class SettlementTests
 {
     private static readonly EventTemplate Village = StaticContentCatalog.Default.EventTemplates.Single(t => t.Id == "village");
 
-    private static GenerationRequest Goblins(ulong seed, SettlementPopulation? population = null, bool structures = true) => new()
+    private static GenerationRequest Goblins(ulong seed, SettlementPopulation? population = null) => new()
     {
         Seed = seed,
         Width = 40,
@@ -19,13 +19,12 @@ public class SettlementTests
         MobTags = ["goblinoid"],
         Difficulty = 2,
         SettlementPopulation = population,
-        IncludeStructures = structures,
     };
 
     /// <summary>Settlement events from many 40x17 goblin realms.</summary>
-    private static List<PlacedEvent> Settlements(SettlementPopulation? population = null, bool structures = true) =>
+    private static List<PlacedEvent> Settlements(SettlementPopulation? population = null) =>
         Enumerable.Range(1, 120)
-            .Select(i => RealmGenerator.Generate(Goblins((ulong)i * 104729, population, structures)))
+            .Select(i => RealmGenerator.Generate(Goblins((ulong)i * 104729, population)))
             .SelectMany(r => r.Areas.SelectMany(a => a.Events))
             .Where(e => e.Category == EventCategory.Settlement)
             .ToList();
@@ -165,42 +164,52 @@ public class SettlementTests
     }
 
     [Fact]
-    public void Turning_structures_off_removes_them_without_changing_the_mobs()
+    public void Hiding_structures_leaves_them_out_of_every_export_without_changing_the_realm()
     {
-        for (ulong seed = 1; seed <= 40; seed++)
-        {
-            var with = RealmGenerator.Generate(Goblins(seed * 13)).Areas.Single().Events;
-            var without = RealmGenerator.Generate(Goblins(seed * 13, structures: false)).Areas.Single().Events;
+        var realm = Enumerable.Range(1, 60)
+            .Select(i => RealmGenerator.Generate(Goblins((ulong)i * 104729)))
+            .First(r => r.Areas.Single().Events.Any(e => e.Structures.Count > 0));
+        var building = realm.Areas.Single().Events.SelectMany(e => e.Structures).First();
+        var hidden = new RenderOptions(ShowStructures: false);
 
-            Assert.All(without, e => Assert.Empty(e.Structures));
-            Assert.Equal(with.Select(e => e.Mobs.Sum(m => m.Count)), without.Select(e => e.Mobs.Sum(m => m.Count)));
-        }
+        Assert.Contains($"data-structure-id=\"{building.Id}\"", SvgExporter.Render(realm), StringComparison.Ordinal);
+        Assert.DoesNotContain("data-structure-id", SvgExporter.Render(realm, options: hidden), StringComparison.Ordinal);
+
+        Assert.Contains($"at {building.Location}", PromptExporter.Build(realm), StringComparison.Ordinal);
+        Assert.DoesNotContain($"at {building.Location}", PromptExporter.Build(realm, options: hidden), StringComparison.Ordinal);
+
+        Assert.Contains("| Structure | Name |", MarkdownExporter.Build(realm), StringComparison.Ordinal);
+        Assert.DoesNotContain("| Structure | Name |", MarkdownExporter.Build(realm, hidden), StringComparison.Ordinal);
+
+        var json = RealmJson.Deserialize(RealmJson.Serialize(realm, hidden));
+        Assert.All(json.Areas.SelectMany(a => a.Events), e => Assert.Empty(e.Structures));
+
+        // Hiding is a view: the realm itself keeps its structures, and the events are the same either way.
+        Assert.Contains(realm.Areas.Single().Events, e => e.Structures.Count > 0);
+        Assert.Equal(realm.Areas.Single().Events.Select(e => (e.Id, e.Location)), json.Areas.Single().Events.Select(e => (e.Id, e.Location)));
     }
 
     [Fact]
-    public void Suggestions_name_structure_ideas_without_placing_them_or_changing_anything_else()
+    public void Every_field_settlement_gets_its_structures_placed()
     {
-        for (ulong seed = 1; seed <= 40; seed++)
+        Assert.All(Settlements(), e => Assert.NotEmpty(e.Structures));
+    }
+
+    [Fact]
+    public void The_player_view_draws_terrain_without_markers_seed_or_placements()
+    {
+        var realm = RealmGenerator.Generate(new GenerationRequest { Seed = 987654321123, Kind = RealmKind.FieldWithDungeon, Width = 40, Height = 30, FloorCount = 1 });
+        foreach (var area in realm.Areas)
         {
-            var plain = RealmGenerator.Generate(Goblins(seed * 13, structures: false));
-            var suggested = RealmGenerator.Generate(Goblins(seed * 13, structures: false) with { SuggestStructures = true });
-            var events = suggested.Areas.Single().Events;
+            var svg = SvgExporter.Render(realm, area.Id, new RenderOptions(View: RenderView.Player));
 
-            Assert.All(events, e => Assert.Empty(e.Structures));
-            Assert.All(events.Where(e => e.Category != EventCategory.Settlement), e => Assert.Empty(e.SuggestedStructures));
-            Assert.All(events.Where(e => e.Category == EventCategory.Settlement), e => Assert.NotEmpty(e.SuggestedStructures));
-            Assert.Equal(plain.Areas.Single().Events.Select(e => (e.Id, e.Location, Mobs: e.Mobs.Sum(m => m.Count))), events.Select(e => (e.Id, e.Location, Mobs: e.Mobs.Sum(m => m.Count))));
-            Assert.Equal(PromptExporter.Build(plain), PromptExporter.Build(suggested));
+            Assert.Contains("id=\"terrain\"", svg, StringComparison.Ordinal);
+            Assert.DoesNotContain("data-event-id", svg, StringComparison.Ordinal);
+            Assert.DoesNotContain("data-feature-id", svg, StringComparison.Ordinal);
+            Assert.DoesNotContain("data-room-id", svg, StringComparison.Ordinal);
+            Assert.DoesNotContain(realm.Seed.ToString(System.Globalization.CultureInfo.InvariantCulture), svg, StringComparison.Ordinal);
+            Assert.All(area.Events, e => Assert.DoesNotContain(e.Location, svg, StringComparison.Ordinal));
         }
-
-        // Placed structures win: suggestions only apply when structures are off.
-        Assert.All(RealmGenerator.Generate(Goblins(7) with { SuggestStructures = true }).Areas.Single().Events, e => Assert.Empty(e.SuggestedStructures));
-
-        var withIdeas = Enumerable.Range(1, 60)
-            .Select(i => RealmGenerator.Generate(Goblins((ulong)i * 104729, structures: false) with { SuggestStructures = true }))
-            .First(r => r.Areas.Single().Events.Any(e => e.SuggestedStructures.Count > 0));
-        var settlement = withIdeas.Areas.Single().Events.First(e => e.SuggestedStructures.Count > 0);
-        Assert.Contains($"Structure ideas for {settlement.Id} {settlement.Name} (not placed): {settlement.SuggestedStructures[0].Name}", MarkdownExporter.Build(withIdeas), StringComparison.Ordinal);
     }
 
     [Fact]

@@ -60,6 +60,7 @@ internal sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> option
                     recipe.Property(r => r.Biome).HasConversion<string>();
                     recipe.Property(r => r.Element).HasConversion<string>();
                     recipe.Property(r => r.SettlementPopulation).HasConversion<string>();
+                    recipe.Property(r => r.Settlements).HasConversion<string>();
                 });
                 map.OwnsMany(m => m.Objectives, objective => objective.Property(o => o.Scope).HasConversion<string>());
             });

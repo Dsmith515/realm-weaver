@@ -74,6 +74,7 @@ export type NameSuffixes = Schemas['NameSuffixesDto']
 export type MapDetails = Schemas['MapDetailsDto']
 export type QuickWeaveRequest = Schemas['QuickWeaveRequest']
 export type SettlementPopulation = NonNullable<Schemas['SettlementPopulation']>
+export type SettlementRule = NonNullable<Schemas['SettlementRule']>
 export type SettlementWealth = NonNullable<Schemas['SettlementWealth']>
 export type SettlementEntry = Schemas['SettlementEntry']
 export type QuickWeaveLimits = Schemas['QuickWeaveLimits']

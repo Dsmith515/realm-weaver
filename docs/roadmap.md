@@ -173,9 +173,12 @@ React Router, TanStack Query and **dnd-kit** for drag and drop.
      - The realm page: completion icons, a sticky Placements panel (a bottom sheet on phones), paged completion history, each player's attuned needle recorded on their completion (ADR 0008 amended), and a map that stops panning at its edges.
      - Round 3: a read-only Components page for players, as much as the GM shares (nothing, what they've held, or everything), with map rule tags for both roles; rituals suggest settlement structures instead of placing them; Placements tags events that carry an objective (GM only; the maintainer's piece for 8i).
      - A back-to-top button, a footer, short-screen layouts and folding filters.
-   - **Queued after 8i** (small, before or alongside Milestone 9):
+   - **8j. GM polish and settlements** (ADR 0011 amended; four PRs, before Milestone 9):
+     - The side rail no longer bounces as the footer scrolls into view. The Objectives folds explain themselves with a reusable help icon (the maintainer's piece for 8j).
+     - **Settlements and structures** (generator 0.7.0): field settlements always get their buildings placed, and whether a map shows them is a view. The realm page's *Show structures* switch drives the map and every export (SVG, image prompt, Markdown, JSON), and Placements list the buildings by kind with a count. Quick Weave chooses whether a realm has settlements: rolled, none, or at least one anywhere or on the field.
+     - **A marker-free player SVG:** a player holding a map sees terrain and grid without markers, objective locations, seed or the placement legend.
+     - **The Quick Weave form, grouped per component:** each limit sits under its slot (tier under Needle; biome and element under Thread; realm kind and monster type under Coating; size in tiles and settlements under Map), with "any" when nothing is chosen, searchable pickers with a short summary per option, and size limits from the API.
      - **Players discard consumables** from the Player page. Giving items to someone else belongs to the Campaign Manager.
-     - **A marker-free player SVG.** A player who holds a map gets the GM's SVG today; they should get the terrain and grid without event markers, objective locations or the placement legend. Once they do, the GM's SVG is free to show GM-only details such as objectives.
 9. **Phase 2, microservices**: split the system into `catalog`, `inventory`, `ritual` and `realm` services. Each service has its own Postgres database (a schema or DB per service in a single container, to keep it light).
    - A **YARP** gateway sits in front, with **RabbitMQ** in compose.
    - **Wolverine** (MIT-licensed; MassTransit v9 is now commercial) provides the **transactional outbox and inbox**.
@@ -222,7 +225,7 @@ React Router, TanStack Query and **dnd-kit** for drag and drop.
      - The highest component rarity caps wealth. A rare **hidden hoard** roll covers the abandoned-but-legendary case, and only high-rarity components or a Merchant's Thimble raise its chance.
      - The **Merchant's Thimble** strongly boosts settlement and trade events and nudges wealth up, but is never required: settlements still appear naturally in fields and dungeons.
      - **Settlement focus.** A settlement realm is a focus (Wilderness or Settlement) layered on the existing kinds, not a fourth kind: a field town, an underground city, or a town above catacombs. This reuses the terrain and dungeon generators.
-     - Guild realms, possibly from a non-consumable guild Thimble that always produces a settlement. Structures inside dungeon settlements.
+     - Guild realms, possibly from a non-consumable guild Thimble that always produces a settlement. Structures inside dungeon settlements, as a purpose for each settlement room (forge, barracks, shrine) rather than buildings drawn inside rooms.
    - **Later (Phase 3+):**
      - Needle durability and the economy (stack, craft, trade, sell, Needle drops from strong creatures and mirror realms).
      - Shared Thread (party telepathy, status, direction, then guilds), party completion and map sharing, and guild realm maps (no mobs; special components that aren't consumed).

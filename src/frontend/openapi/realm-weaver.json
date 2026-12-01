@@ -1416,7 +1416,7 @@
         "tags": [
           "Realms"
         ],
-        "description": "format=svg|prompt (one area; area defaults to the first) or json|md (the whole realm).",
+        "description": "format=svg|prompt (one area; area defaults to the first) or json|md (the whole realm). structures=hide|show (default hide) leaves settlement buildings out of, or puts them in, every format. view=gm|player (default gm; svg only): the player view draws terrain and grid with no markers, seed or placement legend.",
         "operationId": "ExportRealm",
         "parameters": [
           {
@@ -1441,6 +1441,22 @@
             "in": "query",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "structures",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "hide"
+            }
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "gm"
             }
           }
         ],
@@ -2456,11 +2472,8 @@
               }
             ]
           },
-          "includeStructures": {
-            "type": "boolean"
-          },
-          "suggestStructures": {
-            "type": "boolean"
+          "settlements": {
+            "$ref": "#/components/schemas/SettlementRule"
           }
         }
       },
@@ -2817,19 +2830,14 @@
               }
             ]
           },
-          "includeStructures": {
-            "type": "boolean",
-            "default": true
-          },
           "needleBaseType": {
             "type": [
               "null",
               "string"
             ]
           },
-          "suggestStructures": {
-            "type": "boolean",
-            "default": false
+          "settlements": {
+            "$ref": "#/components/schemas/SettlementRule"
           }
         }
       },
@@ -3089,12 +3097,6 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PlacedStructure"
-            }
-          },
-          "suggestedStructures": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/StructureSuggestion"
             }
           }
         }
@@ -3608,13 +3610,8 @@
               }
             ]
           },
-          "includeStructures": {
-            "type": "boolean",
-            "default": false
-          },
-          "suggestStructures": {
-            "type": "boolean",
-            "default": false
+          "settlements": {
+            "$ref": "#/components/schemas/SettlementRule"
           }
         }
       },
@@ -4813,6 +4810,15 @@
           null
         ]
       },
+      "SettlementRule": {
+        "enum": [
+          "random",
+          "none",
+          "anywhere",
+          "onField"
+        ],
+        "default": "random"
+      },
       "SettlementWealth": {
         "enum": [
           "destitute",
@@ -4851,21 +4857,6 @@
           "knownRecipe",
           "random"
         ]
-      },
-      "StructureSuggestion": {
-        "required": [
-          "templateId",
-          "name"
-        ],
-        "type": "object",
-        "properties": {
-          "templateId": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          }
-        }
       },
       "ThreadDetails": {
         "required": [

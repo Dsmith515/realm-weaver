@@ -20,7 +20,8 @@ public sealed record FloorContext(
     int FloorCount,
     GridPoint? EntrancePoint,
     GridRect? Focus,
-    string EntranceDescription);
+    string EntranceDescription,
+    SeededRandom? SettlementRng = null);
 
 /// <summary>
 /// Builds one dungeon floor: room boxes, a connected room graph with loops, material zones, room shapes,

@@ -35,6 +35,18 @@ public enum RealmKind
     FieldWithDungeon,
 }
 
+/// <summary>
+/// Whether a realm has settlements. <see cref="Random"/> leaves them to the event rolls; the others let a GM ask for a
+/// realm with none (combat or exploration) or for at least one, anywhere or on the field.
+/// </summary>
+public enum SettlementRule
+{
+    Random,
+    None,
+    Anywhere,
+    OnField,
+}
+
 /// <summary>How many people live in a settlement for its size. Abandoned settlements have no residents.</summary>
 public enum SettlementPopulation
 {

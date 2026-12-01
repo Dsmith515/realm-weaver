@@ -10,9 +10,10 @@ namespace RealmWeaver.Generation.Export;
 /// <summary>Builds a text prompt for an image model to paint a top-down battle map of one area.</summary>
 public static class PromptExporter
 {
-    public static string Build(RealmDocument realm, string? areaId = null)
+    public static string Build(RealmDocument realm, string? areaId = null, RenderOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(realm);
+        realm = (options ?? RenderOptions.Default).Apply(realm);
         var area = areaId is null ? realm.Areas[0] : realm.Areas.Single(a => a.Id == areaId);
         var request = realm.Request;
 
@@ -109,9 +110,10 @@ public static class PromptExporter
 /// <summary>Markdown placement sheet: where every event, mob and feature goes.</summary>
 public static class MarkdownExporter
 {
-    public static string Build(RealmDocument realm)
+    public static string Build(RealmDocument realm, RenderOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(realm);
+        realm = (options ?? RenderOptions.Default).Apply(realm);
         var sb = new StringBuilder();
         Line(sb, $"# Realm {realm.Seed}");
         Line(sb, $"");
@@ -170,13 +172,6 @@ public static class MarkdownExporter
                 }
             }
 
-            // Ideas only: not on the map or in the art prompt, so the GM can place them.
-            foreach (var e in area.Events.Where(e => e.SuggestedStructures.Count > 0))
-            {
-                Line(sb, $"");
-                Line(sb, $"Structure ideas for {e.Id} {e.Name} (not placed): {string.Join(", ", e.SuggestedStructures.Select(s => s.Name))}.");
-            }
-
             if (area.Rooms.Count > 0)
             {
                 Line(sb, $"");
@@ -224,7 +219,8 @@ public static class RealmJson
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
     };
 
-    public static string Serialize(RealmDocument realm) => JsonSerializer.Serialize(realm, Options);
+    public static string Serialize(RealmDocument realm, RenderOptions? options = null) =>
+        JsonSerializer.Serialize((options ?? RenderOptions.Default).Apply(realm), Options);
 
     public static RealmDocument Deserialize(string json) =>
         JsonSerializer.Deserialize<RealmDocument>(json, Options) ?? throw new JsonException("Empty realm document.");

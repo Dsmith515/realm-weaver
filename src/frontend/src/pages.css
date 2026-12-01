@@ -1932,16 +1932,6 @@ th[aria-sort] .sort-header__arrow {
   padding-left: 1.2rem;
 }
 
-.placements__ideas {
-  margin: 0.25rem 0 0;
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-
-.placements__ideas .badge {
-  margin-left: 0;
-}
-
 /* Landing page */
 .app:has(.landing) {
   background:
