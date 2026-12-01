@@ -1,6 +1,6 @@
 import { keepPreviousData, type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, errorMessage, unwrap } from './client'
-import type { CompleteRunInput, ComponentInput, Player, QuickWeaveRequest, Realm, RitualPreviewRequest, RitualSelection } from './types'
+import type { Biome, CompleteRunInput, ComponentInput, Player, QuickWeaveRequest, Realm, RealmKind, RitualPreviewRequest, RitualSelection } from './types'
 
 /** Query keys in one place, so mutations invalidate exactly what they change. */
 export const keys = {
@@ -36,10 +36,24 @@ export interface ComponentFilters {
 
 export type ComponentSort = 'name' | 'type' | 'rarity' | 'rank' | 'assignable' | 'created'
 
-/** Whose realms to list: one player's, or the GM's Quick Weaves. */
+/**
+ * Which realms to list. The GM's tabs are all, quick (Quick Weaves) and ritual (player-made). A player's are ritual
+ * with their playerId (woven), assigned (maps they hold) and completed. The other fields narrow any of them.
+ */
+export type RealmScope = 'all' | 'quick' | 'ritual' | 'assigned' | 'completed'
+
+/** A map rule flag to filter realms by: only realms whose map has it on now. */
+export type RealmRule = 'mapRequired' | 'noMirrors' | 'unique'
+
 export interface RealmFilter {
+  scope?: RealmScope
   playerId?: string
-  gm?: boolean
+  /** Any part of the map or component names, or the whole seed. */
+  q?: string
+  kind?: RealmKind
+  biome?: Biome
+  mirror?: boolean
+  rule?: RealmRule
   page?: number
   pageSize?: number
 }
@@ -172,7 +186,7 @@ export function useUpdateSettings() {
   })
 }
 
-/** A page of realms: one player's, or the GM's Quick Weaves (which belong to no player). */
+/** A page of realms, with each map's rule flags and the maps the named player holds, for the list's tags. */
 export function useRealms(filter: RealmFilter, enabled = true) {
   return useQuery({
     queryKey: keys.realms(filter),

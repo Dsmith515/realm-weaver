@@ -1,13 +1,13 @@
-import { DndContext, PointerSensor, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core'
+import { DndContext, DragOverlay, PointerSensor, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core'
 import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { ApiError, errorMessage } from '../api/client'
 import { useInventory, usePerformRitual, useRandomFill, useRitualPreview } from '../api/queries'
-import type { Component, ComponentType, RitualResult } from '../api/types'
+import type { ComponentType, InventoryItem, RitualResult } from '../api/types'
 import { componentTypes, label, ritualSlots } from '../api/types'
 import { usePlayerSelection } from '../player/playerContext'
 import { IdempotencyKeys } from './idempotency'
-import { InventoryChip, SlotCard } from './RitualSlots'
+import { DraggedChip, InventoryChip, SlotCard } from './RitualSlots'
 import {
   chosenId,
   choiceFromRandom,
@@ -38,7 +38,7 @@ function Ritual({ playerId }: { playerId: string }) {
   const [advanced, setAdvanced] = useState<AdvancedOptions>({})
   const [typeFilter, setTypeFilter] = useState<ComponentType | undefined>()
   const [text, setText] = useState('')
-  const [dragging, setDragging] = useState<Component | undefined>()
+  const [dragging, setDragging] = useState<InventoryItem | undefined>()
   const [notice, setNotice] = useState<string | undefined>()
   const [result, setResult] = useState<RitualResult | undefined>()
   const keys = useRef(new IdempotencyKeys())
@@ -60,10 +60,10 @@ function Ritual({ playerId }: { playerId: string }) {
     setResult(undefined)
   }
 
-  const onDragStart = (event: DragStartEvent) => setDragging(event.active.data.current?.component as Component | undefined)
+  const onDragStart = (event: DragStartEvent) => setDragging(event.active.data.current?.item as InventoryItem | undefined)
   const onDragEnd = (event: DragEndEvent) => {
     setDragging(undefined)
-    const component = event.active.data.current?.component as Component | undefined
+    const component = (event.active.data.current?.item as InventoryItem | undefined)?.component
     if (!component || !event.over) return
     if (event.over.id === slotFor(component.type)) {
       update(placeInSlot(choice, component))
@@ -106,7 +106,7 @@ function Ritual({ playerId }: { playerId: string }) {
                 preview={p}
                 chosen={!!chosenId(choice, slot)}
                 mismatched={!!p?.mismatchedSlots.includes(slot)}
-                draggingType={dragging?.type}
+                draggingType={dragging?.component.type}
                 onClear={() => update(clearSlot(choice, slot))}
               />
             ))}
@@ -227,6 +227,8 @@ function Ritual({ playerId }: { playerId: string }) {
           {inventory.data && items.length === 0 && <p className="muted">Nothing matches.</p>}
         </aside>
       </div>
+      {/* Drawn above the whole page, so the chip isn't clipped by the scrolling inventory panel. */}
+      <DragOverlay dropAnimation={null}>{dragging && <DraggedChip item={dragging} selected={chosenIds.has(dragging.component.id)} />}</DragOverlay>
     </DndContext>
   )
 }

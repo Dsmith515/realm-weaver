@@ -70,6 +70,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/realms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description A page of realm summaries, newest first. scope=all|quick|ritual|assigned|completed (assigned and completed need playerId). playerId alone, or with all or ritual, means realms that player wove. q matches any part of the map or component names, or the whole seed. kind, biome, mirror and rule (mapRequired|noMirrors|unique: the map's current rule flag) narrow it further. */
+        get: operations["ListRealms"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/realms/{id}/roster": {
         parameters: {
             query?: never;
@@ -250,23 +267,6 @@ export interface paths {
         get?: never;
         /** @description Replaces the player's notes on an item they own. */
         put: operations["SetInventoryNotes"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/realms": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description A page of realm summaries, newest first. Filter by player, by the map they were opened from, or gm=true for GM Quick Weaves. */
-        get: operations["ListRealms"];
-        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -994,6 +994,19 @@ export interface components {
         };
         /** @enum {unknown} */
         RealmKind: "field" | "dungeon" | "fieldWithDungeon";
+        RealmListPage: {
+            items: components["schemas"]["RealmSummaryDto"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalCount: number;
+            mapFlags: {
+                [key: string]: components["schemas"]["MapFlags"];
+            };
+            heldMapIds: string[];
+        };
         RealmObjective: {
             id: string;
             key: string;
@@ -1050,16 +1063,10 @@ export interface components {
              * @default 0
              */
             completionCount: number;
+            weaverName?: null | string;
+            /** Format: uuid */
+            originalRealmId?: null | string;
             isMirror?: boolean;
-        };
-        RealmSummaryPage: {
-            items: components["schemas"]["RealmSummaryDto"][];
-            /** Format: int32 */
-            page: number;
-            /** Format: int32 */
-            pageSize: number;
-            /** Format: int32 */
-            totalCount: number;
         };
         RitualIssue: {
             slot: null | components["schemas"]["RitualSlot"];
@@ -1318,6 +1325,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MapDetailsDto"];
+                };
+            };
+        };
+    };
+    ListRealms: {
+        parameters: {
+            query?: {
+                scope?: string;
+                playerId?: string;
+                mapId?: string;
+                q?: string;
+                kind?: string;
+                biome?: string;
+                mirror?: boolean;
+                rule?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RealmListPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
         };
@@ -1820,41 +1867,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InventoryItemDto"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                };
-            };
-        };
-    };
-    ListRealms: {
-        parameters: {
-            query?: {
-                playerId?: string;
-                mapId?: string;
-                page?: number;
-                pageSize?: number;
-                gm?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RealmSummaryPage"];
                 };
             };
             /** @description Bad Request */

@@ -64,7 +64,7 @@ function routes(overrides: Record<string, unknown> = {}) {
   return {
     'GET /api/info': { name: 'Realm Weaver', version: '1.0.0' },
     'GET /api/players': [player],
-    'GET /api/realms': { items: [summary], page: 1, pageSize: 25, totalCount: 1 },
+    'GET /api/realms': { items: [summary], page: 1, pageSize: 25, totalCount: 1, mapFlags: {}, heldMapIds: [] },
     'GET /api/realms/:id/briefing': briefing,
     'GET /api/realms/:id/completions': { completions: [], players: [] },
     ...overrides,
@@ -142,14 +142,17 @@ describe('Player realm briefing', () => {
     expect(api.callsTo('GET', '/api/realms/realm-1/briefing')).toHaveLength(0)
   })
 
-  it('lists only the player’s own realms in player view, with no GM tab', async () => {
+  it('lists only the player’s own realms in player view, with their own tabs instead of the GM’s', async () => {
     viewAsPlayer()
     const api = fakeApi(routes())
     renderApp('/realms')
 
     expect(await screen.findByRole('link', { name: 'Forest field' })).toHaveAttribute('href', '/realms/realm-1')
-    expect(screen.queryByRole('tab', { name: 'GM Quick Weaves' })).not.toBeInTheDocument()
-    expect(api.callsTo('GET', '/api/realms')[0].query.get('playerId')).toBe(player.id)
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Woven', 'Assigned', 'Completed'])
+    expect(screen.queryByRole('tab', { name: 'Quick Weave' })).not.toBeInTheDocument()
+    const query = api.callsTo('GET', '/api/realms')[0].query
+    expect(query.get('playerId')).toBe(player.id)
+    expect(query.get('scope')).toBe('ritual')
   })
 
   it('a map holder switching to another floor loads that floor’s map', async () => {
