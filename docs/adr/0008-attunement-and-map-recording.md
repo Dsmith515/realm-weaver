@@ -24,7 +24,11 @@ Up to Milestone 7, a ritual granted its map straight away. A map also matched on
 - `PlayerDto.Cartographer` is `trainedSkill`, `attunedNeedle` (the needle's boon is `cartographer`) or null.
   - It's computed when read: Inventory asks Catalog for the attuned needle's boon through `ICatalogModule`.
   - A trained skill wins, and a boon never stacks with it.
-- At weaving time the realm snapshots the attuned needle's name, abilities and boon, so the realm sheet shows what the party brought.
+- ~~At weaving time the realm snapshots the attuned needle's name, abilities and boon, so the realm sheet shows what the party brought.~~ **Amended 2026-11-30 (#62, #63):** each player's attuned needle (name, abilities, boon) is copied onto *their entry in a completion* when the GM records it, not onto the realm when it's woven.
+  - A player can weave with one needle while attuned to another, and every party member brings their own attuned needle to the run. So the snapshot belongs on the record of the run, per player (ADR 0006).
+  - The realm still records the needle it was *woven with* (its needle component, by id and name). That's the needle that matters for the realm itself.
+  - Consequences: a realm nobody has completed has no attunement recorded, and a player who re-attunes before a completion is recorded with the new needle. Both are intended.
+  - Phase 3 Thimbles may carry a boon of their own. When they arrive, that boon is captured the same way, with the completion.
 
 **Completion records the map.**
 - The ritual transaction no longer grants the map. It still creates the Map component, because the realm references its seed and a mirror needs it.

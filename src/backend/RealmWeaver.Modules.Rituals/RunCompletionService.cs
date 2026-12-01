@@ -31,7 +31,8 @@ internal sealed class RunCompletionService(
             return new CompletionOutcome.NotFound();
         }
 
-        // Names are copied onto the completion (ADR 0006), so the history reads without calling Inventory.
+        // Names and attuned needles are copied onto the completion (ADR 0006), so the history reads without calling
+        // Inventory or Catalog, and says what each player brought to that run.
         var party = new List<PlayerDto>();
         var unknown = new List<Guid>();
         foreach (var playerId in input.PlayerIds)
@@ -51,6 +52,7 @@ internal sealed class RunCompletionService(
             return new CompletionOutcome.UnknownPlayers(unknown);
         }
 
+        var needles = await AttunedNeedles.CopyAsync(catalog, party, cancellationToken);
         var map = await catalog.GetComponentAsync(summary.MapComponentId, cancellationToken);
         var held = new HashSet<Guid>();
         foreach (var player in party)
@@ -106,7 +108,7 @@ internal sealed class RunCompletionService(
                         }
                     }
 
-                    var players = party.Select(p => new CompletionPlayerDto(p.Id, p.Name, received.Contains(p.Id))).ToList();
+                    var players = party.Select(p => new CompletionPlayerDto(p.Id, p.Name, received.Contains(p.Id), needles.GetValueOrDefault(p.Id))).ToList();
                     var completion = await realms.CompleteAsync(realmId, input.ObjectiveKey, players, ct);
 
                     // Nothing was recorded (unknown objective, or the realm is gone), so undo the grants too.

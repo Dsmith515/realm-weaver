@@ -50,7 +50,7 @@ internal static class RealmRosterEndpoints
         }
 
         if (await realms.GetSummaryAsync(id, cancellationToken) is not { } summary
-            || await realms.GetCompletionsAsync(id, cancellationToken) is not { } completions)
+            || await realms.GetCompletionsAsync(id, cancellationToken: cancellationToken) is not { } completions)
         {
             return Problems.NotFound("Realm", id);
         }

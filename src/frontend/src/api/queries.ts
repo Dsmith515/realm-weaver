@@ -1,4 +1,4 @@
-import { keepPreviousData, type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, type QueryClient, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, errorMessage, unwrap } from './client'
 import type { Biome, CompleteRunInput, ComponentInput, Player, QuickWeaveRequest, Realm, RealmKind, RitualPreviewRequest, RitualSelection } from './types'
 
@@ -243,11 +243,19 @@ export function useObjectiveCandidates(realmId: string, enabled: boolean) {
   })
 }
 
-/** The completion history of the realm's map and everyone who has completed something there. */
+export const completionsPageSize = 10
+
+/**
+ * The completion history of the realm's map, newest first, a page at a time ("Show more" fetches the next), and everyone
+ * who has completed something there (on every page, from the whole history).
+ */
 export function useCompletions(realmId: string) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: keys.completions(realmId),
-    queryFn: () => unwrap(api.GET('/api/realms/{id}/completions', { params: { path: { id: realmId } } })),
+    queryFn: ({ pageParam }) =>
+      unwrap(api.GET('/api/realms/{id}/completions', { params: { path: { id: realmId }, query: { page: pageParam, pageSize: completionsPageSize } } })),
+    initialPageParam: 1,
+    getNextPageParam: (last) => (last.page * last.pageSize < last.totalCount ? last.page + 1 : undefined),
   })
 }
 

@@ -38,6 +38,23 @@ public class ExportTests
     }
 
     [Fact]
+    public void A_small_maps_svg_is_wide_enough_for_its_longest_legend_line()
+    {
+        var small = RealmGenerator.Generate(new GenerationRequest { Seed = 7, Width = 15, Height = 15, EventCount = 5, Biome = Biome.Desert, MobTags = ["beast"] });
+        var svg = XDocument.Parse(SvgExporter.Render(small));
+        XNamespace ns = "http://www.w3.org/2000/svg";
+
+        var width = int.Parse((string)svg.Root!.Attribute("width")!, System.Globalization.CultureInfo.InvariantCulture);
+        var legend = svg.Descendants(ns + "g").Single(g => (string?)g.Attribute("id") == "legend");
+        var longest = legend.Elements(ns + "text").Max(t => t.Value.Length);
+
+        // 15 columns of 20px is 300px of map; the legend's lines are longer than that, so the SVG grows to fit them
+        // (at least 6px a character after the 32px gutter).
+        Assert.True(width > 32 + (15 * 20) + 16, $"width {width}");
+        Assert.True(width >= 32 + (longest * 6), $"width {width} for a {longest}-character line");
+    }
+
+    [Fact]
     public void Prompt_describes_size_biome_and_every_location()
     {
         var prompt = PromptExporter.Build(Realm);

@@ -18,6 +18,8 @@ export type RitualSlot = Schemas['RitualSlot']
 export type SlotPreview = Schemas['SlotPreview']
 export type SlotSource = Schemas['SlotSource']
 export type RealmSummary = Schemas['RealmSummaryDto']
+/** A player's attuned needle as it was when they completed an objective. */
+export type AttunedNeedle = Schemas['AttunedNeedleDto']
 export type RealmListPage = Schemas['RealmListPage']
 export type MapFlags = Schemas['MapFlags']
 export type Realm = Schemas['RealmDto']

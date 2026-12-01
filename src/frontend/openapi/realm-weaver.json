@@ -1088,7 +1088,7 @@
         "tags": [
           "Realms"
         ],
-        "description": "The completion history of the realm\u0027s map (every run woven from it), newest first, and every player who completed at least one objective there.",
+        "description": "A page of the completion history of the realm\u0027s map (every run woven from it), newest first (page, pageSize up to 100, default 10), and every player who completed at least one objective there.",
         "operationId": "ListCompletions",
         "parameters": [
           {
@@ -1099,6 +1099,24 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 10
+            }
           }
         ],
         "responses": {
@@ -1108,6 +1126,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RealmCompletionsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -1810,6 +1838,16 @@
           },
           "mapGiven": {
             "type": "boolean"
+          },
+          "attunedNeedle": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AttunedNeedleDto"
+              }
+            ]
           }
         }
       },
@@ -3535,7 +3573,10 @@
       "RealmCompletionsDto": {
         "required": [
           "completions",
-          "players"
+          "players",
+          "page",
+          "pageSize",
+          "totalCount"
         ],
         "type": "object",
         "properties": {
@@ -3550,6 +3591,18 @@
             "items": {
               "$ref": "#/components/schemas/CompleterDto"
             }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -3573,16 +3626,6 @@
           },
           "coating": {
             "$ref": "#/components/schemas/ComponentRefDto"
-          },
-          "attunedNeedle": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/AttunedNeedleDto"
-              }
-            ]
           }
         }
       },

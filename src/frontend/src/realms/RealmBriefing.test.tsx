@@ -66,7 +66,7 @@ function routes(overrides: Record<string, unknown> = {}) {
     'GET /api/players': [player],
     'GET /api/realms': { items: [summary], page: 1, pageSize: 25, totalCount: 1, mapFlags: {}, heldMapIds: [] },
     'GET /api/realms/:id/briefing': briefing,
-    'GET /api/realms/:id/completions': { completions: [], players: [] },
+    'GET /api/realms/:id/completions': { completions: [], players: [], page: 1, pageSize: 10, totalCount: 0 },
     ...overrides,
   }
 }

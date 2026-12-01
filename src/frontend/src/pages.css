@@ -1074,11 +1074,26 @@ textarea {
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* The panel's title bar sticks to the top of the panel while its list scrolls, with the hide toggle on its left. The
+   negative margins take it across the panel's padding to its edges. */
 .placements__header {
+  position: sticky;
+  top: -0.75rem; /* the panel's top padding: the bar sits flush with the panel's top edge */
+  z-index: 1;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 0.5rem;
+  margin: -0.75rem -0.75rem 0.5rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  border-radius: 12px 12px 0 0;
+}
+
+.placements__toggle {
+  width: 32px;
+  height: 32px;
+  flex: none;
 }
 
 .placements__header h2 {
@@ -1103,7 +1118,20 @@ textarea {
   border-radius: 10px;
   background: #fbf8f1;
   cursor: grab;
+  /* Zoomed out to 65% or less (SvgViewer), a vertical swipe scrolls the page and a sideways one pans the map, so a
+     finger on the map can still scroll past it. Any closer, the map takes every touch for panning. */
+  touch-action: pan-y;
+}
+
+.svg-viewer__frame--grabs-touch {
   touch-action: none;
+}
+
+/* A phone gets a shorter map box, so there's always page above and below it to scroll by. */
+@media (max-width: 767px) {
+  .svg-viewer__frame {
+    height: 50dvh;
+  }
 }
 
 .svg-viewer__frame:active {
@@ -1140,7 +1168,8 @@ textarea {
   font-size: 1.1rem;
 }
 
-.placements ul {
+.placements__list,
+.placements__list ul {
   list-style: none;
   padding: 0;
   margin: 0;
@@ -1148,14 +1177,14 @@ textarea {
   gap: 0.35rem;
 }
 
-.placements li button {
+.placements__list li button {
   width: 100%;
   justify-content: flex-start;
   flex-wrap: wrap;
   text-align: left;
 }
 
-.placements li button[aria-pressed="true"] {
+.placements__list li button[aria-pressed="true"] {
   border-color: var(--highlight);
   box-shadow: inset 3px 0 0 var(--highlight);
 }
@@ -1350,9 +1379,11 @@ textarea {
 
 
 @media (max-width: 860px) {
+  /* minmax(0, …), not 1fr: a plain 1fr column grows to its content's widest line, and the map's SVG is as wide as the
+     whole map, which pushed the map's toolbar (and its Placements button) far off the right of a phone. */
   .ritual,
   .realm {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .table {
@@ -1555,6 +1586,20 @@ textarea {
 
 .roster__table .table {
   width: 100%;
+}
+
+/* The Completed and Map columns hold only a count or a ✓/✗ circle, so they shrink to their content and the player's
+   name gets the rest; their headings shrink too, so a heading never widens its column past what's in it. */
+.roster__table th:not(:first-child),
+.roster__table td:not(:first-child) {
+  width: 1%;
+  padding-inline: 0.35rem;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.roster__table th:not(:first-child) {
+  font-size: 0.75rem;
 }
 
 .roster__pinned td {
@@ -1803,6 +1848,28 @@ th[aria-sort] .sort-header__arrow {
   gap: 0.2rem;
   max-height: 12rem;
   overflow: auto;
+}
+
+/* The roster table's ✓ and ✗ circles (CompleteRealmCard). */
+.status-icon {
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+.status-icon--ok {
+  color: var(--ok);
+}
+
+.status-icon--no {
+  color: var(--bad);
+}
+
+/* Each history entry's party, one player per line, with what they brought. */
+.player-completion__party {
+  margin: 0.15rem 0 0;
+  padding-left: 1rem;
+  list-style: none;
+  font-size: 0.9rem;
 }
 
 .player-completion h4 {

@@ -10,6 +10,10 @@
   --header-height: 64px;
   /* The phone tab bar's height, without the safe area below it. */
   --tabbar-height: 60px;
+  /* The desktop footer's height. */
+  --footer-height: 48px;
+  /* How much of the footer is on screen now (Layout sets it as the page scrolls); the rail's menu leaves just that. */
+  --footer-visible: 0px;
   display: grid;
   grid-template-columns: var(--rail-width) minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
@@ -108,8 +112,11 @@
      itself keeps the flyout above positioned page content (the Ritual page's slots), and still under the header. */
   z-index: 15;
   top: var(--header-height);
-  /* The viewport below the header on long pages; the row itself on full-height pages (.page-fill). */
-  height: min(100dvh - var(--header-height), 100%);
+  /* The viewport below the header, less whatever part of the footer is on screen, on long pages; the row itself on
+     full-height pages (.page-fill). Sticky stops at the end of the rail's row, where the footer starts: a menu any
+     taller would be pushed up under the header at the end of the page, cutting off its first icons. Leaving room only
+     for the footer that's actually showing gives the menu the full height everywhere else. */
+  height: min(100dvh - var(--header-height) - var(--footer-visible), 100%);
   /* When the menu is taller than that (a short screen, or more pages one day), it scrolls on its own. */
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -155,6 +162,8 @@
 .app-footer {
   grid-column: 1 / -1;
   grid-row: 3;
+  box-sizing: border-box;
+  min-height: var(--footer-height);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -281,7 +290,8 @@
 
 .nav-menu__footer {
   margin-top: auto;
-  padding-top: 0.5rem;
+  /* The list's own gap, so About sits as far from the last item as the items sit from each other. */
+  padding-top: 4px;
 }
 
 .nav-item {
@@ -590,7 +600,7 @@
   /* On a short wide screen the rail's menu follows the header up, so no gap opens above the icons. */
   .app--bars-hidden:not(:has(.app-header :focus-visible, .app-tabbar :focus-visible)) .app-rail > .nav-menu {
     top: 0;
-    height: min(100dvh, 100%);
+    height: min(100dvh - var(--footer-visible), 100%);
   }
 }
 
@@ -616,7 +626,7 @@
   inset: auto 0 0;
   width: 100%;
   margin: 0;
-  /* The panel inside carries the look, so it can be dragged down on its own (useSwipeDown in TabBar.tsx). */
+  /* The panel inside carries the look, so it can be dragged down on its own (useSwipeDown in components/useSwipeDown.ts). */
   background: transparent;
   box-shadow: none;
 }
@@ -643,8 +653,15 @@
   transition: none;
 }
 
-/* The top strip: a grab bar to drag down, with the group's name under it. */
+/* The top strip: a grab bar to drag down, with the group's name under it. It sticks to the top of the sheet while
+   the sheet's content scrolls, so the way to close it is always in view. The negative top offset is the body's top
+   padding, so the strip sits flush with the sheet's rounded top edge. */
 .app-sheet__grab {
+  position: sticky;
+  top: -0.6rem;
+  z-index: 1;
+  background: var(--panel);
+  border-radius: 16px 16px 0 0;
   display: flex;
   flex-direction: column;
   align-items: center;
