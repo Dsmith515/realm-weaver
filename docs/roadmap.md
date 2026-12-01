@@ -167,6 +167,15 @@ React Router, TanStack Query and **dnd-kit** for drag and drop.
      - The GM picks players from a paged table (10 a page, `GET /api/realms/{id}/roster`) showing each player's completions here and whether they hold the map. Players who completed it and hold the map are hidden unless asked for, and the weaver starts selected.
      - From the table the GM can complete an objective, or *Assign map* without recording a completion.
      - The objective list names each objective's event (E4, plus the floor when there are several). Placements can be hidden so the map uses the full width, and quiet buttons look like buttons.
+   - **8i. Navigation, roles, brand and the player preview** (ADR 0012; PRs #57–#60, #63 and round 3):
+     - A left rail on desktop (icons, or pinned open with labels) and, on phones, a bottom tab bar with sheets, a menu drawer and bars that hide on scroll. On/off settings are switches.
+     - The Player page's Supplies modal. The Realms list has role tabs (GM: All, Quick Weave, Player-made; player: Woven, Assigned, Completed), search and filters (kind, biome, mirrors, map rules), card tags, "Woven by …" and a link from a mirror to its original.
+     - The realm page: completion icons, a sticky Placements panel (a bottom sheet on phones), paged completion history, each player's attuned needle recorded on their completion (ADR 0008 amended), and a map that stops panning at its edges.
+     - Round 3: a read-only Components page for players, as much as the GM shares (nothing, what they've held, or everything), with map rule tags for both roles; rituals suggest settlement structures instead of placing them; Placements tags events that carry an objective (GM only; the maintainer's piece for 8i).
+     - A back-to-top button, a footer, short-screen layouts and folding filters.
+   - **Queued after 8i** (small, before or alongside Milestone 9):
+     - **Players discard consumables** from the Player page. Giving items to someone else belongs to the Campaign Manager.
+     - **A marker-free player SVG.** A player who holds a map gets the GM's SVG today; they should get the terrain and grid without event markers, objective locations or the placement legend. Once they do, the GM's SVG is free to show GM-only details such as objectives.
 9. **Phase 2, microservices**: split the system into `catalog`, `inventory`, `ritual` and `realm` services. Each service has its own Postgres database (a schema or DB per service in a single container, to keep it light).
    - A **YARP** gateway sits in front, with **RabbitMQ** in compose.
    - **Wolverine** (MIT-licensed; MassTransit v9 is now commercial) provides the **transactional outbox and inbox**.
@@ -178,6 +187,7 @@ React Router, TanStack Query and **dnd-kit** for drag and drop.
    - **Player sessions are a separate client.** Logins, parties, a shared ritual view, player-run completion and trading belong to a future session/VTT project that consumes these services. It is the split's first external consumer, and it shouldn't shape the generator's core (ADR 0010).
    - **That client is the Campaign Manager**, its own repo, built after the split. It practises authentication and role-based access (GM and player roles), its own Postgres database and migrations, and calling an external API: campaign maps and realms come from Realm Weaver. Features: campaigns, characters and inventories, NPCs, quest tracking, session notes and encounter history. Optional AI (NPC personalities, session-note summaries, quest hooks) sits behind a feature flag with the user's own key, so the app stays free to run.
 10. **Content tables** (a later phase, which could become its own `content` service): this moves `IContentCatalog` to Postgres, with admin UI pages that work like the Components page.
+   - **Codex grows Monsters and Abilities pages** next to Components (the Codex navigation group already exists, with no empty placeholders until these land).
    - `AbilityTemplate`: name, **category**, **reach** (self, ally, foe, area, realm), effect text (your own) and minimum tier.
      - Needle abilities become a multi-select of ability ids, grouped by category.
      - Fourteen starting categories: Restoration, Support, Assault, Protection, Survival, Provocation, Control, Traversal, Surveying, Foresight, Hazards, Influence, Lore, Stealth.
@@ -217,6 +227,9 @@ React Router, TanStack Query and **dnd-kit** for drag and drop.
      - Needle durability and the economy (stack, craft, trade, sell, Needle drops from strong creatures and mirror realms).
      - Shared Thread (party telepathy, status, direction, then guilds), party completion and map sharing, and guild realm maps (no mobs; special components that aren't consumed).
      - VTT exports: a PNG render, wall and door geometry from rooms and impassable tiles, and a common VTT interchange format and/or Foundry scene JSON with events as notes. To keep this possible, `RealmDocument` geometry stays complete.
+     - A **hex grid** option for fields, alongside squares.
+     - A **dice roller** for the GM (and later the Campaign Manager), seeded and logged per session.
+     - **User-supplied imports**: the GM's own monster lists, abilities and stat blocks (JSON or CSV) into the content tables, validated and kept private. No third-party system data is shipped.
    - **Tools, editing and distribution** (no paid services):
      - **Generated map names.** A short seeded name from word and syllable tables ("Hollowmere", "The Gnawed Steppe"), with today's component-based name kept as a subtitle. No AI, so it's free and deterministic.
      - **AI agents as callers.** A local MCP server (`tools/RealmWeaver.Mcp`, the official C# MCP SDK over stdio) wraps the pure generator with tools such as `generate_realm`, `export_prompt` and `export_svg`. It runs on the user's machine, so there's no per-call cost. Ships as a `dotnet tool`.
