@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { expectMapDrawn, nav, newPlayer, viewAs } from './helpers.ts'
 
 test('a new player performs a random ritual, the GM completes an objective and hands out the map, and exports download', async ({ page }) => {
-  await newPlayer(page, 'E2E Ritual')
+  const name = await newPlayer(page, 'E2E Ritual')
 
   await nav(page, 'Ritual')
   await page.getByRole('button', { name: 'Random' }).click()
@@ -21,6 +21,8 @@ test('a new player performs a random ritual, the GM completes an objective and h
   await nav(page, 'Realms')
   const realms = page.locator('.realm-list').getByRole('link')
   await expect(realms).toHaveCount(1)
+  // The card says who wove it, by the name the player had then.
+  await expect(page.getByRole('list', { name: 'About this realm' }).getByText(`Woven by ${name}`)).toBeVisible()
   await realms.click()
   await expect(page.getByRole('region', { name: 'Realm briefing' })).toBeVisible()
 
@@ -58,4 +60,11 @@ test('a new player performs a random ritual, the GM completes an objective and h
 
   await nav(page, 'Player')
   await expect(page.getByRole('region', { name: 'Maps' }).getByRole('heading')).toContainText('(1)')
+
+  // Their Assigned realms list it now, tagged as a map they hold.
+  await nav(page, 'Realms')
+  await page.getByRole('tab', { name: 'Assigned' }).click()
+  const assigned = page.locator('.realm-list__item')
+  await expect(assigned).toHaveCount(1)
+  await expect(assigned.getByRole('list', { name: 'Tags' })).toContainText('Map held')
 })

@@ -175,6 +175,10 @@ namespace RealmWeaver.Modules.Realms.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("threat");
 
+                    b.Property<string>("WeaverName")
+                        .HasColumnType("text")
+                        .HasColumnName("weaver_name");
+
                     b.Property<int>("Width")
                         .HasColumnType("integer")
                         .HasColumnName("width");

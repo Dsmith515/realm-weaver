@@ -4,8 +4,10 @@ import { maxAddQuantity } from '../api/limits'
 import { useArchiveComponent, useAssignComponent, useComponents, useSettings, useUpdateSettings, type ComponentFilters, type ComponentSort } from '../api/queries'
 import type { Component } from '../api/types'
 import { biomes, componentTypes, label, rarities } from '../api/types'
+import { FilterBar } from '../components/FilterBar'
 import { Modal } from '../components/Modal'
 import { Pager } from '../components/Pager'
+import { ScrollRegion } from '../components/ScrollRegion'
 import { PlayerSelect } from '../components/PlayerPicker'
 import { MapDetailsView } from '../maps/MapDetailsView'
 import { ComponentForm } from './ComponentForm'
@@ -47,7 +49,15 @@ export function ComponentsPage() {
       <h1>Components</h1>
       <SelfAssignToggle />
 
-      <div className="filters" role="search">
+      <FilterBar
+        active={[filters.type, filters.rarity, filters.biome, filters.includeArchived].filter(Boolean).length}
+        search={<input aria-label="Search components" placeholder="Search" value={filters.search ?? ''} onChange={(e) => filter({ search: e.target.value })} />}
+        actions={
+          <button type="button" className="button--primary" onClick={() => setEditing({ mode: 'new' })}>
+            New component
+          </button>
+        }
+      >
         <select aria-label="Type" value={filters.type ?? ''} onChange={(e) => filter({ type: e.target.value || undefined })}>
           <option value="">All types</option>
           {componentTypes.map((t) => (
@@ -72,15 +82,11 @@ export function ComponentsPage() {
             </option>
           ))}
         </select>
-        <input aria-label="Search components" placeholder="Search" value={filters.search ?? ''} onChange={(e) => filter({ search: e.target.value })} />
         <label className="checkbox switch">
           <input type="checkbox" role="switch" checked={!!filters.includeArchived} onChange={(e) => filter({ includeArchived: e.target.checked || undefined })} />
           Show archived
         </label>
-        <button type="button" className="button--primary" onClick={() => setEditing({ mode: 'new' })}>
-          New component
-        </button>
-      </div>
+      </FilterBar>
 
       {editing && (
         <Modal title={editing.mode === 'new' ? 'New component' : `${editing.mode === 'edit' ? 'Edit' : 'Clone'} ${editing.component.name}`} onClose={() => setEditing(undefined)}>
@@ -120,7 +126,7 @@ export function ComponentsPage() {
       {components.isError && <p className="error-text">{errorMessage(components.error)}</p>}
       {archive.isError && <p className="error-text">{errorMessage(archive.error)}</p>}
 
-      <div className="scroll-region">
+      <ScrollRegion resetKey={JSON.stringify(filters)}>
       <table className="table table--sticky">
         <thead>
           <tr>
@@ -197,7 +203,7 @@ export function ComponentsPage() {
           ))}
         </tbody>
       </table>
-      </div>
+      </ScrollRegion>
 
       {result && <Pager page={result.page} pageSize={result.pageSize} totalCount={result.totalCount} noun="components" onPage={(page) => setFilters({ ...filters, page })} />}
     </section>

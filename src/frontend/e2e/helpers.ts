@@ -32,7 +32,8 @@ export async function nav(page: Page, link: string) {
 
 /** The realm page has drawn its map: the server-rendered SVG is inside the viewer. */
 export async function expectMapDrawn(page: Page) {
-  await expect(page.locator('.svg-viewer svg').first()).toBeVisible()
+  // A large random realm (a field and its dungeon) can take a few seconds to export as SVG on a busy dev server.
+  await expect(page.locator('.svg-viewer svg').first()).toBeVisible({ timeout: 20_000 })
 }
 
 /** The phone navigation (src/nav/TabBar.tsx): a group tab opens a sheet of its pages. */

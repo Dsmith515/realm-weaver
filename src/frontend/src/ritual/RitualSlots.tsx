@@ -61,13 +61,16 @@ interface InventoryChipProps {
   onPick: (component: Component) => void
 }
 
-/** An inventory item: drag it onto its slot, or click it to put it in (or take it out of) its slot. */
+/**
+ * An inventory item: drag it onto its slot, or click it to put it in (or take it out of) its slot. While it's dragged
+ * it stays in place, dimmed, and a copy follows the pointer in the page's DragOverlay (RitualPage), which sits above
+ * everything. The inventory panel scrolls on its own, so a chip moved inside it would be clipped at its edge.
+ */
 export function InventoryChip({ item, selected, onPick }: InventoryChipProps) {
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: item.component.id,
-    data: { component: item.component },
+    data: { item },
   })
-  const style = transform ? { transform: `translate(${transform.x}px, ${transform.y}px)` } : undefined
 
   return (
     <li>
@@ -76,14 +79,34 @@ export function InventoryChip({ item, selected, onPick }: InventoryChipProps) {
         {...attributes}
         {...listeners}
         type="button"
-        className={`chip chip--${item.component.type}${selected ? ' chip--selected' : ''}${isDragging ? ' chip--dragging' : ''}`}
-        style={style}
+        className={`${chipClass(item, selected)}${isDragging ? ' chip--placeholder' : ''}`}
         aria-pressed={selected}
         onClick={() => onPick(item.component)}
       >
-        <span>{item.component.name}</span>
-        {item.component.isConsumable && <span className="chip__qty">×{item.quantity}</span>}
+        <ChipLabel item={item} />
       </button>
     </li>
+  )
+}
+
+/** The copy of a chip that follows the pointer while it's dragged. */
+export function DraggedChip({ item, selected }: { item: InventoryItem; selected: boolean }) {
+  return (
+    <span className={`button ${chipClass(item, selected)} chip--dragging`}>
+      <ChipLabel item={item} />
+    </span>
+  )
+}
+
+function chipClass(item: InventoryItem, selected: boolean) {
+  return `chip chip--${item.component.type}${selected ? ' chip--selected' : ''}`
+}
+
+function ChipLabel({ item }: { item: InventoryItem }) {
+  return (
+    <>
+      <span>{item.component.name}</span>
+      {item.component.isConsumable && <span className="chip__qty">×{item.quantity}</span>}
+    </>
   )
 }

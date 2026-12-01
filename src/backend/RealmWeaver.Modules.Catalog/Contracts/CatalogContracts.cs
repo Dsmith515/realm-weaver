@@ -114,6 +114,19 @@ public sealed record MapDetails(
 /// </summary>
 public sealed record MapFlags(bool MapRequired = false, bool ComponentsMustMatch = false, bool Unique = false);
 
+/// <summary>One of a map's rule flags, for finding the maps that have it.</summary>
+public enum MapRule
+{
+    /// <summary><see cref="MapFlags.MapRequired"/>.</summary>
+    MapRequired,
+
+    /// <summary><see cref="MapFlags.ComponentsMustMatch"/>: no mirrors.</summary>
+    NoMirrors,
+
+    /// <summary><see cref="MapFlags.Unique"/>.</summary>
+    Unique,
+}
+
 public sealed record ComponentDto(
     Guid Id,
     ComponentType Type,
@@ -216,6 +229,9 @@ public interface ICatalogModule
     /// which goes by base type. Used to send the same ingredients back to the same realm.
     /// </summary>
     Task<IReadOnlyList<ComponentDto>> FindMapsByRecipeAsync(Guid threadId, Guid coatingId, CancellationToken cancellationToken = default);
+
+    /// <summary>The ids of every map with this rule on, archived ones included, for filtering lists by rule.</summary>
+    Task<IReadOnlyList<Guid>> FindMapIdsWithRuleAsync(MapRule rule, CancellationToken cancellationToken = default);
 
     /// <summary>Creates a Map component. Joins the caller's unit of work when one is running.</summary>
     Task<ComponentDto> CreateMapAsync(NewMap map, CancellationToken cancellationToken = default);

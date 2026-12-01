@@ -45,6 +45,27 @@ public sealed class ValidationErrors
         }
     }
 
+    /// <summary>
+    /// Reads an optional enum from a query string by name, ignoring case ("forest", "Forest"). Blank means not given.
+    /// Anything else, numbers included, adds an error listing the allowed values in camelCase, as the JSON writes them.
+    /// </summary>
+    public T? ParseEnum<T>(string? value, string field)
+        where T : struct, Enum
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        if (Enum.TryParse<T>(value, ignoreCase: true, out var parsed) && Enum.IsDefined(parsed) && !int.TryParse(value, out _))
+        {
+            return parsed;
+        }
+
+        Add(field, $"Use one of: {string.Join(", ", Enum.GetNames<T>().Select(n => char.ToLowerInvariant(n[0]) + n[1..]))}.");
+        return null;
+    }
+
     public IDictionary<string, string[]> ToDictionary() =>
         errors.ToDictionary(e => e.Key, e => e.Value.ToArray(), StringComparer.Ordinal);
 }

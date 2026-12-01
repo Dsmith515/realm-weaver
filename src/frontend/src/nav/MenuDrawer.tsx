@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router'
+import { Credit } from '../components/AppFooter'
 import { useModalDialog } from '../components/useModalDialog'
 import { RoleSwitcher } from '../player/RoleSwitcher'
 import { ThemePicker } from '../theme/ThemePicker'
@@ -37,6 +38,7 @@ export function MenuDrawer({ open, onClose }: { open: boolean; onClose: () => vo
             <span className="nav-cards__title">Theme</span>
             <ThemePicker />
           </div>
+          <Credit />
         </div>
       )}
     </dialog>

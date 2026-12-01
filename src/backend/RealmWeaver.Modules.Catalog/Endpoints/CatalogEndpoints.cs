@@ -49,10 +49,10 @@ internal static class CatalogEndpoints
     {
         // Enums arrive as camelCase strings (as in JSON bodies); minimal-API binding would be case-sensitive.
         var errors = new ValidationErrors();
-        var typeFilter = ParseEnum<ComponentType>(type, "type", errors);
-        var rarityFilter = ParseEnum<Rarity>(rarity, "rarity", errors);
-        var biomeFilter = ParseEnum<Biome>(biome, "biome", errors);
-        var sortBy = ParseEnum<ComponentSort>(sort, "sort", errors) ?? ComponentSort.Name;
+        var typeFilter = errors.ParseEnum<ComponentType>(type, "type");
+        var rarityFilter = errors.ParseEnum<Rarity>(rarity, "rarity");
+        var biomeFilter = errors.ParseEnum<Biome>(biome, "biome");
+        var sortBy = errors.ParseEnum<ComponentSort>(sort, "sort") ?? ComponentSort.Name;
         errors.Require(page >= 1, "page", "Pages start at 1.");
         errors.Require(pageSize is >= 1 and <= CatalogService.MaxPageSize, "pageSize", $"Page size must be between 1 and {CatalogService.MaxPageSize}.");
         if (!errors.IsValid)
@@ -62,23 +62,6 @@ internal static class CatalogEndpoints
 
         var query = new ComponentQuery(typeFilter, rarityFilter, biomeFilter, search, assignable, includeArchived, page, pageSize, sortBy, desc);
         return TypedResults.Ok(await catalog.SearchAsync(query, cancellationToken));
-    }
-
-    private static T? ParseEnum<T>(string? value, string field, ValidationErrors errors)
-        where T : struct, Enum
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return null;
-        }
-
-        if (Enum.TryParse<T>(value, ignoreCase: true, out var parsed) && Enum.IsDefined(parsed) && !int.TryParse(value, out _))
-        {
-            return parsed;
-        }
-
-        errors.Add(field, $"Use one of: {string.Join(", ", Enum.GetNames<T>().Select(n => char.ToLowerInvariant(n[0]) + n[1..]))}.");
-        return null;
     }
 
     private static async Task<Results<Ok<ComponentDto>, ProblemHttpResult>> GetAsync(Guid id, CatalogService catalog, CancellationToken cancellationToken) =>

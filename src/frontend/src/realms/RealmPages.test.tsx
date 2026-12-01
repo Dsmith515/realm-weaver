@@ -6,6 +6,8 @@ import { fakeApi, type ApiCall } from '../test/fakeApi'
 import { component, player } from '../test/fixtures'
 import { renderApp } from '../test/render'
 
+const viewAsPlayer = () => localStorage.setItem('realm-weaver.role', 'player')
+
 const summary: RealmSummary = {
   id: 'realm-1',
   playerId: player.id,
@@ -91,6 +93,7 @@ const mirror: RealmSummary = {
     coating: { id: 'c', name: 'Beastward Wax' },
   },
   isMirror: true,
+  originalRealmId: 'realm-1',
 }
 
 const mapDetails = {
@@ -129,7 +132,7 @@ function routes() {
     'GET /api/realms/:id/roster': rosterOf([weaverRow]),
     'GET /api/info': { name: 'Realm Weaver', version: '1.0.0' },
     'GET /api/players': [player],
-    'GET /api/realms': { items: [summary, mirror], page: 1, pageSize: 25, totalCount: 2 },
+    'GET /api/realms': { items: [summary, mirror], page: 1, pageSize: 25, totalCount: 2, mapFlags: {}, heldMapIds: [] },
     'GET /api/realms/:id': realm,
     'GET /api/realms/:id/completions': { completions: [], players: [] },
     'GET /api/maps/:id/details': mapDetails,
@@ -138,13 +141,16 @@ function routes() {
 }
 
 describe('Realm pages', () => {
-  it('lists the player’s realms with a link to each', async () => {
+  it('lists every realm for the GM, with a link to each', async () => {
     const api = fakeApi(routes())
     renderApp('/realms')
 
     expect(await screen.findByRole('link', { name: 'Forest field + dungeon' })).toHaveAttribute('href', '/realms/realm-1')
-    expect(screen.getAllByText(/danger \+1/)).toHaveLength(2)
-    expect(api.callsTo('GET', '/api/realms')[0].query.get('playerId')).toBe(player.id)
+    expect(screen.getAllByLabelText(/danger \+1 from mismatched components/)).toHaveLength(2)
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['All', 'Quick Weave', 'Player-made'])
+    const query = api.callsTo('GET', '/api/realms')[0].query
+    expect(query.get('scope')).toBe('all')
+    expect(query.get('playerId')).toBeNull()
   })
 
   it('lists GM Quick Weaves on their own tab', async () => {
@@ -152,27 +158,146 @@ describe('Realm pages', () => {
     const user = userEvent.setup()
     renderApp('/realms')
 
-    await user.click(await screen.findByRole('tab', { name: 'GM Quick Weaves' }))
+    await user.click(await screen.findByRole('tab', { name: 'Quick Weave' }))
 
-    await waitFor(() => expect(api.callsTo('GET', '/api/realms').some((c) => c.query.get('gm') === 'true')).toBe(true))
-    expect(screen.getByRole('tab', { name: 'GM Quick Weaves' })).toHaveAttribute('aria-selected', 'true')
+    await waitFor(() => expect(api.callsTo('GET', '/api/realms').some((c) => c.query.get('scope') === 'quick')).toBe(true))
+    expect(screen.getByRole('tab', { name: 'Quick Weave' })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('starts a player’s list at page 1 after the GM paged through Quick Weaves', async () => {
     const api = fakeApi({
       ...routes(),
-      'GET /api/realms': (call: ApiCall) => ({ items: [summary], page: Number(call.query.get('page')), pageSize: 25, totalCount: 60 }),
+      'GET /api/realms': (call: ApiCall) => ({ items: [summary], page: Number(call.query.get('page')), pageSize: 25, totalCount: 60, mapFlags: {}, heldMapIds: [] }),
     })
     const user = userEvent.setup()
     renderApp('/realms')
 
-    await user.click(await screen.findByRole('tab', { name: 'GM Quick Weaves' }))
+    await user.click(await screen.findByRole('tab', { name: 'Quick Weave' }))
     await user.click(await screen.findByRole('button', { name: 'Next' }))
     await waitFor(() => expect(api.callsTo('GET', '/api/realms').at(-1)?.query.get('page')).toBe('2'))
     await user.click(within(screen.getByRole('group', { name: 'Viewing as' })).getByRole('button', { name: 'Player' }))
 
     await waitFor(() => expect(api.callsTo('GET', '/api/realms').at(-1)?.query.get('playerId')).toBe(player.id))
     expect(api.callsTo('GET', '/api/realms').at(-1)?.query.get('page')).toBe('1')
+  })
+
+  describe('tags and filters', () => {
+    const pinned = { id: 'O1', key: 'free-captive:E3', templateId: 'free-captive', title: 'Free the captive', description: '', scope: 'event' as const }
+    const tagged: RealmSummary = { ...summary, completionCount: 3, pinnedObjective: pinned, weaverName: 'Wanderer' }
+    const quick: RealmSummary = { ...summary, id: 'realm-q', playerId: null, mapComponentId: 'map-q', kind: 'field', biome: 'plains', dangerModifier: 0 }
+    const page = {
+      items: [tagged, quick],
+      page: 1,
+      pageSize: 25,
+      totalCount: 2,
+      mapFlags: { 'map-1': { mapRequired: true, unique: true, componentsMustMatch: false } },
+      heldMapIds: ['map-1'],
+    }
+    const cardOf = (realmName: string) => screen.getByRole('link', { name: realmName }).closest('li')!
+    const tagsOf = (realmName: string) =>
+      within(within(cardOf(realmName)).getByRole('list', { name: 'Tags' }))
+        .getAllByRole('listitem')
+        .map((t) => t.textContent)
+    const metaOf = (realmName: string) =>
+      within(within(cardOf(realmName)).getByRole('list', { name: 'About this realm' }))
+        .getAllByRole('listitem')
+        .map((t) => t.textContent)
+
+    it('tags a card with its map rules, completions and the GM’s pin, each explained', async () => {
+      fakeApi({ ...routes(), 'GET /api/realms': page })
+      renderApp('/realms')
+
+      await screen.findByRole('link', { name: 'Forest field + dungeon' })
+      expect(tagsOf('Forest field + dungeon')).toEqual(['Completed ×3', 'Map required', 'Unique', 'Pinned'])
+      const unique = within(cardOf('Forest field + dungeon')).getByText('Unique')
+      expect(unique).toHaveAttribute('aria-label', expect.stringContaining('only one player'))
+      expect(unique).toHaveAttribute('tabindex', '0')
+      // A plain realm has no tag list at all.
+      expect(within(screen.getByRole('link', { name: 'Plains field' }).closest('li')!).queryByRole('list', { name: 'Tags' })).not.toBeInTheDocument()
+    })
+
+    it('shows a player the maps they hold, but not the GM’s pin', async () => {
+      viewAsPlayer()
+      fakeApi({ ...routes(), 'GET /api/realms': page })
+      renderApp('/realms')
+
+      await screen.findByRole('link', { name: 'Forest field + dungeon' })
+      expect(tagsOf('Forest field + dungeon')).toEqual(['Map held', 'Completed ×3', 'Map required', 'Unique'])
+    })
+
+    it('tags what each realm is: kind, biome, threat and who opened it', async () => {
+      fakeApi({ ...routes(), 'GET /api/realms': page })
+      renderApp('/realms')
+
+      await screen.findByRole('link', { name: 'Forest field + dungeon' })
+      expect(metaOf('Forest field + dungeon')).toEqual(['Field + Dungeon', 'Forest', 'Threat 2 +1', 'Woven by Wanderer'])
+      expect(metaOf('Plains field')).toEqual(['Field', 'Plains', 'Threat 2', 'Quick Weave'])
+    })
+
+    it('links a mirror to its original realm', async () => {
+      fakeApi(routes())
+      renderApp('/realms')
+
+      const mirrorCard = (await screen.findByRole('link', { name: "Beginner's Mossgreen Beastward Wax Forest Field and Dungeon Map" })).closest('li')!
+      expect(within(mirrorCard).getByRole('link', { name: /Original realm/ })).toHaveAttribute('href', '/realms/realm-1')
+      // It follows the components the mirror was woven with.
+      expect(mirrorCard.querySelector('.realm-list__components')).toContainElement(within(mirrorCard).getByRole('link', { name: /Original realm/ }))
+      expect(within(cardOf('Forest field + dungeon')).queryByRole('link', { name: /Original realm/ })).not.toBeInTheDocument()
+    })
+
+    it('moves the date to the realm page, next to who opened it', async () => {
+      fakeApi({ ...routes(), 'GET /api/realms/:id': { ...realm, summary: { ...realm.summary, weaverName: 'Wanderer' } } })
+      renderApp('/realms/realm-1')
+
+      expect(await screen.findByText(new RegExp(`^Woven by Wanderer · ${new Date(summary.createdAt).toLocaleString().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`))).toBeInTheDocument()
+    })
+
+    it('links a mirror’s realm page to the original', async () => {
+      fakeApi({ ...routes(), 'GET /api/realms/:id': { ...realm, summary: { ...realm.summary, id: 'realm-2', isMirror: true, originalRealmId: 'realm-1' } } })
+      renderApp('/realms/realm-2')
+
+      expect(await screen.findByRole('link', { name: 'the original realm' })).toHaveAttribute('href', '/realms/realm-1')
+    })
+
+    it('sends search and filters to the API and starts again at page 1', async () => {
+      const api = fakeApi({
+        ...routes(),
+        'GET /api/realms': (call: ApiCall) => ({ ...page, page: Number(call.query.get('page')), totalCount: 60 }),
+      })
+      const user = userEvent.setup()
+      renderApp('/realms')
+      const last = () => api.callsTo('GET', '/api/realms').at(-1)!.query
+
+      await user.click(await screen.findByRole('button', { name: 'Next' }))
+      await waitFor(() => expect(last().get('page')).toBe('2'))
+
+      await user.type(screen.getByRole('textbox', { name: 'Search realms' }), 'moss')
+      await user.selectOptions(screen.getByRole('combobox', { name: 'Kind' }), 'dungeon')
+      await user.selectOptions(screen.getByRole('combobox', { name: 'Biome' }), 'forest')
+      await user.selectOptions(screen.getByRole('combobox', { name: 'Mirrors' }), 'true')
+      await user.selectOptions(screen.getByRole('combobox', { name: 'Map rules' }), 'unique')
+
+      await waitFor(() => expect(last().get('rule')).toBe('unique'))
+      expect(last().get('mirror')).toBe('true')
+      expect(last().get('q')).toBe('moss')
+      expect(last().get('kind')).toBe('dungeon')
+      expect(last().get('biome')).toBe('forest')
+      expect(last().get('page')).toBe('1')
+    })
+
+    it('gives a player Woven, Assigned and Completed lists of their own', async () => {
+      viewAsPlayer()
+      const api = fakeApi({ ...routes(), 'GET /api/realms': page })
+      const user = userEvent.setup()
+      renderApp('/realms')
+
+      await user.click(await screen.findByRole('tab', { name: 'Assigned' }))
+      await waitFor(() => expect(api.callsTo('GET', '/api/realms').at(-1)!.query.get('scope')).toBe('assigned'))
+      expect(api.callsTo('GET', '/api/realms').at(-1)!.query.get('playerId')).toBe(player.id)
+
+      await user.click(screen.getByRole('tab', { name: 'Completed' }))
+      await waitFor(() => expect(api.callsTo('GET', '/api/realms').at(-1)!.query.get('scope')).toBe('completed'))
+    })
   })
 
   it('names a realm after its map, lists its components and flags mirrors', async () => {
@@ -183,7 +308,7 @@ describe('Realm pages', () => {
     const item = link.closest('li')!
     expect(within(item).getByText("Beginner's Needle · Wheatgold Thread · Beastward Wax")).toBeInTheDocument()
     expect(within(item).getByText('Mirror')).toBeInTheDocument()
-    expect(within(item).getByText(/Field \+ Dungeon · threat 2/)).toBeInTheDocument()
+    expect(within(item).getByRole('list', { name: 'About this realm' })).toHaveTextContent('Field + Dungeon')
     expect(within(screen.getByRole('link', { name: 'Forest field + dungeon' }).closest('li')!).queryByText('Mirror')).not.toBeInTheDocument()
   })
 

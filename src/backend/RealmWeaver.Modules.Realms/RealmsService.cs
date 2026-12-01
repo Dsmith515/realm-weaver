@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 
 using Microsoft.EntityFrameworkCore;
@@ -45,12 +46,13 @@ internal sealed class RealmsService(RealmsDbContext db, TimeProvider clock) : IR
             ThreadName = realm.Components?.Thread.Name,
             CoatingId = realm.Components?.Coating.Id,
             CoatingName = realm.Components?.Coating.Name,
+            WeaverName = realm.WeaverName,
             AttunedNeedle = realm.Components?.AttunedNeedle is { } attuned ? JsonSerializer.Serialize(attuned, RealmJson.Options) : null,
         };
 
         db.Realms.Add(entity);
         await db.SaveChangesAsync(cancellationToken);
-        return ToSummary(entity, await CompletionCountAsync(entity.MapComponentId, cancellationToken));
+        return await SummaryOfAsync(entity, cancellationToken);
     }
 
     public async Task<RealmSummaryDto?> GetSummaryAsync(Guid realmId, CancellationToken cancellationToken = default) =>
@@ -64,7 +66,7 @@ internal sealed class RealmsService(RealmsDbContext db, TimeProvider clock) : IR
             return null;
         }
 
-        return new RealmDto(ToSummary(entity, await CompletionCountAsync(entity.MapComponentId, cancellationToken)), RealmJson.Deserialize(entity.Document));
+        return new RealmDto(await SummaryOfAsync(entity, cancellationToken), RealmJson.Deserialize(entity.Document));
     }
 
     public async Task<RealmDigestDto?> GetOriginalDigestAsync(Guid mapComponentId, CancellationToken cancellationToken = default)
@@ -157,7 +159,7 @@ internal sealed class RealmsService(RealmsDbContext db, TimeProvider clock) : IR
         }
 
         await db.SaveChangesAsync(cancellationToken);
-        return new PinOutcome.Pinned(ToSummary(entity, await CompletionCountAsync(entity.MapComponentId, cancellationToken)));
+        return new PinOutcome.Pinned(await SummaryOfAsync(entity, cancellationToken));
     }
 
     public async Task<RealmCompletionResult> CompleteAsync(
@@ -239,26 +241,12 @@ internal sealed class RealmsService(RealmsDbContext db, TimeProvider clock) : IR
     }
 
     /// <summary>Newest first. Summaries only; the documents can be large.</summary>
-    public async Task<RealmSummaryPage> ListAsync(
-        Guid? playerId, Guid? mapComponentId, int page, int pageSize, CancellationToken cancellationToken, bool gmOnly = false)
+    public async Task<RealmSummaryPage> ListAsync(RealmListQuery query, CancellationToken cancellationToken = default)
     {
-        page = Math.Max(1, page);
-        pageSize = Math.Clamp(pageSize, 1, MaxListSize);
-        var realms = db.Realms.AsNoTracking();
-        if (playerId is { } player)
-        {
-            realms = realms.Where(r => r.PlayerId == player);
-        }
-
-        if (gmOnly)
-        {
-            realms = realms.Where(r => r.PlayerId == null);
-        }
-
-        if (mapComponentId is { } map)
-        {
-            realms = realms.Where(r => r.MapComponentId == map);
-        }
+        ArgumentNullException.ThrowIfNull(query);
+        var page = Math.Max(1, query.Page);
+        var pageSize = Math.Clamp(query.PageSize, 1, MaxListSize);
+        var realms = Filter(db.Realms.AsNoTracking(), query);
 
         var total = await realms.CountAsync(cancellationToken);
         var rows = await realms
@@ -293,18 +281,106 @@ internal sealed class RealmsService(RealmsDbContext db, TimeProvider clock) : IR
                     ThreadName = r.ThreadName,
                     CoatingId = r.CoatingId,
                     CoatingName = r.CoatingName,
+                    WeaverName = r.WeaverName,
                     PinnedObjective = r.PinnedObjective,
                     AttunedNeedle = r.AttunedNeedle,
                 },
                 Completions = db.Completions.Count(c => c.MapComponentId == r.MapComponentId),
+                Original = r.EncounterVariant == 0
+                    ? null
+                    : db.Realms
+                        .Where(o => o.MapComponentId == r.MapComponentId && o.EncounterVariant == 0)
+                        .OrderBy(o => o.CreatedAt)
+                        .ThenBy(o => o.Id)
+                        .Select(o => (Guid?)o.Id)
+                        .FirstOrDefault(),
             })
             .ToListAsync(cancellationToken);
 
-        return new RealmSummaryPage([.. rows.Select(r => ToSummary(r.Realm, r.Completions))], page, pageSize, total);
+        return new RealmSummaryPage([.. rows.Select(r => ToSummary(r.Realm, r.Completions, r.Original))], page, pageSize, total);
     }
 
-    private Task<int> CompletionCountAsync(Guid mapComponentId, CancellationToken cancellationToken) =>
-        db.Completions.CountAsync(c => c.MapComponentId == mapComponentId, cancellationToken);
+    private IQueryable<Realm> Filter(IQueryable<Realm> realms, RealmListQuery query)
+    {
+        realms = query.Source switch
+        {
+            RealmSource.QuickWeave => realms.Where(r => r.PlayerId == null),
+            RealmSource.Ritual => realms.Where(r => r.PlayerId != null),
+            _ => realms,
+        };
+
+        if (query.WovenBy is { } weaver)
+        {
+            realms = realms.Where(r => r.PlayerId == weaver);
+        }
+
+        if (query.MapComponentId is { } map)
+        {
+            realms = realms.Where(r => r.MapComponentId == map);
+        }
+
+        if (query.MapComponentIds is { } maps)
+        {
+            var ids = maps.ToList();
+            realms = realms.Where(r => ids.Contains(r.MapComponentId));
+        }
+
+        if (query.CompletedBy is { } completer)
+        {
+            // Completion players are a jsonb array of {"id", "name", "mapGiven"}: containment finds any with this id.
+            var contains = JsonSerializer.Serialize(new[] { new { id = completer } });
+            var realmIds = db.Completions.Where(c => EF.Functions.JsonContains(c.Players, contains)).Select(c => c.RealmId);
+            realms = realms.Where(r => realmIds.Contains(r.Id));
+        }
+
+        if (query.Kind is { } kind)
+        {
+            realms = realms.Where(r => r.Kind == kind);
+        }
+
+        if (query.Biome is { } biome)
+        {
+            realms = realms.Where(r => r.Biome == biome);
+        }
+
+        if (query.Mirror is { } mirror)
+        {
+            realms = mirror ? realms.Where(r => r.EncounterVariant != 0) : realms.Where(r => r.EncounterVariant == 0);
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var term = query.Search.Trim();
+            var pattern = $"%{EscapeLike(term)}%";
+            var seed = ulong.TryParse(term, CultureInfo.InvariantCulture, out var parsed) ? parsed : (ulong?)null;
+            realms = realms.Where(r =>
+                EF.Functions.ILike(r.MapName ?? string.Empty, pattern, @"\")
+                || EF.Functions.ILike(r.NeedleName ?? string.Empty, pattern, @"\")
+                || EF.Functions.ILike(r.ThreadName ?? string.Empty, pattern, @"\")
+                || EF.Functions.ILike(r.CoatingName ?? string.Empty, pattern, @"\")
+                || (seed != null && r.Seed == seed));
+        }
+
+        return realms;
+    }
+
+    /// <summary>Makes % and _ in a search term literal, so "50%" doesn't match everything.</summary>
+    private static string EscapeLike(string term) =>
+        term.Replace(@"\", @"\\", StringComparison.Ordinal).Replace("%", @"\%", StringComparison.Ordinal).Replace("_", @"\_", StringComparison.Ordinal);
+
+    private async Task<RealmSummaryDto> SummaryOfAsync(Realm entity, CancellationToken cancellationToken)
+    {
+        var completions = await db.Completions.CountAsync(c => c.MapComponentId == entity.MapComponentId, cancellationToken);
+        var original = entity.EncounterVariant == 0
+            ? null
+            : await db.Realms.AsNoTracking()
+                .Where(o => o.MapComponentId == entity.MapComponentId && o.EncounterVariant == 0)
+                .OrderBy(o => o.CreatedAt)
+                .ThenBy(o => o.Id)
+                .Select(o => (Guid?)o.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+        return ToSummary(entity, completions, original);
+    }
 
     /// <summary>The earliest completion of the map is the first. Two in the same instant: the lower (time-ordered v7) id wins.</summary>
     private async Task<bool> IsFirstAsync(Completion completion, CancellationToken cancellationToken)
@@ -329,7 +405,7 @@ internal sealed class RealmsService(RealmsDbContext db, TimeProvider clock) : IR
     private static List<RealmAreaSummaryDto> AreasOf(RealmDocument document) =>
         [.. document.Areas.Select(a => new RealmAreaSummaryDto(a.Id, a.Kind, a.Name, a.FloorNumber))];
 
-    private static RealmSummaryDto ToSummary(Realm entity, int completionCount) => new(
+    private static RealmSummaryDto ToSummary(Realm entity, int completionCount, Guid? originalRealmId) => new(
         entity.Id,
         entity.PlayerId,
         entity.MapComponentId,
@@ -347,7 +423,9 @@ internal sealed class RealmsService(RealmsDbContext db, TimeProvider clock) : IR
         JsonSerializer.Deserialize<List<RealmAreaSummaryDto>>(entity.Areas, RealmJson.Options) ?? [],
         ComponentsOf(entity),
         entity.PinnedObjective is null ? null : JsonSerializer.Deserialize<RealmObjective>(entity.PinnedObjective, RealmJson.Options),
-        completionCount);
+        completionCount,
+        entity.WeaverName,
+        originalRealmId);
 
     private static RealmComponentsDto? ComponentsOf(Realm entity) =>
         entity is { MapName: { } mapName, NeedleId: { } needleId, ThreadId: { } threadId, CoatingId: { } coatingId }

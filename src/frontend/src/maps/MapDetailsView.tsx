@@ -4,6 +4,7 @@ import { useMapDetails } from '../api/queries'
 import type { DigestEntry, MapDetails, SettlementEntry } from '../api/types'
 import { label } from '../api/types'
 import { Modal } from '../components/Modal'
+import { tagHelp } from './tagHelp'
 
 /**
  * Who's looking. A player sees what a map promises: kinds of creatures and loot, objectives by name, and tags for the
@@ -12,12 +13,6 @@ import { Modal } from '../components/Modal'
 export type Audience = 'player' | 'gm'
 
 type Flags = NonNullable<NonNullable<MapDetails['map']['map']>['flags']>
-
-const tagHelp = {
-  mapRequired: 'Map required: only players holding this map can enter. The same components alone won’t open it.',
-  unique: 'Unique: only one player can hold this map at a time, so it can’t be shared or handed out twice.',
-  noMirrors: 'No mirrors: it must be woven with its own components. Different ones won’t open a mirrored version.',
-}
 
 /** Styled tags for the rules that limit a map, with the explanation on hover or focus. Nothing for an open map. */
 export function MapTags({ flags }: { flags: Flags | null | undefined }) {

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, Outlet } from 'react-router'
+import { Link, Outlet, useLocation } from 'react-router'
 import { MenuDrawer } from '../nav/MenuDrawer'
 import { NavMenu } from '../nav/NavMenu'
 import { TabBar } from '../nav/TabBar'
@@ -7,6 +7,9 @@ import { useScrollDirection } from '../nav/useScrollDirection'
 import { RoleSwitcher } from '../player/RoleSwitcher'
 import { ThemePicker } from '../theme/ThemePicker'
 import { ApiStatus } from './ApiStatus'
+import { AppFooter } from './AppFooter'
+import { BackToTop } from './BackToTop'
+import { hasPhoneFooter } from './footerPages'
 
 const railKey = 'realm-weaver.rail'
 
@@ -33,6 +36,7 @@ function savePinned(pinned: boolean) {
  * (ADR 0010); in player view the GM-only pages drop out of the menu (ADR 0012).
  */
 export function Layout() {
+  const phoneFooter = hasPhoneFooter(useLocation().pathname)
   const [pinned, setPinned] = useState(loadPinned)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [sheet, setSheet] = useState<string | undefined>()
@@ -45,7 +49,7 @@ export function Layout() {
   }
 
   return (
-    <div className={`app${pinned ? ' app--pinned' : ''}${barsHidden ? ' app--bars-hidden' : ''}`}>
+    <div className={`app${pinned ? ' app--pinned' : ''}${barsHidden ? ' app--bars-hidden' : ''}${phoneFooter ? ' app--phone-footer' : ''}`}>
       <header className="app-header">
         <button type="button" className="icon-button app-header__menu" aria-label="Open menu" aria-haspopup="dialog" aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)}>
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -88,6 +92,9 @@ export function Layout() {
       <main className="app-main">
         <Outlet />
       </main>
+
+      <AppFooter phone={phoneFooter} />
+      <BackToTop />
 
       <TabBar sheet={sheet} onSheetChange={setSheet} />
     </div>

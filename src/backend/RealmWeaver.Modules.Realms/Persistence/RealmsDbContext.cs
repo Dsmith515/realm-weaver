@@ -61,6 +61,9 @@ internal sealed class Realm
 
     public string? CoatingName { get; set; }
 
+    /// <summary>The weaving player's name at weaving time (ADR 0006). Null for a GM Quick Weave, or a realm from before it was recorded.</summary>
+    public string? WeaverName { get; set; }
+
     /// <summary>An <see cref="Contracts.AttunedNeedleDto"/> as jsonb. Null when the weaver had none, or for a GM weave.</summary>
     public string? AttunedNeedle { get; set; }
 

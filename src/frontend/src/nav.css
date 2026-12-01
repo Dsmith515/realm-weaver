@@ -12,7 +12,7 @@
   --tabbar-height: 60px;
   display: grid;
   grid-template-columns: var(--rail-width) minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
   min-height: 100dvh;
 }
 
@@ -110,6 +110,27 @@
   top: var(--header-height);
   /* The viewport below the header on long pages; the row itself on full-height pages (.page-fill). */
   height: min(100dvh - var(--header-height), 100%);
+  /* When the menu is taller than that (a short screen, or more pages one day), it scrolls on its own. */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  transition: top 0.2s ease, height 0.2s ease;
+}
+
+/* A scrolling box clips whatever pokes out of it, and the collapsed rail's hover labels and flyouts poke out to the
+   right. So its box reaches invisibly over the page by the flyout's width: the flyouts fit inside it, and clicks on
+   the empty part pass through to the page. The icons keep their 48px column. */
+.app-rail > .nav-menu--rail {
+  --flyout-room: 340px;
+  width: calc(100% + var(--flyout-room));
+  margin-right: calc(-1 * var(--flyout-room));
+  padding-right: calc(0.6rem + var(--flyout-room));
+  pointer-events: none;
+  scrollbar-width: none;
+}
+
+.app-rail > .nav-menu--rail > * {
+  pointer-events: auto;
 }
 
 .app-main {
@@ -130,6 +151,67 @@
   max-width: none;
 }
 
+/* Footer: across the whole window, under the rail too. The credit on the left, the LinkedIn link on the right. */
+.app-footer {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 1rem;
+  background: var(--bar);
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.app-footer__credit {
+  margin: 0;
+}
+
+/* The LinkedIn link, in the footer and in the menus' credit. */
+.credit__social {
+  display: inline-flex;
+  padding: 0.35rem;
+  border-radius: 8px;
+  color: var(--muted);
+}
+
+.credit__social:hover,
+.credit__social:focus-visible {
+  color: var(--accent);
+}
+
+/* The credit at the bottom of the phone's menu drawer. */
+.credit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  padding: 0.5rem 0.4rem 0;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.app-drawer .credit {
+  margin-top: auto;
+}
+
+/* Back to top: bottom right, above page content and under the header's z-index. */
+.back-to-top {
+  position: fixed;
+  right: 1.25rem;
+  /* Above the footer's LinkedIn link when the page is scrolled to the end. */
+  bottom: 4rem;
+  z-index: 18;
+  background: var(--bar);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.3);
+  transition: bottom 0.2s ease;
+}
+
 @media (max-width: 767px) {
   .app {
     grid-template-columns: minmax(0, 1fr);
@@ -148,8 +230,31 @@
   .app-main {
     grid-column: 1;
     padding: 1rem;
-    /* Room for the fixed tab bar, so the end of the page isn't hidden under it. */
+    /* Room for the fixed tab bar, so the end of the page (a list's pager) isn't hidden under it. */
     padding-bottom: calc(1rem + var(--tabbar-height) + env(safe-area-inset-bottom));
+  }
+
+  /* With the footer shown, the footer is what ends the page, so it takes the room for the tab bar instead. */
+  .app--phone-footer .app-main {
+    padding-bottom: 1rem;
+  }
+
+  .app-footer {
+    padding-bottom: calc(0.5rem + var(--tabbar-height) + env(safe-area-inset-bottom));
+  }
+
+  .app-footer--wide-only {
+    display: none;
+  }
+
+  /* Above the tab bar, and down to the corner when the bars slide away. */
+  .back-to-top {
+    right: 1rem;
+    bottom: calc(1rem + var(--tabbar-height) + env(safe-area-inset-bottom));
+  }
+
+  .app--bars-hidden .back-to-top {
+    bottom: calc(1rem + env(safe-area-inset-bottom));
   }
 }
 
@@ -465,9 +570,10 @@
   outline-offset: -2px;
 }
 
-/* Hide on scroll (phones only). Layout sets .app--bars-hidden from useScrollDirection(). The bars slide out with a
-   transform, so nothing on the page moves, and they stay put while keyboard focus is inside either of them. */
-@media (max-width: 767px) {
+/* Hide on scroll (phones, and short screens such as a phone on its side). Layout sets .app--bars-hidden from
+   useScrollDirection(). The bars slide out with a transform, so nothing on the page moves, and they stay put while
+   keyboard focus is inside either of them. */
+@media (max-width: 767px), (max-height: 500px) {
   .app-header,
   .app-tabbar {
     transition: transform 0.2s ease;
@@ -479,6 +585,12 @@
 
   .app--bars-hidden:not(:has(.app-header :focus-visible, .app-tabbar :focus-visible)) .app-tabbar {
     transform: translateY(100%);
+  }
+
+  /* On a short wide screen the rail's menu follows the header up, so no gap opens above the icons. */
+  .app--bars-hidden:not(:has(.app-header :focus-visible, .app-tabbar :focus-visible)) .app-rail > .nav-menu {
+    top: 0;
+    height: min(100dvh, 100%);
   }
 }
 
@@ -615,10 +727,12 @@
 
 @media (prefers-reduced-motion: reduce) {
   .app-rail,
+  .app-rail > .nav-menu,
   .app-header,
   .app-tabbar,
   .app-sheet__body,
   .nav-item__caret,
+  .back-to-top,
   .nav-menu--rail .nav-item__label {
     transition: none;
   }
