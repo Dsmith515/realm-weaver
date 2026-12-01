@@ -19,3 +19,4 @@ A Map component *is* a seed: using it again must rebuild the same realm, possibl
 - The same request always gives the same document. The tests check this byte for byte through JSON.
 - Encounter variants and difficulty only change the event streams, so terrain stays stable. The exception is tiles a settlement clears inside its own footprint.
 - Any change to the algorithm changes old realms. Bump `GeneratorLimits.Version`. Stored realms keep their snapshot, and maps can be regenerated with the version they were created under if that becomes necessary.
+- The version describes the generated `RealmDocument`, not how it's drawn. Exporters (SVG, Markdown, JSON, image prompt) render a stored document on every request, so a rendering change applies to every realm whatever its version, and doesn't bump it. (Clarified in #63, when the SVG started widening to fit its legend.)

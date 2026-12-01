@@ -29,7 +29,7 @@ The main goal is a **GM tool**: quick realms for a session, plus a repository of
   - The skill endpoint and the DTO fields are gone.
   - The `trained_skills` column stays, unused.
   - `NeedleBoon.Cartographer` stays a valid value with no effect.
-  - Attunement stays, and the realm sheet still records the weaver's attuned needle for the GM.
+  - Attunement stays. ~~The realm sheet still records the weaver's attuned needle for the GM.~~ **Amended 2026-11-30 (#62, #63):** each player's attuned needle is recorded on their completion instead, and the realm page shows it in the completion history (see ADR 0008).
 - **The navigation leads with the GM:** Quick Weave (the landing page), Realms and Components. Ritual and Player sit under *Player preview*.
 - **Dev data was wiped** rather than migrated, because the project is pre-release. The migrations still apply cleanly to a non-empty database: `map_given_to` defaults to `{}`.
 

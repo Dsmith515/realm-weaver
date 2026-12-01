@@ -46,7 +46,7 @@ The maintainer is using this project to sharpen their skills, so agents leave ro
 These apply to every reviewer (Codex on GitHub, Claude's `/code-review`, a local audit). CI already checks the architecture tests, analyzer warnings and OpenAPI drift, so don't repeat those.
 - **Treat unprotected concurrency as P1.** Flag any check-then-act on shared state (a holder check before a grant, a quantity check before a spend) that isn't guarded by a lock, a constraint or `xmin`. `UnitOfWork` runs at Read Committed, so a transaction alone doesn't make a check safe.
 - **Treat drift from an ADR as P1.** Flag a change that contradicts an ADR in `docs/adr/`, or that relies on an assumption an ADR states which no longer holds. Say which ADR and suggest whether to change the code or amend the ADR.
-- **Treat generator output changes without a version bump as P1.** Any change to `RealmWeaver.Generation` that changes the output for the same seed and inputs must bump `GeneratorLimits.Version` (ADR 0002).
+- **Treat generator output changes without a version bump as P1.** Any change to `RealmWeaver.Generation` that changes the generated `RealmDocument` for the same seed and inputs must bump `GeneratorLimits.Version` (ADR 0002). Exporters (`Export/`: SVG, Markdown, JSON, image prompt) only draw an existing document and run fresh on every request, so a change to how they render doesn't need a bump.
 
 ## Feedback that outlives a PR
 Findings that aren't fixed in the PR where they're raised go to GitHub Issues with the `review-finding` label, so every agent sees them across branches and milestones.
