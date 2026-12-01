@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react'
-import type { Realm, RealmObjective } from '../api/types'
+import { useId, useState, type ReactNode } from 'react'
 import { useCompletions } from '../api/queries'
+import type { Realm, RealmObjective } from '../api/types'
+import { HelpToggle } from '../components/HelpToggle'
 import { CompleteRealmCard, PlayerCompletion } from './CompleteRealmCard'
 import { ObjectivesPanel } from './ObjectivesPanel'
 
@@ -24,10 +25,10 @@ export function RealmObjectives({ realm, onShow, highlighted }: Props) {
           <h2>Objectives</h2>
         </summary>
         <div className="fold__body">
-          <Fold title="Objective list" open>
+          <Fold title="Objective list" help="Any of these can be completed, by any party, as often as the realm is run." open>
             <ObjectivesPanel realm={realm} onShow={onShow} highlighted={highlighted} />
           </Fold>
-          <Fold title="Complete an objective (GM)">
+          <Fold title="Complete an objective (GM)" help="Tick the players who ran the realm, then complete an objective for them, or just assign the map. Any party can complete this realm again later.">
             <CompleteRealmCard key={realm.summary.id} realm={realm} />
           </Fold>
           <Fold title="Player completion" note={counts}>
@@ -39,16 +40,26 @@ export function RealmObjectives({ realm, onShow, highlighted }: Props) {
   )
 }
 
-function Fold({ title, note, open, children }: { title: string; note?: string; open?: boolean; children: ReactNode }) {
+function Fold({ title, note, open, children, help }: { title: string; note?: string; open?: boolean; children: ReactNode; help?: string }) {
+  const [helpOpen, setHelpOpen] = useState(false)
+  const helpId = useId()
   return (
     <details open={open} className="fold">
       <summary>
         <h3>
           {title}
+          {help && <HelpToggle topic={title} text={help} open={helpOpen} onToggle={() => {setHelpOpen((wasOpen) => !wasOpen)}} controls={helpId} />}
           {note && <span className="muted fold__note"> ({note})</span>}
         </h3>
       </summary>
-      <div className="fold__body">{children}</div>
+      <div className="fold__body">
+        {help && (
+          <p id={helpId} className="fold__help" hidden={!helpOpen}>
+            {help}
+          </p>
+        )}
+        {children}
+      </div>
     </details>
   )
 }

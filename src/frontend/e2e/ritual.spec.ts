@@ -44,6 +44,7 @@ test('a new player performs a random ritual, the GM completes an objective and h
   // The Objectives region starts folded, opening on the objective list; completing is a fold of its own.
   const objectives = page.getByRole('region', { name: 'Objectives' })
   await objectives.getByText('Objectives', { exact: true }).click()
+  await objectives.getByRole('button', { name: 'Help: Objective list' }).click()
   await expect(objectives.getByText('as often as the realm is run')).toBeVisible()
   await objectives.getByText('Complete an objective (GM)').click()
   const completion = page.getByRole('region', { name: 'Completion' })

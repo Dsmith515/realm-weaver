@@ -93,9 +93,6 @@ export function CompleteRealmCard({ realm }: { realm: Realm }) {
 
   return (
     <section className="complete-realm" aria-label="Completion">
-      <p className="muted">
-        Tick the players who ran the realm, then complete an objective for them, or just assign the map. Any party can complete this realm again later.
-      </p>
       <form
         className="form complete-realm__form"
         aria-label="Complete an objective"
