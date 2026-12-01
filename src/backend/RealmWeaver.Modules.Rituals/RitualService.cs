@@ -75,8 +75,12 @@ internal sealed class RitualService(
         var existingMap = preview.Map?.Component;
         var variant = RitualResolver.EncounterVariantFor(preview.IsMismatch, needle.Id, thread.Id, coating.Id);
         var recipe = resolution.MapRecipe ?? (existingMap is null ? null : LegacyRecipe(resolution));
+        // A new map from a ritual gets structure ideas for the GM, not placed buildings: where buildings stand inside a
+        // settlement is still the GM's call, and image generators shouldn't be handed buildings to draw. This matches
+        // Quick Weave's defaults. A recorded map keeps whatever its recipe says.
         var request = BuildRequest(
-            existingMap?.Map, recipe, preview.IsMismatch, needle, thread, coating, preview.DangerModifier, variant, selection.Width, selection.Height, selection.EventCount);
+            existingMap?.Map, recipe, preview.IsMismatch, needle, thread, coating, preview.DangerModifier, variant, selection.Width, selection.Height, selection.EventCount,
+            includeStructures: false, suggestStructures: true);
 
         RealmDocument document;
         try
@@ -192,7 +196,7 @@ internal sealed class RitualService(
         int? height,
         int? eventCount,
         SettlementPopulation? population = null,
-        bool includeStructures = true,
+        bool includeStructures = false,
         bool suggestStructures = false)
     {
         // Layout (shape, size, biome) comes from the map's recorded recipe (ADR 0006), so editing a component never

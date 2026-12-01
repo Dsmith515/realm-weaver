@@ -254,6 +254,17 @@ internal sealed class RealmsService(RealmsDbContext db, TimeProvider clock) : IR
         return [.. rolled, .. others];
     }
 
+    /// <summary>How many mirror realms (encounter variant other than 0) each map has. Maps with none are left out.</summary>
+    public async Task<Dictionary<Guid, int>> CountMirrorsAsync(IReadOnlyCollection<Guid> mapIds, CancellationToken cancellationToken = default)
+    {
+        var ids = mapIds.Distinct().ToList();
+        return await db.Realms.AsNoTracking()
+            .Where(r => ids.Contains(r.MapComponentId) && r.EncounterVariant != 0)
+            .GroupBy(r => r.MapComponentId)
+            .Select(g => new { MapId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.MapId, x => x.Count, cancellationToken);
+    }
+
     /// <summary>Newest first. Summaries only; the documents can be large.</summary>
     public async Task<RealmSummaryPage> ListAsync(RealmListQuery query, CancellationToken cancellationToken = default)
     {

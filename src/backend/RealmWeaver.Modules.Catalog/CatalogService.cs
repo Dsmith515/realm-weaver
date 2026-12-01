@@ -66,7 +66,9 @@ internal sealed class CatalogService(CatalogDbContext db, TimeProvider clock) : 
     public async Task<CatalogSettingsDto> GetSettingsAsync(CancellationToken cancellationToken = default)
     {
         var settings = await db.Settings.AsNoTracking().FirstOrDefaultAsync(cancellationToken);
-        return new CatalogSettingsDto(settings?.PlayersCanSelfAssign ?? CatalogSeedData.DefaultPlayersCanSelfAssign);
+        return settings is null
+            ? new CatalogSettingsDto(CatalogSeedData.DefaultPlayersCanSelfAssign)
+            : new CatalogSettingsDto(settings.PlayersCanSelfAssign, settings.PlayerCatalog);
     }
 
     public async Task<StarterKitCandidates> GetStarterKitCandidatesAsync(CancellationToken cancellationToken = default)
@@ -100,12 +102,19 @@ internal sealed class CatalogService(CatalogDbContext db, TimeProvider clock) : 
         return await CreateAsync(input, map.Id, cancellationToken);
     }
 
-    public async Task<PagedResult<ComponentDto>> SearchAsync(ComponentQuery query, CancellationToken cancellationToken)
+    public async Task<PagedResult<ComponentDto>> SearchAsync(ComponentQuery query, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(query);
         var page = Math.Max(1, query.Page);
         var pageSize = Math.Clamp(query.PageSize, 1, MaxPageSize);
 
         var components = db.Components.AsNoTracking();
+        if (query.Ids is { } only)
+        {
+            var ids = only.ToList();
+            components = components.Where(c => ids.Contains(c.Id));
+        }
+
         if (!query.IncludeArchived)
         {
             components = components.Where(c => !c.IsArchived);
@@ -290,8 +299,9 @@ internal sealed class CatalogService(CatalogDbContext db, TimeProvider clock) : 
         }
 
         settings.PlayersCanSelfAssign = input.PlayersCanSelfAssign;
+        settings.PlayerCatalog = input.PlayerCatalog;
         await db.SaveChangesAsync(cancellationToken);
-        return new CatalogSettingsDto(settings.PlayersCanSelfAssign);
+        return new CatalogSettingsDto(settings.PlayersCanSelfAssign, settings.PlayerCatalog);
     }
 
     private static string EscapeLike(string text) =>
