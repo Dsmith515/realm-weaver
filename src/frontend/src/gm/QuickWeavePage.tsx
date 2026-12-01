@@ -32,9 +32,17 @@ export function QuickWeavePage() {
   const weave = useQuickWeave()
   const navigate = useNavigate()
   const rolled = preview.data
-  // "On the field" needs a field: hide it once the coating is known to make a dungeon only (falling back to anywhere).
-  const dungeonOnly = rolled?.coating?.component.coating?.realmKind === 'dungeon' || (limits.kinds?.length === 1 && limits.kinds[0] === 'dungeon')
-  if (dungeonOnly && settlements === 'onField') setSettlements('anywhere')
+  // The same query as the coating picker's, so it comes from the cache.
+  const coatings = useComponents({ type: 'coating', pageSize: 200 })
+  // "On the field" needs a field. The coating's kind decides: a hand-picked coating's, else the last roll's. The realm
+  // kind limits only shape a random pick, so they count only while the coating is still random and unrolled.
+  const coatingKind = picks.coating
+    ? coatings.data?.items.find((c) => c.id === picks.coating)?.coating?.realmKind
+    : rolled?.coating?.component.coating?.realmKind
+  const dungeonOnly = coatingKind ? coatingKind === 'dungeon' : limits.kinds?.length === 1 && limits.kinds[0] === 'dungeon'
+  // While there's no field, "on the field" is shown and sent as "anywhere", but the GM's choice is kept, so it comes
+  // back if they pick a coating with a field. (The generator falls back to a floor too.)
+  const rule: SettlementRule = dungeonOnly && settlements === 'onField' ? 'anywhere' : settlements
 
   const request = (ids: Picks): QuickWeaveRequest => ({
     needleId: ids.needle || null,
@@ -45,8 +53,8 @@ export function QuickWeavePage() {
     width: toNumber(size.width),
     height: toNumber(size.height),
     eventCount: toNumber(size.eventCount),
-    population: settlements === 'none' ? null : population || null,
-    settlements,
+    population: rule === 'none' ? null : population || null,
+    settlements: rule,
   })
 
   const roll = () => preview.mutate(request(picks))
@@ -83,7 +91,7 @@ export function QuickWeavePage() {
             <div className="advanced__fields advanced__fields--rows">
               <label>
                 Settlements
-                <select value={settlements} onChange={(e) => setSettlements(e.target.value as SettlementRule)}>
+                <select value={rule} onChange={(e) => setSettlements(e.target.value as SettlementRule)}>
                   {settlementRules
                     .filter((r) => r.value !== 'onField' || !dungeonOnly)
                     .map((r) => (
@@ -93,7 +101,7 @@ export function QuickWeavePage() {
                     ))}
                 </select>
               </label>
-              {settlements !== 'none' && (
+              {rule !== 'none' && (
                 <label>
                   Population
                   <select value={population} onChange={(e) => setPopulation(e.target.value as SettlementPopulation | '')}>
