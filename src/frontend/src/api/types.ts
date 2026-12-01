@@ -10,6 +10,10 @@ export type RealmKind = Schemas['RealmKind']
 export type Player = Schemas['PlayerDto']
 export type InventoryItem = Schemas['InventoryItemDto']
 export type Settings = Schemas['CatalogSettingsDto']
+/** How much of the catalog players can browse: hidden, held (what they've ever held) or all. */
+export type PlayerCatalogView = Settings['playerCatalog']
+/** A catalog entry as a player sees it: no map seeds or objectives. */
+export type PlayerCatalogItem = Schemas['PlayerCatalogItemDto']
 export type RitualSelection = Schemas['RitualSelection']
 export type RitualPreviewRequest = Schemas['RitualPreviewRequest']
 export type RitualPreview = Schemas['RitualPreviewDto']

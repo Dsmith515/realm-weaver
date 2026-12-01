@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { errorMessage } from '../api/client'
 import { maxAddQuantity } from '../api/limits'
-import { useArchiveComponent, useAssignComponent, useComponents, useSettings, useUpdateSettings, type ComponentFilters, type ComponentSort } from '../api/queries'
-import type { Component } from '../api/types'
+import { useArchiveComponent, useAssignComponent, useComponents, useMirrorCounts, useSettings, useUpdateSettings, type ComponentFilters, type ComponentSort } from '../api/queries'
+import type { Component, PlayerCatalogView } from '../api/types'
 import { biomes, componentTypes, label, rarities } from '../api/types'
 import { FilterBar } from '../components/FilterBar'
 import { Modal } from '../components/Modal'
@@ -10,6 +10,7 @@ import { Pager } from '../components/Pager'
 import { ScrollRegion } from '../components/ScrollRegion'
 import { PlayerSelect } from '../components/PlayerPicker'
 import { MapDetailsView } from '../maps/MapDetailsView'
+import { MapRuleTags } from '../maps/MapRuleTags'
 import { ComponentForm } from './ComponentForm'
 import { describe } from './describe'
 import { creatableTypes } from './randomComponent'
@@ -40,6 +41,7 @@ export function ComponentsPage() {
 
   const filter = (change: Partial<ComponentFilters>) => setFilters({ ...filters, ...change, page: 1 })
   const result = components.data
+  const mirrors = useMirrorCounts(result?.items.filter((c) => c.type === 'map').map((c) => c.id) ?? []).data
   const sort = filters.sort ?? 'name'
   // Clicking the sorted column flips it; another column sorts ascending.
   const sortBy = (column: ComponentSort) => filter({ sort: column, desc: column === sort ? !filters.desc : undefined })
@@ -47,7 +49,7 @@ export function ComponentsPage() {
   return (
     <section className="page-fill">
       <h1>Components</h1>
-      <SelfAssignToggle />
+      <PlayerSettings />
 
       <FilterBar
         active={[filters.type, filters.rarity, filters.biome, filters.includeArchived].filter(Boolean).length}
@@ -167,6 +169,7 @@ export function ComponentsPage() {
                     {c.usedByMapCount === 1 ? '1 map' : `${c.usedByMapCount} maps`}
                   </span>
                 )}
+                <MapRuleTags flags={c.map?.flags} mirrors={mirrors?.[c.id]} />
               </td>
               <td>{label(c.type)}</td>
               <td>{label(c.rarity)}</td>
@@ -210,20 +213,35 @@ export function ComponentsPage() {
   )
 }
 
-function SelfAssignToggle() {
+/** The GM's player settings for the catalog: self-add, and how much of the catalog players can browse. */
+function PlayerSettings() {
   const settings = useSettings()
   const update = useUpdateSettings()
   return (
-    <label className="checkbox switch toggle">
-      <input
-        type="checkbox"
-        role="switch"
-        checked={settings.data?.playersCanSelfAssign ?? false}
-        disabled={!settings.data || update.isPending}
-        onChange={(e) => update.mutate(e.target.checked)}
-      />
-      Players can add assignable components to their own inventory
-    </label>
+    <div className="player-settings">
+      <label className="checkbox switch toggle">
+        <input
+          type="checkbox"
+          role="switch"
+          checked={settings.data?.playersCanSelfAssign ?? false}
+          disabled={!settings.data || update.isPending}
+          onChange={(e) => update.mutate({ playersCanSelfAssign: e.target.checked })}
+        />
+        Players can add assignable components to their own inventory
+      </label>
+      <label className="player-settings__view">
+        <span>Players can browse</span>
+        <select
+          value={settings.data?.playerCatalog ?? 'held'}
+          disabled={!settings.data || update.isPending}
+          onChange={(e) => update.mutate({ playerCatalog: e.target.value as PlayerCatalogView })}
+        >
+          <option value="hidden">Nothing (no Components page)</option>
+          <option value="held">What they hold or have held</option>
+          <option value="all">The whole catalog</option>
+        </select>
+      </label>
+    </div>
   )
 }
 

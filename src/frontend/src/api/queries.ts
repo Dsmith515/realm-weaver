@@ -1,6 +1,6 @@
 import { keepPreviousData, type QueryClient, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, errorMessage, unwrap } from './client'
-import type { Biome, CompleteRunInput, ComponentInput, Player, QuickWeaveRequest, Realm, RealmKind, RitualPreviewRequest, RitualSelection } from './types'
+import type { Biome, CompleteRunInput, ComponentInput, Player, QuickWeaveRequest, Realm, RealmKind, RitualPreviewRequest, RitualSelection, Settings } from './types'
 
 /** Query keys in one place, so mutations invalidate exactly what they change. */
 export const keys = {
@@ -178,11 +178,46 @@ export function useSettings() {
   return useQuery({ queryKey: keys.settings, queryFn: () => unwrap(api.GET('/api/settings')) })
 }
 
+/** Changes some settings, keeping the rest as they are (the API replaces the whole settings row). */
 export function useUpdateSettings() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (playersCanSelfAssign: boolean) => unwrap(api.PUT('/api/settings', { body: { playersCanSelfAssign } })),
+    mutationFn: async (change: Partial<Settings>) => {
+      const current = queryClient.getQueryData<Settings>(keys.settings) ?? (await unwrap(api.GET('/api/settings')))
+      return unwrap(api.PUT('/api/settings', { body: { ...current, ...change } }))
+    },
     onSuccess: (settings) => queryClient.setQueryData(keys.settings, settings),
+  })
+}
+
+/** How many mirror realms have been woven from each of these maps. Maps with none are left out. */
+export function useMirrorCounts(mapIds: string[]) {
+  return useQuery({
+    queryKey: ['mirror-counts', mapIds] as const,
+    queryFn: () => unwrap(api.GET('/api/realms/mirror-counts', { params: { query: { mapId: mapIds } } })),
+    enabled: mapIds.length > 0,
+    placeholderData: keepPreviousData,
+  })
+}
+
+export interface PlayerCatalogFilter {
+  type?: string
+  rarity?: string
+  biome?: string
+  search?: string
+  sort?: ComponentSort
+  desc?: boolean
+  page: number
+  pageSize: number
+}
+
+/** The read-only catalog a player can browse, as the GM's setting allows. A 403 means the GM has hidden it. */
+export function usePlayerCatalog(playerId: string | undefined, filter: PlayerCatalogFilter) {
+  return useQuery({
+    queryKey: ['player-catalog', playerId, filter] as const,
+    queryFn: () => unwrap(api.GET('/api/players/{playerId}/catalog', { params: { path: { playerId: playerId! }, query: clean(filter) } })),
+    enabled: !!playerId,
+    placeholderData: keepPreviousData,
   })
 }
 

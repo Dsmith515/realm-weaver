@@ -3,6 +3,7 @@ import { NavLink, useLocation } from 'react-router'
 import { BottomSheet } from '../components/BottomSheet'
 import { useRole } from '../player/roleContext'
 import { NavIcon } from './NavMenu'
+import { useCatalogShared } from './useCatalogShared'
 import { itemsFor, type NavGroup } from './navConfig'
 
 interface TabBarProps {
@@ -18,7 +19,7 @@ interface TabBarProps {
 export function TabBar({ sheet, onSheetChange }: TabBarProps) {
   const { role } = useRole()
   const { pathname } = useLocation()
-  const items = itemsFor(role)
+  const items = itemsFor(role, useCatalogShared())
   const close = () => onSheetChange(undefined)
   // The sheet keeps showing its group while it closes (see useModalDialog), so remember the last one opened.
   const [lastSheet, setLastSheet] = useState(sheet)

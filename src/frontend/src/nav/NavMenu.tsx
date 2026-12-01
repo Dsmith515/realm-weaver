@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { NavLink, useLocation } from 'react-router'
 import { useRole } from '../player/roleContext'
+import { useCatalogShared } from './useCatalogShared'
 import { aboutItem, itemsFor, type IconTone, type NavGroup, type NavLink as NavLinkItem } from './navConfig'
 
 /**
@@ -18,7 +19,7 @@ export function NavIcon({ icon, tone, size = 28 }: { icon: string; tone: IconTon
 export function NavMenu({ variant }: { variant: NavVariant }) {
   const { role } = useRole()
   const { pathname } = useLocation()
-  const items = itemsFor(role)
+  const items = itemsFor(role, useCatalogShared())
   const activeGroup = items.find((item): item is NavGroup => item.kind === 'group' && item.children.some((c) => pathname.startsWith(c.to)))
   // When pinned, the group holding the current page starts open. The flyout starts closed.
   const [open, setOpen] = useState<string | undefined>(variant === 'rail' ? undefined : activeGroup?.id)

@@ -1,10 +1,10 @@
 import { Navigate, Route, Routes } from 'react-router'
 import { AboutPage } from './about/AboutPage'
-import { ComponentsPage } from './catalog/ComponentsPage'
 import { Layout } from './components/Layout'
 import { QuickWeavePage } from './gm/QuickWeavePage'
 import { LandingPage } from './landing/LandingPage'
 import { GmOnly } from './player/GmOnly'
+import { ComponentsRoute } from './catalog/ComponentsRoute'
 import { PlayerPage } from './player/PlayerPage'
 import { PlayerProvider } from './player/PlayerProvider'
 import { RoleProvider } from './player/RoleProvider'
@@ -40,11 +40,7 @@ export function App() {
               <Route path="realms/:id" element={<RealmPage />} />
               <Route
                 path="components"
-                element={
-                  <GmOnly title="Components">
-                    <ComponentsPage />
-                  </GmOnly>
-                }
+                element={<ComponentsRoute />}
               />
               <Route path="about" element={<AboutPage />} />
             </Route>

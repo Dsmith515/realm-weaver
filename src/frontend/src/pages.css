@@ -717,6 +717,25 @@ textarea {
   margin-bottom: 0.5rem;
 }
 
+/* Components page: the GM's player settings (self-add, and how much of the catalog players can browse). */
+.player-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.player-settings .toggle {
+  margin-bottom: 0;
+}
+
+.player-settings__view {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .pager {
   display: flex;
   align-items: center;
