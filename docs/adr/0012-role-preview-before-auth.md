@@ -14,8 +14,12 @@ The app called its management side "admin" in a few places, and "GM" everywhere 
 - **A "Viewing as GM | Player" switch** in the header, backed by a `RoleProvider` and a `useRole()` hook (`src/frontend/src/player/roleContext.ts`). The choice is saved in localStorage, and the app starts as GM.
 - **In player view:**
   - The player picker appears next to the switch, because the player pages need to know which player.
-  - GM-only links (Quick Weave, Components) are hidden.
+  - GM-only links (Quick Weave, ~~Components~~) are hidden.
   - Opening a GM-only page directly shows a short "This page is for the GM" notice with a *Switch to GM view* button (`<GmOnly>`). It doesn't redirect, so a shared link still explains itself.
+  - **Amended 2026-12-01 (#64): Components is split by role.** *Managing* the catalog (editing, assigning, archiving and the player settings) stays GM-only. *Browsing* it is a read-only player page that the GM controls with the `playerCatalog` setting: `held` (what the player holds or has ever held, the default), `all`, or `hidden`.
+    - While the catalog is shared, the Components link shows in player view (under Codex) and opens the read-only page, not the GM-only notice.
+    - When it's `hidden`, the link stays hidden, and opening the page directly says the GM hasn't shared the catalog.
+    - The player's view comes from its own endpoint (`GET /api/players/{id}/catalog`), which leaves out map seeds and objectives. It's still a preview, not security: the GM's own endpoints stay open, as above.
 - **It's a preview, not security.** The API doesn't check roles, and anyone can flip the switch. This is stated wherever the switch is used, so nobody mistakes it for access control.
 - **"Admin" is now "GM"** in the UI, the API description and messages, code comments and test names. A single word for the role makes the code and the screen read the same.
 
