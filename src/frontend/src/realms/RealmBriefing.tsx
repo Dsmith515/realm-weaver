@@ -95,7 +95,8 @@ function BriefingView({ briefing, hasPlayer }: { briefing: Briefing; hasPlayer: 
 function HeldMap({ briefing }: { briefing: Briefing }) {
   const areas = briefing.areas ?? []
   const [areaId, setAreaId] = useState(areas[0]?.id)
-  const svg = useRealmSvg(briefing.realmId, areaId)
+  // The player view: terrain and grid only, none of the GM's markers or placements.
+  const svg = useRealmSvg(briefing.realmId, areaId, { player: true })
   const finds = briefing.finds
   return (
     <>

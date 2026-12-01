@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { errorMessage } from '../api/client'
 import { useComponents, useQuickWeave, useQuickWeavePreview } from '../api/queries'
-import type { Biome, QuickWeaveLimits, QuickWeavePreview, QuickWeaveRequest, Rarity, RealmKind, SettlementPopulation } from '../api/types'
+import type { Biome, QuickWeaveLimits, QuickWeavePreview, QuickWeaveRequest, Rarity, RealmKind, SettlementPopulation, SettlementRule } from '../api/types'
 import { biomes, label, rarities, realmKinds } from '../api/types'
 import { describe } from '../catalog/describe'
 
@@ -11,6 +11,12 @@ type Picks = Partial<Record<Slot, string>>
 
 const slots: Slot[] = ['needle', 'thread', 'coating', 'map']
 const populations: SettlementPopulation[] = ['abandoned', 'sparse', 'modest', 'bustling', 'overcrowded']
+const settlementRules: { value: SettlementRule; text: string }[] = [
+  { value: 'random', text: 'Random (rolled like any event)' },
+  { value: 'none', text: 'None (combat or exploration)' },
+  { value: 'anywhere', text: 'At least one, anywhere' },
+  { value: 'onField', text: 'At least one, on the field' },
+]
 
 /**
  * GM Quick Weave: a realm from anything in the catalog, for a one-shot. Pick a slot or leave it random within the
@@ -21,13 +27,14 @@ export function QuickWeavePage() {
   const [limits, setLimits] = useState<QuickWeaveLimits>({ rarities: [], biomes: [], kinds: [], includeArchived: false })
   const [size, setSize] = useState({ width: '', height: '', eventCount: '' })
   const [population, setPopulation] = useState<SettlementPopulation | ''>('')
-  // Off by default: image generators add buildings on their own, and a GM may prefer to place them by hand.
-  const [includeStructures, setIncludeStructures] = useState(false)
-  const [suggestStructures, setSuggestStructures] = useState(false)
+  const [settlements, setSettlements] = useState<SettlementRule>('random')
   const preview = useQuickWeavePreview()
   const weave = useQuickWeave()
   const navigate = useNavigate()
   const rolled = preview.data
+  // "On the field" needs a field: hide it once the coating is known to make a dungeon only (falling back to anywhere).
+  const dungeonOnly = rolled?.coating?.component.coating?.realmKind === 'dungeon' || (limits.kinds?.length === 1 && limits.kinds[0] === 'dungeon')
+  if (dungeonOnly && settlements === 'onField') setSettlements('anywhere')
 
   const request = (ids: Picks): QuickWeaveRequest => ({
     needleId: ids.needle || null,
@@ -38,9 +45,8 @@ export function QuickWeavePage() {
     width: toNumber(size.width),
     height: toNumber(size.height),
     eventCount: toNumber(size.eventCount),
-    population: population || null,
-    includeStructures,
-    suggestStructures: !includeStructures && suggestStructures,
+    population: settlements === 'none' ? null : population || null,
+    settlements,
   })
 
   const roll = () => preview.mutate(request(picks))
@@ -76,30 +82,30 @@ export function QuickWeavePage() {
             <summary>Settlements (new maps only)</summary>
             <div className="advanced__fields advanced__fields--rows">
               <label>
-                Population
-                <select value={population} onChange={(e) => setPopulation(e.target.value as SettlementPopulation | '')}>
-                  <option value="">Random per settlement</option>
-                  {populations.map((p) => (
-                    <option key={p} value={p}>
-                      {label(p)}
-                    </option>
-                  ))}
+                Settlements
+                <select value={settlements} onChange={(e) => setSettlements(e.target.value as SettlementRule)}>
+                  {settlementRules
+                    .filter((r) => r.value !== 'onField' || !dungeonOnly)
+                    .map((r) => (
+                      <option key={r.value} value={r.value}>
+                        {r.text}
+                      </option>
+                    ))}
                 </select>
               </label>
-              <label className="checkbox switch switch--stacked">
-                Include settlement structures
-                <input type="checkbox" role="switch" checked={includeStructures} onChange={(e) => setIncludeStructures(e.target.checked)} />
-              </label>
-              <label className="checkbox switch switch--stacked" title="A few structure ideas for each settlement, listed on the realm page and placement sheet but not drawn on the map">
-                Suggest structure placement only
-                <input
-                  type="checkbox"
-                  role="switch"
-                  checked={!includeStructures && suggestStructures}
-                  disabled={includeStructures}
-                  onChange={(e) => setSuggestStructures(e.target.checked)}
-                />
-              </label>
+              {settlements !== 'none' && (
+                <label>
+                  Population
+                  <select value={population} onChange={(e) => setPopulation(e.target.value as SettlementPopulation | '')}>
+                    <option value="">Random per settlement</option>
+                    {populations.map((p) => (
+                      <option key={p} value={p}>
+                        {label(p)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
             </div>
           </details>
         </div>

@@ -63,7 +63,7 @@ describe('Quick Weave page', () => {
     await waitFor(() => expect(api.callsTo('POST', '/api/gm/weave')[0]?.body).toMatchObject({ needleId: needle.id, threadId: wheat.id, coatingId: wax.id, mapId: null }))
   })
 
-  it('sends the settlement population and structures choice', async () => {
+  it('sends the settlement rule and population, and drops the population when there are no settlements', async () => {
     const api = fakeApi(routes([rolled()]))
     const user = userEvent.setup()
     renderApp('/weave/quick')
@@ -71,20 +71,20 @@ describe('Quick Weave page', () => {
     await screen.findByRole('option', { name: needle.name })
     await user.click(screen.getByRole('button', { name: 'Roll' }))
     await screen.findByRole('region', { name: 'Rolled components' })
-    expect(api.callsTo('POST', '/api/gm/weave/preview')[0].body).toMatchObject({ population: null, includeStructures: false, suggestStructures: false })
+    expect(api.callsTo('POST', '/api/gm/weave/preview')[0].body).toMatchObject({ population: null, settlements: 'random' })
 
     await user.click(screen.getByText('Settlements (new maps only)'))
     await user.selectOptions(screen.getByRole('combobox', { name: 'Population' }), 'bustling')
-    // Including structures replaces the suggestions.
-    await user.click(screen.getByRole('switch', { name: 'Include settlement structures' }))
-    expect(screen.getByRole('switch', { name: 'Suggest structure placement only' })).toBeDisabled()
-    await user.click(screen.getByRole('switch', { name: 'Include settlement structures' }))
-    await user.click(screen.getByRole('switch', { name: 'Suggest structure placement only' }))
-    await user.click(within(screen.getByRole('main')).getByRole('button', { name: 'Weave' }))
 
-    await waitFor(() =>
-      expect(api.callsTo('POST', '/api/gm/weave')[0]?.body).toMatchObject({ population: 'bustling', includeStructures: false, suggestStructures: true }),
-    )
+    // No settlements: nothing to populate, so the population isn't sent.
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Settlements' }), 'none')
+    expect(screen.queryByRole('combobox', { name: 'Population' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Roll' }))
+    await waitFor(() => expect(api.callsTo('POST', '/api/gm/weave/preview').at(-1)?.body).toMatchObject({ population: null, settlements: 'none' }))
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Settlements' }), 'onField')
+    await user.click(within(screen.getByRole('main')).getByRole('button', { name: 'Weave' }))
+    await waitFor(() => expect(api.callsTo('POST', '/api/gm/weave')[0]?.body).toMatchObject({ population: 'bustling', settlements: 'onField' }))
   })
 
   it('selects and unselects every option in a limit at once', async () => {

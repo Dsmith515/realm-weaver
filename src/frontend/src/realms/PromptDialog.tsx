@@ -6,14 +6,16 @@ import { Modal } from '../components/Modal'
 interface PromptDialogProps {
   realmId: string
   areaId: string | undefined
+  /** Whether settlement buildings go in the prompt, matching the map's "Show structures" switch. */
+  structures?: boolean
   onClose: () => void
 }
 
 type CopyState = 'idle' | 'copied' | 'failed'
 
 /** Shows the image prompt for one area, with buttons to copy it or download it as a text file. */
-export function PromptDialog({ realmId, areaId, onClose }: PromptDialogProps) {
-  const prompt = useRealmPrompt(realmId, areaId, true)
+export function PromptDialog({ realmId, areaId, structures = false, onClose }: PromptDialogProps) {
+  const prompt = useRealmPrompt(realmId, areaId, true, { structures })
   const [copy, setCopy] = useState<CopyState>('idle')
 
   async function copyPrompt() {
@@ -39,7 +41,7 @@ export function PromptDialog({ realmId, areaId, onClose }: PromptDialogProps) {
         <button type="button" className="button--primary" onClick={copyPrompt} disabled={!prompt.data}>
           Copy to clipboard
         </button>
-        <a className="button" href={exportUrl(realmId, 'prompt', areaId)} download>
+        <a className="button" href={exportUrl(realmId, 'prompt', areaId, { structures })} download>
           Download prompt
         </a>
         <button type="button" className="button--quiet" onClick={onClose}>
