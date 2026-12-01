@@ -29,6 +29,12 @@ namespace RealmWeaver.Modules.Catalog.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("id");
 
+                    b.Property<string>("PlayerCatalog")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("player_catalog");
+
                     b.Property<bool>("PlayersCanSelfAssign")
                         .HasColumnType("boolean")
                         .HasColumnName("players_can_self_assign");

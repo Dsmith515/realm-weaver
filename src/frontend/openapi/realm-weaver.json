@@ -269,6 +269,109 @@
         }
       }
     },
+    "/api/players/{playerId}/catalog": {
+      "get": {
+        "tags": [
+          "Players"
+        ],
+        "description": "The components a player can browse, read-only, as the GM\u0027s playerCatalog setting allows: held (everything the player holds or has held, archived included) or all (every component that isn\u0027t archived). 403 when the GM has hidden the catalog. Filters and paging work like GET /api/components.",
+        "operationId": "ListPlayerCatalog",
+        "parameters": [
+          {
+            "name": "playerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "rarity",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "biome",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "desc",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerCatalogPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/realms/{id}/roster": {
       "get": {
         "tags": [
@@ -1083,6 +1186,55 @@
         }
       }
     },
+    "/api/realms/mirror-counts": {
+      "get": {
+        "tags": [
+          "Realms"
+        ],
+        "description": "How many mirror realms have been woven from each of the given maps (mapId, repeated, at most 100). Maps with none are left out.",
+        "operationId": "CountMirrors",
+        "parameters": [
+          {
+            "name": "mapId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "integer",
+                    "format": "int32"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/realms/{id}/completions": {
       "get": {
         "tags": [
@@ -1736,6 +1888,9 @@
         "properties": {
           "playersCanSelfAssign": {
             "type": "boolean"
+          },
+          "playerCatalog": {
+            "$ref": "#/components/schemas/PlayerCatalogView"
           }
         }
       },
@@ -3017,6 +3172,135 @@
           }
         }
       },
+      "PlayerCatalogItemDto": {
+        "required": [
+          "id",
+          "type",
+          "name",
+          "rarity",
+          "rank",
+          "description",
+          "isConsumable",
+          "isArchived",
+          "heldNow",
+          "needle",
+          "thread",
+          "coating",
+          "map"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ComponentType"
+          },
+          "name": {
+            "type": "string"
+          },
+          "rarity": {
+            "$ref": "#/components/schemas/Rarity"
+          },
+          "rank": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "description": {
+            "type": "string"
+          },
+          "isConsumable": {
+            "type": "boolean"
+          },
+          "isArchived": {
+            "type": "boolean"
+          },
+          "heldNow": {
+            "type": "boolean"
+          },
+          "needle": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NeedleDetails"
+              }
+            ]
+          },
+          "thread": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ThreadDetails"
+              }
+            ]
+          },
+          "coating": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CoatingDetails"
+              }
+            ]
+          },
+          "map": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PlayerMapSummaryDto"
+              }
+            ]
+          }
+        }
+      },
+      "PlayerCatalogPage": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "totalCount",
+          "view"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlayerCatalogItemDto"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "view": {
+            "$ref": "#/components/schemas/PlayerCatalogView"
+          }
+        }
+      },
+      "PlayerCatalogView": {
+        "enum": [
+          "hidden",
+          "held",
+          "all"
+        ]
+      },
       "PlayerDto": {
         "required": [
           "id",
@@ -3042,6 +3326,46 @@
               "string"
             ],
             "format": "uuid"
+          }
+        }
+      },
+      "PlayerMapSummaryDto": {
+        "required": [
+          "kind",
+          "threat",
+          "width",
+          "height",
+          "flags"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RealmKind"
+              }
+            ]
+          },
+          "threat": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "width": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "height": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "flags": {
+            "$ref": "#/components/schemas/MapFlags"
           }
         }
       },
@@ -4574,10 +4898,10 @@
       "name": "Maps"
     },
     {
-      "name": "Settings"
+      "name": "Players"
     },
     {
-      "name": "Players"
+      "name": "Settings"
     },
     {
       "name": "Rituals"

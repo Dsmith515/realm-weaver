@@ -87,6 +87,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/players/{playerId}/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The components a player can browse, read-only, as the GM's playerCatalog setting allows: held (everything the player holds or has held, archived included) or all (every component that isn't archived). 403 when the GM has hidden the catalog. Filters and paging work like GET /api/components. */
+        get: operations["ListPlayerCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/realms/{id}/roster": {
         parameters: {
             query?: never;
@@ -282,6 +299,23 @@ export interface paths {
             cookie?: never;
         };
         get: operations["GetRealm"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/realms/mirror-counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description How many mirror realms have been woven from each of the given maps (mapId, repeated, at most 100). Maps with none are left out. */
+        get: operations["CountMirrors"];
         put?: never;
         post?: never;
         delete?: never;
@@ -496,6 +530,7 @@ export interface components {
         };
         CatalogSettingsDto: {
             playersCanSelfAssign: boolean;
+            playerCatalog?: components["schemas"]["PlayerCatalogView"];
         };
         CoatingDetails: {
             mobTypes: string[];
@@ -817,6 +852,35 @@ export interface components {
             location?: null | string;
             ruined?: boolean;
         };
+        PlayerCatalogItemDto: {
+            /** Format: uuid */
+            id: string;
+            type: components["schemas"]["ComponentType"];
+            name: string;
+            rarity: components["schemas"]["Rarity"];
+            /** Format: int32 */
+            rank: number;
+            description: string;
+            isConsumable: boolean;
+            isArchived: boolean;
+            heldNow: boolean;
+            needle: null | components["schemas"]["NeedleDetails"];
+            thread: null | components["schemas"]["ThreadDetails"];
+            coating: null | components["schemas"]["CoatingDetails"];
+            map: null | components["schemas"]["PlayerMapSummaryDto"];
+        };
+        PlayerCatalogPage: {
+            items: components["schemas"]["PlayerCatalogItemDto"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalCount: number;
+            view: components["schemas"]["PlayerCatalogView"];
+        };
+        /** @enum {unknown} */
+        PlayerCatalogView: "hidden" | "held" | "all";
         PlayerDto: {
             /** Format: uuid */
             id: string;
@@ -825,6 +889,16 @@ export interface components {
             createdAt: string;
             /** Format: uuid */
             attunedNeedleId?: null | string;
+        };
+        PlayerMapSummaryDto: {
+            kind: null | components["schemas"]["RealmKind"];
+            /** Format: int32 */
+            threat: null | number;
+            /** Format: int32 */
+            width: number;
+            /** Format: int32 */
+            height: number;
+            flags: components["schemas"]["MapFlags"];
         };
         ProblemDetails: {
             type?: null | string;
@@ -1375,6 +1449,46 @@ export interface operations {
             };
         };
     };
+    ListPlayerCatalog: {
+        parameters: {
+            query?: {
+                type?: string;
+                rarity?: string;
+                biome?: string;
+                search?: string;
+                page?: number;
+                pageSize?: number;
+                sort?: string;
+                desc?: boolean;
+            };
+            header?: never;
+            path: {
+                playerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayerCatalogPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
     GetRealmRoster: {
         parameters: {
             query?: {
@@ -1904,6 +2018,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RealmDto"];
+                };
+            };
+        };
+    };
+    CountMirrors: {
+        parameters: {
+            query: {
+                mapId: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: number;
+                    };
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
         };

@@ -20,6 +20,8 @@ export interface NavLink {
   /** One line shown on the sub-page cards (desktop flyout and phone sheet). */
   description?: string
   gmOnly?: boolean
+  /** In player view, shown only when the GM shares the catalog with players (the Components page). */
+  playersWhenCatalogShared?: boolean
 }
 
 export interface NavGroup {
@@ -79,7 +81,7 @@ export const navItems: NavItem[] = [
         icon: componentsIcon,
         tone: 'soft',
         description: 'Needles, threads and coatings in the catalog.',
-        gmOnly: true,
+        playersWhenCatalogShared: true,
       },
     ],
   },
@@ -89,9 +91,12 @@ export const navItems: NavItem[] = [
 /** Pinned to the bottom of the rail. */
 export const aboutItem: NavLink = { kind: 'link', label: 'About', to: '/about', icon: aboutIcon, tone: 'muted' }
 
-/** The items a role sees: GM-only pages drop out in player view, and so does a group left with no pages. */
-export function itemsFor(role: Role): NavItem[] {
-  const visible = (link: NavLink) => role === 'gm' || !link.gmOnly
+/**
+ * The items a role sees: GM-only pages drop out in player view, and so does a group left with no pages. Components
+ * shows for players only while the GM shares the catalog with them.
+ */
+export function itemsFor(role: Role, catalogShared = false): NavItem[] {
+  const visible = (link: NavLink) => role === 'gm' || (!link.gmOnly && (!link.playersWhenCatalogShared || catalogShared))
   return navItems.flatMap((item): NavItem[] => {
     if (item.kind === 'link') return visible(item) ? [item] : []
     const children = item.children.filter(visible)

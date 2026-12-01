@@ -167,5 +167,7 @@ internal sealed class CatalogSettings
 
     public bool PlayersCanSelfAssign { get; set; }
 
+    public PlayerCatalogView PlayerCatalog { get; set; } = PlayerCatalogView.Held;
+
     public uint Version { get; set; }
 }

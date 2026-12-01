@@ -34,7 +34,7 @@ The same round of feedback separated what a player sees on a map from what the G
 - **Structures are off by default in Quick Weave.** Image generators add buildings without being asked, and a GM may prefer to place them by hand.
   - A new `SuggestStructures` option names structure ideas for each field settlement without placing them. It's recorded in the map recipe so a reweave rebuilds the same ideas.
   - Suggestions appear on the realm page and the placement sheet, never on the SVG or in the image prompt.
-  - Rituals keep placing structures.
+  - ~~Rituals keep placing structures.~~ **Amended 2026-12-01 (#64):** a ritual that makes a *new* map now suggests structures without placing them, like Quick Weave, for the same reasons: where buildings stand inside a settlement is the GM's call, and image generators shouldn't be handed buildings to draw. A ritual that reopens an *already recorded* map keeps whatever that map's recipe says, so it rebuilds the same realm.
 - **Settlements have a wealth** (Destitute, Poor, Comfortable, Prosperous, Opulent), rolled from its own `wealth` stream so it never changes the mobs or structures. It leans richer as threat rises, and an abandoned settlement is at most Poor. The generator moves to 0.6.0. Wealth is flavour for now; loot could lean on it later.
 - **Lists that grow are server-paged and searchable.**
   - The catalog sorts by column (`sort`, `desc`), with type and rarity in their natural order.

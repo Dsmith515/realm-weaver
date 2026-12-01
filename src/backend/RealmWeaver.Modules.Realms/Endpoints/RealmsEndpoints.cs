@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 
 using RealmWeaver.Generation.Export;
@@ -21,6 +22,8 @@ internal static class RealmsEndpoints
         var realms = app.MapGroup("/api/realms").WithTags("Realms");
         // GET /api/realms (the list) is composed in the Api project from several modules (RealmListEndpoints, ADR 0006).
         realms.MapGet("/{id:guid}", GetAsync).WithName("GetRealm");
+        realms.MapGet("/mirror-counts", MirrorCountsAsync).WithName("CountMirrors")
+            .WithDescription("How many mirror realms have been woven from each of the given maps (mapId, repeated, at most 100). Maps with none are left out.");
         realms.MapGet("/{id:guid}/completions", CompletionsAsync).WithName("ListCompletions")
             .WithDescription("A page of the completion history of the realm's map (every run woven from it), newest first (page, pageSize up to 100, default 10), and every player who completed at least one objective there.");
         realms.MapGet("/{id:guid}/objectives/candidates", CandidatesAsync).WithName("ListObjectiveCandidates")
@@ -47,6 +50,17 @@ internal static class RealmsEndpoints
         return await realms.GetCompletionsAsync(id, page, pageSize, cancellationToken) is { } completions
             ? TypedResults.Ok(completions)
             : Problems.NotFound("Realm", id);
+    }
+
+    private static async Task<Results<Ok<Dictionary<Guid, int>>, ValidationProblem>> MirrorCountsAsync(
+        [FromQuery(Name = "mapId")] Guid[] mapIds, RealmsService realms, CancellationToken cancellationToken)
+    {
+        if (mapIds.Length > RealmsService.MaxListSize)
+        {
+            return Problems.Validation(new Dictionary<string, string[]> { ["mapId"] = [$"Ask for at most {RealmsService.MaxListSize} maps at a time."] });
+        }
+
+        return TypedResults.Ok(await realms.CountMirrorsAsync(mapIds, cancellationToken));
     }
 
     private static async Task<Results<Ok<RealmDto>, ProblemHttpResult>> GetAsync(Guid id, RealmsService realms, CancellationToken cancellationToken) =>

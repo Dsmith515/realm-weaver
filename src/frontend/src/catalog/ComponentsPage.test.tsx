@@ -12,12 +12,25 @@ function routes(overrides: Record<string, unknown> = {}) {
     'GET /api/players': [player, otherPlayer],
     'GET /api/settings': { playersCanSelfAssign: true },
     'GET /api/components': { items: [needle, moss, wax], page: 1, pageSize: 25, totalCount: 3 },
+    'GET /api/realms/mirror-counts': {},
     'GET /api/components/name-suffixes': { needle: ['Needle'], thread: ['Thread', 'Cord'], coating: ['Coating', 'Wax'] },
     ...overrides,
   }
 }
 
 describe('Components page', () => {
+  it('tags a map with its rules and how many mirrors it has, so they stand out', async () => {
+    const ruled = { ...forestMap, map: { ...forestMap.map!, flags: { mapRequired: false, unique: true, componentsMustMatch: true } } }
+    const api = fakeApi(routes({ 'GET /api/components': { items: [ruled, moss], page: 1, pageSize: 25, totalCount: 2 }, 'GET /api/realms/mirror-counts': { [ruled.id]: 2 } }))
+    renderApp('/components')
+
+    const row = (await screen.findByRole('button', { name: ruled.name })).closest('tr')!
+    await waitFor(() => expect(within(within(row).getByRole('list', { name: 'Map tags' })).getAllByRole('listitem').map((t) => t.textContent)).toEqual(['Mirrored ×2', 'Unique', 'No mirrors']))
+    // Only the page's maps are asked about.
+    expect(api.callsTo('GET', '/api/realms/mirror-counts')[0].query.getAll('mapId')).toEqual([ruled.id])
+    expect(within((await screen.findByRole('button', { name: 'Mossgreen Thread' })).closest('tr')!).queryByRole('list', { name: 'Map tags' })).not.toBeInTheDocument()
+  })
+
   it('lists components and sends filters to the API', async () => {
     const api = fakeApi(routes())
     const user = userEvent.setup()

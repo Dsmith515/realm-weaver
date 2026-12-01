@@ -2,22 +2,22 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { errorMessage } from '../api/client'
 import { exportUrl, useRealm, useRealms, useRealmSvg, type RealmFilter, type RealmRule, type RealmScope } from '../api/queries'
-import type { Biome, Realm, RealmArea, RealmKind, RealmSummary } from '../api/types'
+import type { Biome, Realm, RealmArea, RealmKind, RealmObjective, RealmSummary } from '../api/types'
 import { biomes, label, realmKinds, tileLabel } from '../api/types'
+import { BottomSheet } from '../components/BottomSheet'
 import { FilterBar } from '../components/FilterBar'
 import { Pager } from '../components/Pager'
 import { ScrollRegion } from '../components/ScrollRegion'
-import { BottomSheet } from '../components/BottomSheet'
 import { useMediaQuery } from '../components/useMediaQuery'
 import { MapDetailsModal } from '../maps/MapDetailsView'
 import { usePlayerSelection } from '../player/playerContext'
 import { useRole } from '../player/roleContext'
 import { MirrorBadge } from './MirrorBadge'
+import { PromptDialog } from './PromptDialog'
 import { RealmBriefing } from './RealmBriefing'
 import { RealmObjectives } from './RealmObjectives'
 import { RealmMeta, RealmTags } from './RealmTags'
 import { sourceOf } from './realmText'
-import { PromptDialog } from './PromptDialog'
 import { SvgViewer } from './SvgViewer'
 
 const realmsPageSize = 25
@@ -188,7 +188,8 @@ function RealmView({ realm }: { realm: Realm }) {
   const phone = useMediaQuery('(max-width: 767px)')
   const svg = useRealmSvg(summary.id, areaId)
   const area = document.areas.find((a) => a.id === areaId)
-  const placements = area ? placementsOf(area) : []
+  const objectives = [...(summary.pinnedObjective ? [summary.pinnedObjective] : []), ...(document.objectives ?? []).filter((o) => o.key !== summary.pinnedObjective?.key)]
+  const placements = area ? placementsOf(area, objectives) : []
 
   const selectArea = (id: string) => {
     setAreaId(id)
@@ -337,6 +338,7 @@ function PlacementList({ placements, highlight, onPick }: { placements: Placemen
         <li key={p.id} className={p.isEntry ? 'placements__entry' : undefined}>
           <button type="button" aria-pressed={highlight === p.id} onClick={() => onPick(p.id)}>
             <strong>{p.id}</strong> {p.name} <span className="muted">{p.location}</span>
+            {p.objective && <span className="badge badge--ok" title={`Objective: ${p.objective}`}>Objective</span>}
           </button>
           {p.detail && <span className="placements__mobs">{p.detail}</span>}
           {p.structures && p.structures.length > 0 && (
@@ -390,18 +392,21 @@ interface Placement {
   ideas?: string[]
   /** Where the party enters the area: the spawn, a dungeon entrance, the way up, or the host structure. */
   isEntry: boolean
+  /** The objective this event carries, if any (GM only). */
+  objective?: string
 }
 
 const entryFeatures = new Set(['dungeonEntrance', 'stairsUp'])
 
 /** Events and features for the placements list, with the ways in first so they're easy to find. */
-function placementsOf(area: RealmArea): Placement[] {
+function placementsOf(area: RealmArea, objectives: RealmObjective[]): Placement[] {
   const spawn: Placement[] = area.spawn
     ? [{ id: 'S', name: 'Spawn point', location: tileLabel(area.spawn.x ?? 0, area.spawn.y ?? 0), isEntry: true }]
     : []
   const events: Placement[] = area.events.map((e) => {
     const mobs = e.mobs && e.mobs.length > 0 ? e.mobs.map((m) => `${m.count}× ${m.name}`).join(', ') : undefined
     const detail = [e.population ? label(e.population) : undefined, e.wealth ? label(e.wealth) : undefined, mobs].filter(Boolean).join(' · ')
+    const objective = objectives.find((o) => o.eventId === e.id && o.areaId === area.id)
     return {
       id: e.id,
       name: e.name,
@@ -410,6 +415,7 @@ function placementsOf(area: RealmArea): Placement[] {
       structures: e.structures?.map((b) => `${b.id} ${b.name}${b.ruined ? ' (ruined)' : ''} ${b.location ?? ''}`.trim()),
       ideas: e.suggestedStructures?.map((s) => s.name),
       isEntry: e.category === 'structure',
+      objective: objective?.title,
     }
   })
   const features: Placement[] = (area.features ?? []).map((f) => ({

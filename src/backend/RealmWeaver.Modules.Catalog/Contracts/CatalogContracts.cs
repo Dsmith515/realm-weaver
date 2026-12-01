@@ -176,7 +176,8 @@ public sealed record ComponentQuery(
     int Page = 1,
     int PageSize = 50,
     ComponentSort Sort = ComponentSort.Name,
-    bool Descending = false);
+    bool Descending = false,
+    IReadOnlyCollection<Guid>? Ids = null);
 
 /// <summary>
 /// What a catalog page is ordered by. Type and rarity sort in their natural order (needle → map, common → legendary),
@@ -197,8 +198,22 @@ public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Page, int PageSi
 /// <summary>
 /// Global GM settings. A player may add a component to their own inventory only when
 /// <see cref="PlayersCanSelfAssign"/> is on and the component is <c>IsPlayerAssignable</c>.
+/// <see cref="PlayerCatalog"/> is how much of the catalog players can look through (read-only).
 /// </summary>
-public sealed record CatalogSettingsDto(bool PlayersCanSelfAssign);
+public sealed record CatalogSettingsDto(bool PlayersCanSelfAssign, PlayerCatalogView PlayerCatalog = PlayerCatalogView.Held);
+
+/// <summary>How much of the catalog a player can browse, read-only.</summary>
+public enum PlayerCatalogView
+{
+    /// <summary>None of it: players have no Components page.</summary>
+    Hidden,
+
+    /// <summary>The components they hold now or have ever held, archived ones included.</summary>
+    Held,
+
+    /// <summary>Every component that isn't archived.</summary>
+    All,
+}
 
 /// <summary>What a new player's starter kit is drawn from.</summary>
 public sealed record StarterKitCandidates(Guid BeginnerNeedleId, IReadOnlyList<Guid> ThreadIds, IReadOnlyList<Guid> CoatingIds);
@@ -229,6 +244,9 @@ public interface ICatalogModule
     /// which goes by base type. Used to send the same ingredients back to the same realm.
     /// </summary>
     Task<IReadOnlyList<ComponentDto>> FindMapsByRecipeAsync(Guid threadId, Guid coatingId, CancellationToken cancellationToken = default);
+
+    /// <summary>A page of components matching <paramref name="query"/>, as the GM catalog lists them.</summary>
+    Task<PagedResult<ComponentDto>> SearchAsync(ComponentQuery query, CancellationToken cancellationToken = default);
 
     /// <summary>The ids of every map with this rule on, archived ones included, for filtering lists by rule.</summary>
     Task<IReadOnlyList<Guid>> FindMapIdsWithRuleAsync(MapRule rule, CancellationToken cancellationToken = default);

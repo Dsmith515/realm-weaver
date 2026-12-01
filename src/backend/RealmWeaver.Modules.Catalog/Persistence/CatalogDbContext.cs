@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using RealmWeaver.Modules.Catalog.Contracts;
 
 namespace RealmWeaver.Modules.Catalog.Persistence;
 
@@ -69,6 +70,7 @@ internal sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> option
             settings.ToTable("settings", t => t.HasCheckConstraint("ck_settings_singleton", $"id = {CatalogSettings.SingletonId}"));
             settings.Property(s => s.Id).ValueGeneratedNever();
             settings.Property(s => s.Version).IsRowVersion();
+            settings.Property(s => s.PlayerCatalog).HasConversion<string>().HasMaxLength(12);
         });
     }
 }

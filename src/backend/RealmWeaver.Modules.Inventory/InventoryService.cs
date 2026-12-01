@@ -115,6 +115,22 @@ internal sealed class InventoryService(
             .ThenBy(i => i.Component.Name, StringComparer.Ordinal)];
     }
 
+    public async Task<HeldComponents?> GetHeldComponentsAsync(Guid playerId, CancellationToken cancellationToken = default)
+    {
+        if (!await db.Players.AnyAsync(p => p.Id == playerId, cancellationToken))
+        {
+            return null;
+        }
+
+        var rows = await db.Items.AsNoTracking()
+            .Where(i => i.PlayerId == playerId)
+            .Select(i => new { i.ComponentDefinitionId, i.Quantity })
+            .ToListAsync(cancellationToken);
+        return new HeldComponents(
+            rows.Where(r => r.Quantity > 0).Select(r => r.ComponentDefinitionId).ToHashSet(),
+            rows.Select(r => r.ComponentDefinitionId).ToHashSet());
+    }
+
     /// <summary>Creates a player and gives them the starter kit in the same SaveChanges.</summary>
     public async Task<PlayerDto> CreatePlayerAsync(string name, CancellationToken cancellationToken)
     {

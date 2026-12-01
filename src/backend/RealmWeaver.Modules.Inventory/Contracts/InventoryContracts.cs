@@ -20,6 +20,9 @@ public sealed record InventoryItemDto(ComponentDto Component, int Quantity, Date
 public sealed record InventoryNotesInput(string Notes);
 
 /// <summary>Body for a player adding a component to their own inventory.</summary>
+/// <summary>Component ids a player holds <see cref="Now"/> (quantity above 0) and has <see cref="Ever"/> held.</summary>
+public sealed record HeldComponents(IReadOnlySet<Guid> Now, IReadOnlySet<Guid> Ever);
+
 public sealed record AddInventoryItemInput(Guid ComponentId, int Quantity = 1);
 
 /// <summary>Body for the GM giving a component to a player.</summary>
@@ -47,6 +50,12 @@ public interface IInventoryModule
 
     /// <summary>Which of <paramref name="playerIds"/> hold <paramref name="componentId"/>.</summary>
     Task<IReadOnlySet<Guid>> HoldersAsync(Guid componentId, IReadOnlyCollection<Guid> playerIds, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The components a player holds now and every component they have ever held (a spent consumable keeps its row at
+    /// quantity 0, so it still counts). Null when the player doesn't exist.
+    /// </summary>
+    Task<HeldComponents?> GetHeldComponentsAsync(Guid playerId, CancellationToken cancellationToken = default);
 
     /// <summary>Returns null when the player doesn't exist.</summary>
     Task<IReadOnlyList<InventoryItemDto>?> GetInventoryAsync(Guid playerId, CancellationToken cancellationToken = default);

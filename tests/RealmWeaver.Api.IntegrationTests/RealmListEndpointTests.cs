@@ -141,6 +141,24 @@ public class RealmListEndpointTests(RealmWeaverApiFactory factory)
         Assert.Equal(first.RealmId, (await GetRealmAsync(client, mirror.RealmId)).Summary.OriginalRealmId);
     }
 
+    [Fact]
+    public async Task Mirror_counts_say_how_many_mirrors_each_map_has()
+    {
+        using var client = factory.CreateClient();
+        var player = await CreatePlayerWithAsync(client, MossgreenThread, WheatgoldThread, BeastwardWax);
+        var first = await PerformAndRecordAsync(client, SmallField(player.Id));
+        var before = await CountsAsync(client, first.MapId);
+        await PerformOkAsync(client, new RitualSelection(player.Id, ThreadId: WheatgoldThread, MapId: first.MapId));
+
+        var after = await CountsAsync(client, first.MapId);
+
+        Assert.Equal(before.GetValueOrDefault(first.MapId) + 1, after[first.MapId]);
+        Assert.Empty(await CountsAsync(client, Guid.NewGuid())); // a map with no mirrors is left out
+    }
+
+    private static Task<Dictionary<Guid, int>> CountsAsync(HttpClient client, Guid mapId) =>
+        client.GetJsonAsync<Dictionary<Guid, int>>($"/api/realms/mirror-counts?mapId={mapId}");
+
     private static Task<RealmListPage> ListAsync(HttpClient client, string query) =>
         client.GetJsonAsync<RealmListPage>($"/api/realms?pageSize=100&{query}");
 
