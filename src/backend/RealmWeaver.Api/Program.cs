@@ -95,6 +95,7 @@ app.MapInventoryModule();
 app.MapRealmsModule();
 app.MapRitualsModule();
 app.MapMapDetails();
+app.MapRealmList();
 app.MapRealmRoster();
 app.MapRealmBriefing();
 

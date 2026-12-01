@@ -7,7 +7,8 @@ namespace RealmWeaver.Modules.Realms.Contracts;
 /// <summary>
 /// A generated realm to store. The document is the immutable snapshot of what the generator produced.
 /// <see cref="Components"/> copies the map and component names at weaving time (ADR 0006), so listing realms
-/// never calls the Catalog module.
+/// never calls the Catalog module. <see cref="WeaverName"/> copies the weaving player's name the same way, so a list
+/// can say "Ritual by Aria" without calling Inventory. Null for a GM Quick Weave.
 /// </summary>
 public sealed record NewRealm(
     Guid Id,
@@ -16,7 +17,8 @@ public sealed record NewRealm(
     int DangerModifier,
     int EncounterVariant,
     RealmDocument Document,
-    RealmComponentsDto? Components = null);
+    RealmComponentsDto? Components = null,
+    string? WeaverName = null);
 
 /// <summary>A component a realm was woven from, as it was named then.</summary>
 public sealed record ComponentRefDto(Guid Id, string Name);
@@ -35,6 +37,10 @@ public sealed record RealmComponentsDto(
 /// <summary>A copy of the attuned needle's name, abilities and boon (a Catalog <c>NeedleBoon</c> name) at weaving time.</summary>
 public sealed record AttunedNeedleDto(Guid Id, string Name, IReadOnlyList<string> Abilities, string? Boon);
 
+/// <summary>
+/// A realm without its document. <see cref="OriginalRealmId"/> is set on a mirror only: the first realm woven from the
+/// same map with its rolled encounters, so a mirror can link back to it even after names change.
+/// </summary>
 public sealed record RealmSummaryDto(
     Guid Id,
     Guid? PlayerId,
@@ -54,7 +60,9 @@ public sealed record RealmSummaryDto(
     IReadOnlyList<RealmAreaSummaryDto> Areas,
     RealmComponentsDto? Components = null,
     RealmObjective? PinnedObjective = null,
-    int CompletionCount = 0)
+    int CompletionCount = 0,
+    string? WeaverName = null,
+    Guid? OriginalRealmId = null)
 {
     /// <summary>A mirror: a recorded map woven with different components. Same layout, rerolled encounters.</summary>
     public bool IsMirror => EncounterVariant != 0;
@@ -104,6 +112,33 @@ public sealed record RealmCompletionResult(CompletionResult Result, RealmComplet
 /// <summary>A page of realm summaries.</summary>
 public sealed record RealmSummaryPage(IReadOnlyList<RealmSummaryDto> Items, int Page, int PageSize, int TotalCount);
 
+/// <summary>Who opened a realm: a GM Quick Weave (no player) or a player's ritual.</summary>
+public enum RealmSource
+{
+    All,
+    QuickWeave,
+    Ritual,
+}
+
+/// <summary>
+/// Which realms to list, newest first. Every filter that is set must match.
+/// <see cref="MapComponentIds"/> limits the list to realms opened from those maps; the caller works them out (for example
+/// the maps a player holds, which is Inventory's knowledge). <see cref="Search"/> matches any part of the map or
+/// component names, ignoring case, or the whole seed.
+/// </summary>
+public sealed record RealmListQuery(
+    RealmSource Source = RealmSource.All,
+    Guid? WovenBy = null,
+    Guid? MapComponentId = null,
+    IReadOnlyCollection<Guid>? MapComponentIds = null,
+    Guid? CompletedBy = null,
+    string? Search = null,
+    RealmKind? Kind = null,
+    Biome? Biome = null,
+    bool? Mirror = null,
+    int Page = 1,
+    int PageSize = 25);
+
 /// <summary>Body for a GM pinning an objective: the <see cref="RealmObjective.Key"/> of a rolled or candidate objective.</summary>
 public sealed record PinObjectiveInput(string Key);
 
@@ -114,6 +149,9 @@ public interface IRealmsModule
     Task<RealmSummaryDto> SaveAsync(NewRealm realm, CancellationToken cancellationToken = default);
 
     Task<RealmSummaryDto?> GetSummaryAsync(Guid realmId, CancellationToken cancellationToken = default);
+
+    /// <summary>A page of realm summaries matching <paramref name="query"/>, newest first. Documents aren't loaded.</summary>
+    Task<RealmSummaryPage> ListAsync(RealmListQuery query, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Records that <paramref name="players"/> completed one of the realm's rolled objectives (or its pin). Repeatable:

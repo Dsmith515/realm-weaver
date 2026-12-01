@@ -32,7 +32,7 @@ public class QuickWeaveEndpointTests(RealmWeaverApiFactory factory)
         Assert.Equal(Biome.Forest, map.Map?.Recipe?.Biome);
         var realm = await GetRealmAsync(client, result.RealmId);
         Assert.Null(realm.Summary.PlayerId);
-        Assert.Contains((await client.GetJsonAsync<RealmSummaryPage>("/api/realms?gm=true")).Items, r => r.Id == result.RealmId);
+        Assert.Contains((await client.GetJsonAsync<RealmSummaryPage>("/api/realms?scope=quick")).Items, r => r.Id == result.RealmId);
         Assert.DoesNotContain((await client.GetJsonAsync<RealmSummaryPage>($"/api/realms?playerId={player.Id}")).Items, r => r.Id == result.RealmId);
     }
 

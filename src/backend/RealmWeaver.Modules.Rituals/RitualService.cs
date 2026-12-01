@@ -64,8 +64,9 @@ internal sealed class RitualService(
             return new PerformOutcome.NotOwned(preview.Issues);
         }
 
-        // The attuned needle's abilities and boon go on the realm sheet, copied as they are now (ADR 0006).
-        var attuned = await AttunedNeedleAsync(selection.PlayerId, cancellationToken);
+        // The weaver's name and their attuned needle's abilities and boon go on the realm, copied as they are now (ADR 0006).
+        var weaver = await inventory.GetPlayerAsync(selection.PlayerId, cancellationToken);
+        var attuned = await AttunedNeedleAsync(weaver, cancellationToken);
 
         // Everything up to here only read. Generation is pure, so it also runs before the transaction opens,
         // which keeps the row locks short.
@@ -133,7 +134,8 @@ internal sealed class RitualService(
                             ritual.DangerModifier,
                             ritual.EncounterVariant,
                             document,
-                            new RealmComponentsDto(map.Name, new(needle.Id, needle.Name), new(thread.Id, thread.Name), new(coating.Id, coating.Name), attuned)),
+                            new RealmComponentsDto(map.Name, new(needle.Id, needle.Name), new(thread.Id, thread.Name), new(coating.Id, coating.Name), attuned),
+                            weaver?.Name),
                         ct);
 
                     return ToResult(ritual);
@@ -157,9 +159,9 @@ internal sealed class RitualService(
         }
     }
 
-    private async Task<AttunedNeedleDto?> AttunedNeedleAsync(Guid playerId, CancellationToken cancellationToken)
+    private async Task<AttunedNeedleDto?> AttunedNeedleAsync(PlayerDto? player, CancellationToken cancellationToken)
     {
-        if (await inventory.GetPlayerAsync(playerId, cancellationToken) is not { AttunedNeedleId: { } needleId }
+        if (player is not { AttunedNeedleId: { } needleId }
             || await catalog.GetComponentAsync(needleId, cancellationToken) is not { Needle: { } details } needle)
         {
             return null;

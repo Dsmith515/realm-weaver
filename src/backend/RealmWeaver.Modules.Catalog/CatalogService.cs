@@ -50,6 +50,19 @@ internal sealed class CatalogService(CatalogDbContext db, TimeProvider clock) : 
         return [.. entities.Select(c => c.ToDto())];
     }
 
+    public async Task<IReadOnlyList<Guid>> FindMapIdsWithRuleAsync(MapRule rule, CancellationToken cancellationToken = default)
+    {
+        var maps = db.Components.AsNoTracking().Where(c => c.Type == ComponentType.Map && c.Map != null);
+        maps = rule switch
+        {
+            MapRule.MapRequired => maps.Where(c => c.Map!.MapRequired),
+            MapRule.NoMirrors => maps.Where(c => c.Map!.ComponentsMustMatch),
+            MapRule.Unique => maps.Where(c => c.Map!.Unique),
+            _ => throw new ArgumentOutOfRangeException(nameof(rule), rule, null),
+        };
+        return await maps.Select(c => c.Id).ToListAsync(cancellationToken);
+    }
+
     public async Task<CatalogSettingsDto> GetSettingsAsync(CancellationToken cancellationToken = default)
     {
         var settings = await db.Settings.AsNoTracking().FirstOrDefaultAsync(cancellationToken);

@@ -385,6 +385,10 @@ public class RitualEndpointTests(RealmWeaverApiFactory factory)
         public Task<RealmSummaryDto?> GetSummaryAsync(Guid realmId, CancellationToken cancellationToken = default) =>
             Task.FromResult<RealmSummaryDto?>(null);
 
+        // Nothing was ever stored, so every list is empty.
+        public Task<RealmSummaryPage> ListAsync(RealmListQuery query, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new RealmSummaryPage([], query.Page, query.PageSize, 0));
+
         public Task<RealmDigestDto?> GetOriginalDigestAsync(Guid mapComponentId, CancellationToken cancellationToken = default) =>
             Task.FromResult<RealmDigestDto?>(null);
 

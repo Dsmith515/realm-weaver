@@ -19,8 +19,7 @@ internal static class RealmsEndpoints
     public static void Map(IEndpointRouteBuilder app)
     {
         var realms = app.MapGroup("/api/realms").WithTags("Realms");
-        realms.MapGet("/", ListAsync).WithName("ListRealms")
-            .WithDescription("A page of realm summaries, newest first. Filter by player, by the map they were opened from, or gm=true for GM Quick Weaves.");
+        // GET /api/realms (the list) is composed in the Api project from several modules (RealmListEndpoints, ADR 0006).
         realms.MapGet("/{id:guid}", GetAsync).WithName("GetRealm");
         realms.MapGet("/{id:guid}/completions", CompletionsAsync).WithName("ListCompletions")
             .WithDescription("The completion history of the realm's map (every run woven from it), newest first, and every player who completed at least one objective there.");
@@ -32,26 +31,6 @@ internal static class RealmsEndpoints
         realms.MapGet("/{id:guid}/export", ExportAsync).WithName("ExportRealm")
             .Produces<string>(StatusCodes.Status200OK, "image/svg+xml", "text/plain", "text/markdown", "application/json")
             .WithDescription("format=svg|prompt (one area; area defaults to the first) or json|md (the whole realm).");
-    }
-
-    private static async Task<Results<Ok<RealmSummaryPage>, ValidationProblem>> ListAsync(
-        RealmsService realms,
-        CancellationToken cancellationToken,
-        Guid? playerId = null,
-        Guid? mapId = null,
-        int page = 1,
-        int pageSize = 25,
-        bool gm = false)
-    {
-        var errors = new ValidationErrors();
-        errors.Require(page >= 1, "page", "Pages start at 1.");
-        errors.Require(pageSize is >= 1 and <= RealmsService.MaxListSize, "pageSize", $"Page size must be between 1 and {RealmsService.MaxListSize}.");
-        if (!errors.IsValid)
-        {
-            return Problems.Validation(errors.ToDictionary());
-        }
-
-        return TypedResults.Ok(await realms.ListAsync(playerId, mapId, page, pageSize, cancellationToken, gmOnly: gm));
     }
 
     private static async Task<Results<Ok<RealmCompletionsDto>, ProblemHttpResult>> CompletionsAsync(
