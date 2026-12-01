@@ -26,9 +26,17 @@ const columns: { label: string; sort?: ComponentSort }[] = [
  */
 export function PlayerComponentsPage() {
   const { playerId } = usePlayerSelection()
-  const [filter, setFilter] = useState<PlayerCatalogFilter>({ page: 1, pageSize })
+  const [chosen, setFilter] = useState<PlayerCatalogFilter>({ page: 1, pageSize })
+  // The page belongs to the player it was chosen for. Another player's catalog starts at page 1, keeping the filters,
+  // without an effect to reset it (like the Realms list).
+  const [pagedFor, setPagedFor] = useState(playerId)
+  const filter = pagedFor === playerId ? chosen : { ...chosen, page: 1 }
   const catalog = usePlayerCatalog(playerId, filter)
-  const change = (next: Partial<PlayerCatalogFilter>) => setFilter({ ...filter, ...next, page: 1 })
+  const show = (next: PlayerCatalogFilter) => {
+    setFilter(next)
+    setPagedFor(playerId)
+  }
+  const change = (next: Partial<PlayerCatalogFilter>) => show({ ...filter, ...next, page: 1 })
   const result = catalog.data
   const mirrors = useMirrorCounts(result?.items.filter((c) => c.type === 'map').map((c) => c.id) ?? []).data
   const hidden = catalog.error instanceof ApiError && catalog.error.status === 403
@@ -119,7 +127,7 @@ export function PlayerComponentsPage() {
             </table>
           </ScrollRegion>
           {result && result.totalCount > 0 && (
-            <Pager page={result.page} pageSize={result.pageSize} totalCount={result.totalCount} noun="components" onPage={(page) => setFilter({ ...filter, page })} />
+            <Pager page={result.page} pageSize={result.pageSize} totalCount={result.totalCount} noun="components" onPage={(page) => show({ ...filter, page })} />
           )}
         </>
       )}

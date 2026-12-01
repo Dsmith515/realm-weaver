@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { PlayerCatalogItem } from '../api/types'
 import { fakeApi, problem, type ApiCall } from '../test/fakeApi'
-import { player } from '../test/fixtures'
+import { otherPlayer, player } from '../test/fixtures'
 import { renderApp } from '../test/render'
 
 const moss: PlayerCatalogItem = {
@@ -80,6 +80,27 @@ describe('Components page in player view', () => {
     await waitFor(() => expect(api.callsTo('GET', `/api/players/${player.id}/catalog`).at(-1)!.query.get('type')).toBe('thread'))
     expect(api.callsTo('GET', `/api/players/${player.id}/catalog`).at(-1)!.query.get('page')).toBe('1')
     expect(screen.getByText('The whole catalog, read-only.')).toBeInTheDocument()
+  })
+
+  it('starts another player’s catalog at page 1, keeping the filters', async () => {
+    const api = fakeApi(
+      routes({
+        'GET /api/players': [player, otherPlayer],
+        'GET /api/players/:id/catalog': (call: ApiCall) => ({ items: [moss], page: Number(call.query.get('page')), pageSize: 50, totalCount: 120, view: 'all' }),
+      }),
+    )
+    const user = userEvent.setup()
+    renderApp('/components')
+
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Type' }), 'thread')
+    await user.click(await screen.findByRole('button', { name: 'Next' }))
+    await waitFor(() => expect(api.callsTo('GET', `/api/players/${player.id}/catalog`).at(-1)!.query.get('page')).toBe('2'))
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Player' }), otherPlayer.id)
+
+    await waitFor(() => expect(api.callsTo('GET', `/api/players/${otherPlayer.id}/catalog`)).not.toHaveLength(0))
+    const query = api.callsTo('GET', `/api/players/${otherPlayer.id}/catalog`).at(-1)!.query
+    expect(query.get('page')).toBe('1')
+    expect(query.get('type')).toBe('thread')
   })
 
   it('sorts by any column but Details, flipping the sorted one', async () => {
