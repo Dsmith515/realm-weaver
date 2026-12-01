@@ -188,7 +188,8 @@ function RealmView({ realm }: { realm: Realm }) {
   const phone = useMediaQuery('(max-width: 767px)')
   const svg = useRealmSvg(summary.id, areaId)
   const area = document.areas.find((a) => a.id === areaId)
-  const placements = area ? placementsOf(area, document.objectives ?? []) : []
+  const objectives = [...(summary.pinnedObjective ? [summary.pinnedObjective] : []), ...(document.objectives ?? []).filter((o) => o.key !== summary.pinnedObjective?.key)]
+  const placements = area ? placementsOf(area, objectives) : []
 
   const selectArea = (id: string) => {
     setAreaId(id)

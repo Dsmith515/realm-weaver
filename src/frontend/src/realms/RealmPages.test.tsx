@@ -499,9 +499,15 @@ describe('Realm pages', () => {
     expect(await within(objectives).findByText('GM pin')).toBeInTheDocument()
     expect(within(objectives).getByRole('button', { name: /^Slay or drive off the beast/ })).toBeInTheDocument()
 
+    // The pinned objective tags its event in Placements, like a rolled one.
+    const placements = screen.getByRole('complementary', { name: 'Placements' })
+    const e1 = within(placements).getByRole('button', { name: /^E1 / })
+    expect(within(e1).getByText('Objective')).toHaveAttribute('title', 'Objective: Slay or drive off the beast')
+
     await user.click(within(objectives).getByRole('button', { name: 'Unpin' }))
     await waitFor(() => expect(within(objectives).queryByText('GM pin')).not.toBeInTheDocument())
     expect(api.callsTo('DELETE', '/api/realms/realm-1/pinned-objective')).toHaveLength(1)
+    expect(within(placements).getByRole('button', { name: /^E1 / })).not.toHaveTextContent('Objective')
   })
 
   it('notes that a mirror’s objectives may differ and explains realms without objectives', async () => {
