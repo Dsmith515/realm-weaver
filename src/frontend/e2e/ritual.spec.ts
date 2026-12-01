@@ -41,14 +41,17 @@ test('a new player performs a random ritual, the GM completes an objective and h
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
 
   // The GM completes an objective (the first is chosen) and hands the map to the weaver, who is ticked by default.
-  await expect(page.getByRole('region', { name: 'Objectives' })).toContainText('as often as the realm is run')
+  // The Objectives region starts folded, opening on the objective list; completing is a fold of its own.
+  const objectives = page.getByRole('region', { name: 'Objectives' })
+  await objectives.getByText('Objectives', { exact: true }).click()
+  await expect(objectives.getByText('as often as the realm is run')).toBeVisible()
+  await objectives.getByText('Complete an objective (GM)').click()
   const completion = page.getByRole('region', { name: 'Completion' })
   await expect(completion.getByRole('checkbox', { name: /\(weaver\)/ })).toBeChecked()
   await completion.getByRole('button', { name: 'Complete objective' }).click()
   await expect(completion.getByRole('status')).toContainText('Map handed to E2E Ritual')
 
   // The realm stays open for the next party; the weaver is now on its completion list.
-  const objectives = page.getByRole('region', { name: 'Objectives' })
   await objectives.getByText('Player completion').click()
   await expect(objectives.getByRole('list', { name: 'Players who completed an objective' })).toContainText('E2E Ritual')
 

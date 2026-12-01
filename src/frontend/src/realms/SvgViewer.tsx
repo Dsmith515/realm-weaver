@@ -11,16 +11,43 @@ interface SvgViewerProps {
 
 const minScale = 0.25
 const maxScale = 6
+/** At or below this zoom, a vertical swipe on the map scrolls the page instead of panning the map. */
+const pageScrollScale = 0.65
 
-/** Shows the server-rendered map with wheel or button zoom and drag to pan. */
+interface View {
+  scale: number
+  x: number
+  y: number
+}
+
+/**
+ * Shows the server-rendered map with wheel or button zoom and drag to pan. Panning stops at the SVG's edges, so the
+ * grid labels (A…, 1…) and the legend below the map are as far as it goes and the map can't be dragged off into empty
+ * space. On a touch screen zoomed out to 65% or less, a vertical swipe scrolls the page and a sideways one pans the
+ * map; any closer, every touch pans the map.
+ */
 export function SvgViewer({ svg, highlight, tools }: SvgViewerProps) {
   const frame = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const drag = useRef<{ pointerX: number; pointerY: number; x: number; y: number } | undefined>(undefined)
-  const [view, setView] = useState({ scale: 1, x: 0, y: 0 })
+  const [view, setView] = useState<View>({ scale: 1, x: 0, y: 0 })
+
+  /**
+   * Keeps the map inside the frame: its top-left can't move right of or below the frame's, and its bottom-right can't
+   * move left of or above the frame's. A map smaller than the frame stays at the top left.
+   */
+  const clamp = (v: View): View => {
+    const box = frame.current
+    const map = content.current
+    if (!box || !map) return v
+    // offsetWidth/Height ignore the CSS transform, so they're the map's size at 100%.
+    const minX = Math.min(0, box.clientWidth - map.offsetWidth * v.scale)
+    const minY = Math.min(0, box.clientHeight - map.offsetHeight * v.scale)
+    return { ...v, x: Math.min(0, Math.max(minX, v.x)), y: Math.min(0, Math.max(minY, v.y)) }
+  }
 
   const zoom = (factor: number) =>
-    setView((v) => ({ ...v, scale: Math.min(maxScale, Math.max(minScale, v.scale * factor)) }))
+    setView((v) => clamp({ ...v, scale: Math.min(maxScale, Math.max(minScale, v.scale * factor)) }))
 
   // React's onWheel is passive, so preventDefault (to stop the page scrolling) needs a native listener.
   useEffect(() => {
@@ -50,7 +77,7 @@ export function SvgViewer({ svg, highlight, tools }: SvgViewerProps) {
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const start = drag.current
     if (!start) return
-    setView((v) => ({ ...v, x: start.x + event.clientX - start.pointerX, y: start.y + event.clientY - start.pointerY }))
+    setView((v) => clamp({ ...v, x: start.x + event.clientX - start.pointerX, y: start.y + event.clientY - start.pointerY }))
   }
   const endDrag = () => {
     drag.current = undefined
@@ -73,7 +100,7 @@ export function SvgViewer({ svg, highlight, tools }: SvgViewerProps) {
       </div>
       <div
         ref={frame}
-        className="svg-viewer__frame"
+        className={`svg-viewer__frame${view.scale > pageScrollScale ? ' svg-viewer__frame--grabs-touch' : ''}`}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}

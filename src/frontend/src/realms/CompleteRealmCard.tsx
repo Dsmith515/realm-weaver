@@ -1,7 +1,9 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { errorMessage } from '../api/client'
 import { type HandOutResult, rosterPageSize, useCompleteRun, useCompletions, useHandOutMap, useMapDetails, useRealmRoster } from '../api/queries'
-import type { Realm, RealmObjective, RealmSummary, RosterPlayer, RunCompletion } from '../api/types'
+import type { AttunedNeedle, Realm, RealmObjective, RealmSummary, RosterPlayer, RunCompletion } from '../api/types'
+import { boonLabel } from '../api/types'
 import { Pager } from '../components/Pager'
 
 const skipReasons: Record<string, string> = {
@@ -156,8 +158,12 @@ export function CompleteRealmCard({ realm }: { realm: Realm }) {
                       Player
                     </label>
                   </th>
-                  <th>Completed</th>
-                  <th>Map</th>
+                  <th>
+                    <abbr title="Objectives this player has completed on this map">Done</abbr>
+                  </th>
+                  <th>
+                    <abbr title="Whether this player holds the map">Map</abbr>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -240,9 +246,24 @@ function RosterRow({ player, checked, onToggle, className }: { player: RosterPla
           {player.isWeaver && <span className="muted"> (weaver)</span>}
         </label>
       </td>
-      <td>{player.completions > 0 ? `${player.completions}×` : <span className="muted">Not yet</span>}</td>
-      <td>{player.holdsMap ? <span className="badge badge--ok">Has map</span> : <span className="muted">No map</span>}</td>
+      <td>{player.completions > 0 ? `${player.completions}×` : <StatusIcon ok={false} label="Not yet" />}</td>
+      <td>{player.holdsMap ? <StatusIcon ok label="Has map" /> : <StatusIcon ok={false} label="No map" />}</td>
     </tr>
+  )
+}
+
+/**
+ * A green circle with a check, or a red one with a cross, in place of a word, so the table fits a phone. The word is
+ * its accessible name and hover tip.
+ */
+function StatusIcon({ ok, label }: { ok: boolean; label: string }) {
+  return (
+    <span role="img" aria-label={label} title={label} className={`status-icon status-icon--${ok ? 'ok' : 'no'}`}>
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="9.5" />
+        <path d={ok ? 'M8 12.5l2.7 2.7L16 9.5' : 'M9 9l6 6M15 9l-6 6'} />
+      </svg>
+    </span>
   )
 }
 
@@ -277,18 +298,20 @@ function HandOutBanner({ result, names }: { result: HandOutResult; names: Map<st
   )
 }
 
-/** Everyone who has completed something on this realm's map, and the history. */
-export function PlayerCompletion({ realmId }: { realmId: string }) {
-  const completions = useCompletions(realmId)
-  const data = completions.data
+/** Everyone who has completed something on this realm's map, and the history, newest first, ten at a time. */
+export function PlayerCompletion({ summary }: { summary: RealmSummary }) {
+  const completions = useCompletions(summary.id)
+  const pages = completions.data?.pages
   if (completions.isError) return <p className="error-text">{errorMessage(completions.error)}</p>
-  if (!data) return null
-  if (data.completions.length === 0) return <p className="muted">No one has completed an objective here yet.</p>
+  if (!pages) return null
+  const { players, totalCount } = pages[0]
+  if (totalCount === 0) return <p className="muted">No one has completed an objective here yet.</p>
+  const history = pages.flatMap((p) => p.completions)
 
   return (
     <div className="player-completion">
       <ul className="player-completion__players" aria-label="Players who completed an objective">
-        {data.players.map((p) => (
+        {players.map((p) => (
           <li key={p.id}>
             {p.name}
             {p.inFirstCompletion && (
@@ -305,17 +328,53 @@ export function PlayerCompletion({ realmId }: { realmId: string }) {
       </ul>
       <h4>History</h4>
       <ol className="player-completion__history" aria-label="Completion history">
-        {data.completions.map((c) => (
+        {history.map((c) => (
           <li key={c.id}>
             <strong>{c.objective.title}</strong>
             {c.isFirst && <span className="badge badge--ok">First</span>}
-            {c.realmId !== realmId && <span className="badge">Another run</span>}
+            {c.realmId !== summary.id && (
+              <Link className="badge" to={`/realms/${c.realmId}`} title="Completed on another realm woven from this map">
+                {otherRunLabel(c.realmId, summary)} ↗
+              </Link>
+            )}
             <span className="muted"> {new Date(c.completedAt).toLocaleString()}</span>
-            <br />
-            {c.players.map((p) => `${p.name}${p.mapGiven ? ' (got the map)' : ''}`).join(', ')}
+            <ul className="player-completion__party" aria-label="Party">
+              {c.players.map((p) => (
+                <li key={p.id}>
+                  {p.name}
+                  {p.mapGiven && <span className="muted"> (got the map)</span>}
+                  {p.attunedNeedle && (
+                    <span className="muted" title={needleTip(p.attunedNeedle)}>
+                      {' '}
+                      · {p.attunedNeedle.name}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
           </li>
         ))}
       </ol>
+      {completions.hasNextPage && (
+        <button type="button" onClick={() => void completions.fetchNextPage()} disabled={completions.isFetchingNextPage}>
+          {completions.isFetchingNextPage ? 'Loading…' : `Show more (${totalCount - history.length} older)`}
+        </button>
+      )}
     </div>
   )
+}
+
+/**
+ * Where an entry from another run of this map was completed. A mirror's original is "the original"; seen from the
+ * original, every other run is a mirror; seen from a mirror, another one is "another mirror".
+ */
+function otherRunLabel(realmId: string, summary: RealmSummary) {
+  if (realmId === summary.originalRealmId) return 'On the original'
+  return summary.isMirror ? 'On another mirror' : 'On a mirror'
+}
+
+/** "Steady Point · Trap sense": the abilities and boon the player brought. */
+function needleTip(needle: AttunedNeedle) {
+  const parts = [...needle.abilities, ...(needle.boon ? [boonLabel(needle.boon)] : [])]
+  return parts.length > 0 ? `Attuned needle: ${needle.name} (${parts.join(', ')})` : `Attuned needle: ${needle.name}`
 }

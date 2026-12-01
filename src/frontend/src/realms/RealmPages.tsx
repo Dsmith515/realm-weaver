@@ -3,10 +3,12 @@ import { Link, useParams } from 'react-router'
 import { errorMessage } from '../api/client'
 import { exportUrl, useRealm, useRealms, useRealmSvg, type RealmFilter, type RealmRule, type RealmScope } from '../api/queries'
 import type { Biome, Realm, RealmArea, RealmKind, RealmSummary } from '../api/types'
-import { biomes, boonLabel, label, realmKinds, tileLabel } from '../api/types'
+import { biomes, label, realmKinds, tileLabel } from '../api/types'
 import { FilterBar } from '../components/FilterBar'
 import { Pager } from '../components/Pager'
 import { ScrollRegion } from '../components/ScrollRegion'
+import { BottomSheet } from '../components/BottomSheet'
+import { useMediaQuery } from '../components/useMediaQuery'
 import { MapDetailsModal } from '../maps/MapDetailsView'
 import { usePlayerSelection } from '../player/playerContext'
 import { useRole } from '../player/roleContext'
@@ -181,8 +183,12 @@ function RealmView({ realm }: { realm: Realm }) {
   const [promptOpen, setPromptOpen] = useState(false)
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [placementsOpen, setPlacementsOpen] = useState(true)
+  const [sheetOpen, setSheetOpen] = useState(false)
+  // On a phone the placements open in a bottom sheet over the map, which then gets the full width.
+  const phone = useMediaQuery('(max-width: 767px)')
   const svg = useRealmSvg(summary.id, areaId)
   const area = document.areas.find((a) => a.id === areaId)
+  const placements = area ? placementsOf(area) : []
 
   const selectArea = (id: string) => {
     setAreaId(id)
@@ -204,13 +210,6 @@ function RealmView({ realm }: { realm: Realm }) {
         </p>
       )}
       {summary.components && <p>{componentsLine(summary)}</p>}
-      {summary.components?.attunedNeedle && (
-        <p className="realm__attuned">
-          <strong>Attuned needle:</strong> {summary.components.attunedNeedle.name}
-          {summary.components.attunedNeedle.abilities.length > 0 && ` · abilities: ${summary.components.attunedNeedle.abilities.join(', ')}`}
-          {summary.components.attunedNeedle.boon && ` · boon: ${boonLabel(summary.components.attunedNeedle.boon)}`}
-        </p>
-      )}
       <p className="actions">
         <button type="button" onClick={() => setDetailsOpen(true)}>
           Map details
@@ -252,7 +251,7 @@ function RealmView({ realm }: { realm: Realm }) {
         </div>
       )}
 
-      <div className={placementsOpen ? 'realm' : 'realm realm--wide'}>
+      <div className={placementsOpen && !phone ? 'realm' : 'realm realm--wide'}>
         <div className="realm__map">
           {svg.isPending && <p className="muted">Drawing the map…</p>}
           {svg.isError && <p className="error-text">{errorMessage(svg.error)}</p>}
@@ -261,10 +260,17 @@ function RealmView({ realm }: { realm: Realm }) {
               svg={svg.data}
               highlight={highlight}
               tools={
-                !placementsOpen && (
-                  <button type="button" aria-expanded={false} aria-controls="placements" onClick={() => setPlacementsOpen(true)}>
-                    Show placements
+                phone ? (
+                  <button type="button" aria-haspopup="dialog" aria-expanded={sheetOpen} onClick={() => setSheetOpen(true)}>
+                    Placements
                   </button>
+                ) : (
+                  !placementsOpen && (
+                    <button type="button" aria-expanded={false} aria-controls="placements" onClick={() => setPlacementsOpen(true)} title="Show placements">
+                      <PanelIcon open={false} />
+                      Placements
+                    </button>
+                  )
                 )
               }
             />
@@ -286,39 +292,81 @@ function RealmView({ realm }: { realm: Realm }) {
           {promptOpen && <PromptDialog realmId={summary.id} areaId={areaId} onClose={() => setPromptOpen(false)} />}
         </div>
 
-        <aside className="placements" aria-label="Placements" id="placements" hidden={!placementsOpen}>
-          <div className="placements__header">
-            <h2>Placements</h2>
-            <button type="button" className="button--quiet" aria-expanded aria-controls="placements" onClick={() => setPlacementsOpen(false)} title="Hide placements so the map can use the full width">
-              Hide
-            </button>
-          </div>
-          <p className="muted">Click one to highlight it on the map.</p>
-          <ul>
-            {area && placementsOf(area).map((p) => (
-              <li key={p.id} className={p.isEntry ? 'placements__entry' : undefined}>
-                <button type="button" aria-pressed={highlight === p.id} onClick={() => setHighlight(highlight === p.id ? undefined : p.id)}>
-                  <strong>{p.id}</strong> {p.name} <span className="muted">{p.location}</span>
-                </button>
-                {p.detail && <span className="placements__mobs">{p.detail}</span>}
-                {p.structures && p.structures.length > 0 && (
-                  <ul className="placements__structures" aria-label={`Structures in ${p.id}`}>
-                    {p.structures.map((s) => (
-                      <li key={s}>{s}</li>
-                    ))}
-                  </ul>
-                )}
-                {p.ideas && p.ideas.length > 0 && (
-                  <p className="placements__ideas" aria-label={`Structure ideas for ${p.id}`}>
-                    <span className="badge">Ideas, not placed</span> {p.ideas.join(', ')}
-                  </p>
-                )}
-              </li>
-            ))}
-          </ul>
-        </aside>
+        {phone ? (
+          <BottomSheet open={sheetOpen} onClose={() => setSheetOpen(false)} label="Placements" title="Placements">
+            <p className="muted">Tap one to highlight it on the map.</p>
+            <PlacementList
+              placements={placements}
+              highlight={highlight}
+              onPick={(id) => {
+                setHighlight(highlight === id ? undefined : id)
+                setSheetOpen(false)
+              }}
+            />
+          </BottomSheet>
+        ) : (
+          <aside className="placements" aria-label="Placements" id="placements" hidden={!placementsOpen}>
+            <div className="placements__header">
+              <button
+                type="button"
+                className="icon-button placements__toggle"
+                aria-expanded
+                aria-controls="placements"
+                aria-label="Hide placements"
+                title="Hide placements so the map can use the full width"
+                onClick={() => setPlacementsOpen(false)}
+              >
+                <PanelIcon open />
+              </button>
+              <h2>Placements</h2>
+            </div>
+            <p className="muted">Click one to highlight it on the map.</p>
+            <PlacementList placements={placements} highlight={highlight} onPick={(id) => setHighlight(highlight === id ? undefined : id)} />
+          </aside>
+        )}
       </div>
     </section>
+  )
+}
+
+/** The placements of one area: click one to highlight it on the map (again to clear it). */
+function PlacementList({ placements, highlight, onPick }: { placements: Placement[]; highlight: string | undefined; onPick: (id: string) => void }) {
+  return (
+    <ul className="placements__list">
+      {placements.map((p) => (
+        <li key={p.id} className={p.isEntry ? 'placements__entry' : undefined}>
+          <button type="button" aria-pressed={highlight === p.id} onClick={() => onPick(p.id)}>
+            <strong>{p.id}</strong> {p.name} <span className="muted">{p.location}</span>
+          </button>
+          {p.detail && <span className="placements__mobs">{p.detail}</span>}
+          {p.structures && p.structures.length > 0 && (
+            <ul className="placements__structures" aria-label={`Structures in ${p.id}`}>
+              {p.structures.map((s) => (
+                <li key={s}>{s}</li>
+              ))}
+            </ul>
+          )}
+          {p.ideas && p.ideas.length > 0 && (
+            <p className="placements__ideas" aria-label={`Structure ideas for ${p.id}`}>
+              <span className="badge">Ideas, not placed</span> {p.ideas.join(', ')}
+            </p>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/**
+ * The placements panel's toggle, like the header's rail pin: a bar for the panel's edge (on the right, where the panel
+ * sits) and an arrow. Open, the arrow points at the bar (tuck it away); closed, away from it (bring it out).
+ */
+function PanelIcon({ open }: { open: boolean }) {
+  return (
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M20 5v14" />
+      <path d={open ? 'M4 12h10M10 8l4 4-4 4' : 'M14 12H4M8 8l-4 4 4 4'} />
+    </svg>
   )
 }
 

@@ -297,7 +297,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description The completion history of the realm's map (every run woven from it), newest first, and every player who completed at least one objective there. */
+        /** @description A page of the completion history of the realm's map (every run woven from it), newest first (page, pageSize up to 100, default 10), and every player who completed at least one objective there. */
         get: operations["ListCompletions"];
         put?: never;
         post?: never;
@@ -523,6 +523,7 @@ export interface components {
             id: string;
             name: string;
             mapGiven: boolean;
+            attunedNeedle?: null | components["schemas"]["AttunedNeedleDto"];
         };
         ComponentDto: {
             /** Format: uuid */
@@ -956,13 +957,18 @@ export interface components {
         RealmCompletionsDto: {
             completions: components["schemas"]["RealmCompletionDto"][];
             players: components["schemas"]["CompleterDto"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalCount: number;
         };
         RealmComponentsDto: {
             mapName: string;
             needle: components["schemas"]["ComponentRefDto"];
             thread: components["schemas"]["ComponentRefDto"];
             coating: components["schemas"]["ComponentRefDto"];
-            attunedNeedle?: null | components["schemas"]["AttunedNeedleDto"];
         };
         RealmDigest: {
             mobs: components["schemas"]["MobTally"][];
@@ -1904,7 +1910,10 @@ export interface operations {
     };
     ListCompletions: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                pageSize?: number;
+            };
             header?: never;
             path: {
                 id: string;
@@ -1920,6 +1929,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RealmCompletionsDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
         };

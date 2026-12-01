@@ -12,13 +12,14 @@ interface Props {
 
 /**
  * Everything about a realm's objectives in one collapsible region: the list and the GM pin, completing an objective
- * (or just handing out the map), and who has completed it. Each part folds on its own.
+ * (or just handing out the map), and who has completed it. Each part folds on its own. The region starts folded, so
+ * the map is near the top of the page, and opens on the objective list.
  */
 export function RealmObjectives({ realm, onShow, highlighted }: Props) {
   const counts = useCompletionCounts(realm.summary.id)
   return (
     <section className="card realm-objectives" aria-label="Objectives">
-      <details open className="fold fold--top">
+      <details className="fold fold--top">
         <summary>
           <h2>Objectives</h2>
         </summary>
@@ -26,11 +27,11 @@ export function RealmObjectives({ realm, onShow, highlighted }: Props) {
           <Fold title="Objective list" open>
             <ObjectivesPanel realm={realm} onShow={onShow} highlighted={highlighted} />
           </Fold>
-          <Fold title="Complete an objective (GM)" open>
+          <Fold title="Complete an objective (GM)">
             <CompleteRealmCard key={realm.summary.id} realm={realm} />
           </Fold>
           <Fold title="Player completion" note={counts}>
-            <PlayerCompletion realmId={realm.summary.id} />
+            <PlayerCompletion summary={realm.summary} />
           </Fold>
         </div>
       </details>
@@ -54,8 +55,8 @@ function Fold({ title, note, open, children }: { title: string; note?: string; o
 
 /** "(2 players, 3 completions)" for the Player completion heading, once loaded. */
 function useCompletionCounts(realmId: string) {
-  const data = useCompletions(realmId).data
-  if (!data || data.completions.length === 0) return undefined
+  const data = useCompletions(realmId).data?.pages[0]
+  if (!data || data.totalCount === 0) return undefined
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
-  return `${plural(data.players.length, 'player')}, ${plural(data.completions.length, 'completion')}`
+  return `${plural(data.players.length, 'player')}, ${plural(data.totalCount, 'completion')}`
 }

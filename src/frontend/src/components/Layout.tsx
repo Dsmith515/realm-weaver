@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
 import { MenuDrawer } from '../nav/MenuDrawer'
 import { NavMenu } from '../nav/NavMenu'
@@ -10,6 +10,7 @@ import { ApiStatus } from './ApiStatus'
 import { AppFooter } from './AppFooter'
 import { BackToTop } from './BackToTop'
 import { hasPhoneFooter } from './footerPages'
+import { useFooterVisible } from './useFooterVisible'
 
 const railKey = 'realm-weaver.rail'
 
@@ -38,6 +39,8 @@ function savePinned(pinned: boolean) {
 export function Layout() {
   const phoneFooter = hasPhoneFooter(useLocation().pathname)
   const [pinned, setPinned] = useState(loadPinned)
+  const app = useRef<HTMLDivElement>(null)
+  useFooterVisible(app)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [sheet, setSheet] = useState<string | undefined>()
   // The bars never hide while the drawer or a sheet is open. The CSS also keeps them shown while keyboard focus is in them.
@@ -49,7 +52,7 @@ export function Layout() {
   }
 
   return (
-    <div className={`app${pinned ? ' app--pinned' : ''}${barsHidden ? ' app--bars-hidden' : ''}${phoneFooter ? ' app--phone-footer' : ''}`}>
+    <div ref={app} className={`app${pinned ? ' app--pinned' : ''}${barsHidden ? ' app--bars-hidden' : ''}${phoneFooter ? ' app--phone-footer' : ''}`}>
       <header className="app-header">
         <button type="button" className="icon-button app-header__menu" aria-label="Open menu" aria-haspopup="dialog" aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)}>
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">

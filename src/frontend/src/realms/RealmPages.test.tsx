@@ -134,7 +134,7 @@ function routes() {
     'GET /api/players': [player],
     'GET /api/realms': { items: [summary, mirror], page: 1, pageSize: 25, totalCount: 2, mapFlags: {}, heldMapIds: [] },
     'GET /api/realms/:id': realm,
-    'GET /api/realms/:id/completions': { completions: [], players: [] },
+    'GET /api/realms/:id/completions': { completions: [], players: [], page: 1, pageSize: 10, totalCount: 0 },
     'GET /api/maps/:id/details': mapDetails,
     'GET /api/realms/:id/export': svgFor,
   }
@@ -515,12 +515,15 @@ describe('Realm pages', () => {
         { id: player.id, name: player.name, completions: 1, firstCompletedAt: '2026-11-15T12:00:00Z', inFirstCompletion: true },
         { id: friend.id, name: 'Friend', completions: 1, firstCompletedAt: '2026-11-15T12:00:00Z', inFirstCompletion: true },
       ],
+      page: 1,
+      pageSize: 10,
+      totalCount: 1,
     }
     let completed = false
     const api = fakeApi({
       ...routes(),
       'GET /api/realms/:id/roster': rosterOf([friend, weaverRow]),
-      'GET /api/realms/:id/completions': () => (completed ? history : { completions: [], players: [] }),
+      'GET /api/realms/:id/completions': () => (completed ? history : { completions: [], players: [], page: 1, pageSize: 10, totalCount: 0 }),
       'POST /api/realms/:id/completion': () => {
         completed = true
         return {
@@ -545,8 +548,8 @@ describe('Realm pages', () => {
     // The weaver is ticked by default; the table shows who has completed it and who holds the map.
     const table = within(card).getByRole('table', { name: 'Players' })
     expect(await within(table).findByRole('checkbox', { name: /Wanderer/ })).toBeChecked()
-    expect(within(table).getAllByText('Not yet')).toHaveLength(2)
-    expect(within(table).getAllByText('No map')).toHaveLength(2)
+    expect(within(table).getAllByRole('img', { name: 'Not yet' })).toHaveLength(2)
+    expect(within(table).getAllByRole('img', { name: 'No map' })).toHaveLength(2)
     await user.type(within(card).getByRole('searchbox', { name: 'Search players' }), 'Fri')
     await waitFor(() => expect(api.callsTo('GET', '/api/realms/realm-1/roster').some((c) => c.query.get('search') === 'Fri')).toBe(true))
     // The weaver is off this page but still selected, so they stay in view at the top.
@@ -623,7 +626,7 @@ describe('Realm pages', () => {
     // Players who completed it and hold the map are hidden until asked for.
     expect(within(table).queryByText('Holder')).not.toBeInTheDocument()
     await user.click(within(card).getByRole('switch', { name: 'Include players who completed it and hold the map' }))
-    expect(await within(table).findByText('Has map')).toBeInTheDocument()
+    expect(await within(table).findByRole('img', { name: 'Has map' })).toBeInTheDocument()
 
     await user.click(within(table).getByRole('checkbox', { name: 'Select everyone on this page' }))
     expect(within(card).getByText('3 selected, 2 without the map.')).toBeInTheDocument()
@@ -643,12 +646,100 @@ describe('Realm pages', () => {
     renderApp('/realms/realm-1')
 
     const placements = await screen.findByRole('complementary', { name: 'Placements' })
-    await user.click(within(placements).getByRole('button', { name: 'Hide' }))
+    await user.click(within(placements).getByRole('button', { name: 'Hide placements' }))
     expect(screen.queryByRole('complementary', { name: 'Placements' })).not.toBeInTheDocument()
     expect(document.querySelector('.realm')).toHaveClass('realm--wide')
 
-    await user.click(screen.getByRole('button', { name: 'Show placements' }))
+    await user.click(screen.getByRole('button', { name: 'Placements' }))
     expect(screen.getByRole('complementary', { name: 'Placements' })).toBeInTheDocument()
+  })
+
+  it('opens the placements in a bottom sheet on a phone, and closes it to show the pick on the map', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(max-width: 767px)',
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+    try {
+      fakeApi(routes())
+      const user = userEvent.setup()
+      renderApp('/realms/realm-1')
+
+      await user.click(await screen.findByRole('button', { name: 'Placements' }))
+      expect(screen.queryByRole('complementary', { name: 'Placements' })).not.toBeInTheDocument()
+      const sheet = await screen.findByRole('dialog', { name: 'Placements' })
+      await user.click(within(sheet).getByRole('button', { name: /^E1 / }))
+
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Placements' })).not.toBeInTheDocument())
+      await user.click(screen.getByRole('button', { name: 'Placements' }))
+      expect(within(await screen.findByRole('dialog', { name: 'Placements' })).getByRole('button', { name: /^E1 / })).toHaveAttribute('aria-pressed', 'true')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  describe('completion history', () => {
+    const objective = { id: 'O1', key: 'k', templateId: 't', title: 'Clear the den', description: '', scope: 'event' as const }
+    const entry = (n: number, realmId = summary.id) => ({
+      id: `c${n}`,
+      realmId,
+      objective,
+      completedAt: new Date(Date.UTC(2026, 10, 1, 12, n)).toISOString(),
+      players: [{ id: player.id, name: player.name, mapGiven: false, attunedNeedle: { id: 'n1', name: 'Scout Needle', abilities: ['Keen Eye'], boon: 'trapSense' } }],
+      isFirst: n === 1,
+    })
+    const all = Array.from({ length: 12 }, (_, i) => entry(12 - i, i === 0 ? 'realm-2' : summary.id))
+    const completions = (call: ApiCall) => {
+      const page = Number(call.query.get('page') ?? 1)
+      const pageSize = Number(call.query.get('pageSize') ?? 10)
+      return {
+        completions: all.slice((page - 1) * pageSize, page * pageSize),
+        players: [{ id: player.id, name: player.name, completions: 12, firstCompletedAt: all[11].completedAt, inFirstCompletion: true }],
+        page,
+        pageSize,
+        totalCount: all.length,
+      }
+    }
+
+    it('shows ten at a time, newest first, with Show more for the older ones', async () => {
+      const api = fakeApi({ ...routes(), 'GET /api/realms/:id/completions': completions })
+      const user = userEvent.setup()
+      renderApp('/realms/realm-1')
+
+      await user.click(await screen.findByText('Player completion', { exact: false }))
+      const history = await screen.findByRole('list', { name: 'Completion history' })
+      expect(within(history).getAllByRole('listitem').filter((li) => li.parentElement === history)).toHaveLength(10)
+
+      await user.click(screen.getByRole('button', { name: 'Show more (2 older)' }))
+
+      await waitFor(() => expect(within(history).getAllByRole('listitem').filter((li) => li.parentElement === history)).toHaveLength(12))
+      expect(api.callsTo('GET', '/api/realms/realm-1/completions').at(-1)?.query.get('page')).toBe('2')
+      expect(screen.queryByRole('button', { name: /Show more/ })).not.toBeInTheDocument()
+    })
+
+    it('links an entry from another run of the map, and names each player’s attuned needle', async () => {
+      fakeApi({ ...routes(), 'GET /api/realms/:id/completions': completions })
+      const user = userEvent.setup()
+      renderApp('/realms/realm-1')
+
+      await user.click(await screen.findByText('Player completion', { exact: false }))
+      const history = await screen.findByRole('list', { name: 'Completion history' })
+      expect(within(history).getByRole('link', { name: 'On a mirror ↗' })).toHaveAttribute('href', '/realms/realm-2')
+      const needle = within(history).getAllByText(/Scout Needle/)[0]
+      expect(needle).toHaveAttribute('title', 'Attuned needle: Scout Needle (Keen Eye, Trap sense)')
+    })
+  })
+
+  it('starts the Objectives region folded, opening on the objective list only', async () => {
+    fakeApi(routes())
+    renderApp('/realms/realm-1')
+
+    const region = await screen.findByRole('region', { name: 'Objectives' })
+    const fold = (title: string) => within(region).getByRole('heading', { name: new RegExp(`^${title}`) }).closest('details')!
+    expect(fold('Objectives')).not.toHaveAttribute('open')
+    expect(fold('Objective list')).toHaveAttribute('open')
+    expect(fold('Complete an objective')).not.toHaveAttribute('open')
+    expect(fold('Player completion')).not.toHaveAttribute('open')
   })
 
   it('opens the map details for the GM', async () => {
