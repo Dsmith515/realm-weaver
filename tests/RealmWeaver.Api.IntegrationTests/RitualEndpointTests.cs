@@ -392,7 +392,7 @@ public class RitualEndpointTests(RealmWeaverApiFactory factory)
         public Task<RealmDigestDto?> GetOriginalDigestAsync(Guid mapComponentId, CancellationToken cancellationToken = default) =>
             Task.FromResult<RealmDigestDto?>(null);
 
-        public Task<RealmCompletionsDto?> GetCompletionsAsync(Guid realmId, CancellationToken cancellationToken = default) =>
+        public Task<RealmCompletionsDto?> GetCompletionsAsync(Guid realmId, int page = 1, int pageSize = 10, CancellationToken cancellationToken = default) =>
             Task.FromResult<RealmCompletionsDto?>(null);
 
         public Task<RealmBriefingDto?> GetBriefingAsync(Guid realmId, bool holdsMap, CancellationToken cancellationToken = default) =>

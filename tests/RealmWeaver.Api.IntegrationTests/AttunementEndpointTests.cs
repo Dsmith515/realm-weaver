@@ -3,6 +3,7 @@ using System.Net;
 using RealmWeaver.Api.IntegrationTests.Infrastructure;
 using RealmWeaver.Modules.Catalog.Contracts;
 using RealmWeaver.Modules.Inventory.Contracts;
+using RealmWeaver.Modules.Realms.Contracts;
 using RealmWeaver.Modules.Rituals.Contracts;
 
 using static RealmWeaver.Api.IntegrationTests.Infrastructure.RitualTestKit;
@@ -88,16 +89,28 @@ public class AttunementEndpointTests(RealmWeaverApiFactory factory)
     }
 
     [Fact]
-    public async Task The_realm_sheet_records_the_weavers_attuned_needle()
+    public async Task A_completion_records_each_players_attuned_needle_as_it_was_then()
     {
         using var client = factory.CreateClient();
-        var player = await CreatePlayerWithAsync(client, MossgreenThread, BeastwardWax);
-        var ritual = await PerformOkAsync(client, SmallField(player.Id));
+        var weaver = await CreatePlayerWithAsync(client, MossgreenThread, BeastwardWax);
+        var companion = await CreatePlayerWithAsync(client);
+        var unattuned = await CreatePlayerWithAsync(client);
+        var scout = await CreateNeedleAsync(client, "Scouting", tier: 2);
+        await AssignAsync(client, scout.Id, companion.Id);
+        await client.PutJsonAsync($"/api/players/{companion.Id}/attunement", new AttuneNeedleInput(scout.Id));
+        await client.DeleteAsync(new Uri($"/api/players/{unattuned.Id}/attunement", UriKind.Relative));
+        var ritual = await PerformOkAsync(client, SmallField(weaver.Id));
+        var key = (await ObjectivesAsync(client, ritual.RealmId))[0].Key;
 
-        var attuned = (await GetRealmAsync(client, ritual.RealmId)).Summary.Components!.AttunedNeedle;
+        await CompleteAsync(client, ritual.RealmId, new CompleteRunInput(key, [weaver.Id, companion.Id, unattuned.Id], MapRecipientIds: []));
+        // Re-attuning afterwards doesn't rewrite the history.
+        await client.DeleteAsync(new Uri($"/api/players/{companion.Id}/attunement", UriKind.Relative));
 
-        Assert.Equal(BeginnerNeedle, attuned?.Id);
-        Assert.Equal(["Steady Point"], attuned!.Abilities);
+        var players = (await client.GetJsonAsync<RealmCompletionsDto>($"/api/realms/{ritual.RealmId}/completions")).Completions[0].Players.ToDictionary(p => p.Id);
+        Assert.Equal(BeginnerNeedle, players[weaver.Id].AttunedNeedle?.Id);
+        Assert.Equal(["Steady Point"], players[weaver.Id].AttunedNeedle!.Abilities);
+        Assert.Equal(scout.Id, players[companion.Id].AttunedNeedle?.Id);
+        Assert.Null(players[unattuned.Id].AttunedNeedle);
     }
 
     private static async Task<ComponentDto> CreateNeedleAsync(HttpClient client, string prefix, int tier, string? baseType = null)

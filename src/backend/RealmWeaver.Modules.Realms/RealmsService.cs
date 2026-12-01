@@ -47,7 +47,6 @@ internal sealed class RealmsService(RealmsDbContext db, TimeProvider clock) : IR
             CoatingId = realm.Components?.Coating.Id,
             CoatingName = realm.Components?.Coating.Name,
             WeaverName = realm.WeaverName,
-            AttunedNeedle = realm.Components?.AttunedNeedle is { } attuned ? JsonSerializer.Serialize(attuned, RealmJson.Options) : null,
         };
 
         db.Realms.Add(entity);
@@ -197,8 +196,11 @@ internal sealed class RealmsService(RealmsDbContext db, TimeProvider clock) : IR
         return new RealmCompletionResult(CompletionResult.Completed, ToDto(completion, await IsFirstAsync(completion, cancellationToken)));
     }
 
-    /// <summary>The completion history of the realm's map, newest first, with everyone who completed something. Null when the realm doesn't exist.</summary>
-    public async Task<RealmCompletionsDto?> GetCompletionsAsync(Guid realmId, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// A page of the completion history of the realm's map, newest first, with everyone who completed something (from
+    /// the whole history). Null when the realm doesn't exist.
+    /// </summary>
+    public async Task<RealmCompletionsDto?> GetCompletionsAsync(Guid realmId, int page = 1, int pageSize = 10, CancellationToken cancellationToken = default)
     {
         var mapId = await db.Realms.Where(r => r.Id == realmId).Select(r => (Guid?)r.MapComponentId).FirstOrDefaultAsync(cancellationToken);
         if (mapId is null)
@@ -206,28 +208,40 @@ internal sealed class RealmsService(RealmsDbContext db, TimeProvider clock) : IR
             return null;
         }
 
-        var entities = await db.Completions.AsNoTracking()
-            .Where(c => c.MapComponentId == mapId)
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, MaxListSize);
+        var ofMap = db.Completions.AsNoTracking().Where(c => c.MapComponentId == mapId);
+
+        // Everyone who completed something comes from the whole history, but only each completion's time and players
+        // (not its objective) are read for it.
+        var all = await ofMap
             .OrderBy(c => c.CompletedAt)
             .ThenBy(c => c.Id)
+            .Select(c => new { c.Id, c.CompletedAt, c.Players })
             .ToListAsync(cancellationToken);
-        var completions = entities.Select((c, i) => ToDto(c, isFirst: i == 0)).ToList();
+        var firstId = all.Count > 0 ? all[0].Id : (Guid?)null;
 
-        var players = completions
-            .SelectMany(c => c.Players.Select(p => (Player: p, Completion: c)))
+        var players = all
+            .SelectMany(c => (JsonSerializer.Deserialize<List<CompletionPlayerDto>>(c.Players, RealmJson.Options) ?? []).Select(p => (Player: p, c.Id, c.CompletedAt)))
             .GroupBy(x => x.Player.Id)
             .Select(g => new CompleterDto(
                 g.Key,
                 g.Last().Player.Name, // the newest name
                 g.Count(),
-                g.First().Completion.CompletedAt,
-                g.Any(x => x.Completion.IsFirst)))
+                g.First().CompletedAt,
+                g.Any(x => x.Id == firstId)))
             .OrderBy(p => p.FirstCompletedAt)
             .ThenBy(p => p.Name, StringComparer.Ordinal)
             .ToList();
 
-        completions.Reverse();
-        return new RealmCompletionsDto(completions, players);
+        var entities = await ofMap
+            .OrderByDescending(c => c.CompletedAt)
+            .ThenByDescending(c => c.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        return new RealmCompletionsDto([.. entities.Select(c => ToDto(c, c.Id == firstId))], players, page, pageSize, all.Count);
     }
 
     /// <summary>Rolled objectives keep their ids (O1..O3); the rest are marked "P" because they only appear when pinned.</summary>
@@ -283,7 +297,6 @@ internal sealed class RealmsService(RealmsDbContext db, TimeProvider clock) : IR
                     CoatingName = r.CoatingName,
                     WeaverName = r.WeaverName,
                     PinnedObjective = r.PinnedObjective,
-                    AttunedNeedle = r.AttunedNeedle,
                 },
                 Completions = db.Completions.Count(c => c.MapComponentId == r.MapComponentId),
                 Original = r.EncounterVariant == 0
@@ -433,8 +446,7 @@ internal sealed class RealmsService(RealmsDbContext db, TimeProvider clock) : IR
                 mapName,
                 new ComponentRefDto(needleId, entity.NeedleName ?? string.Empty),
                 new ComponentRefDto(threadId, entity.ThreadName ?? string.Empty),
-                new ComponentRefDto(coatingId, entity.CoatingName ?? string.Empty),
-                entity.AttunedNeedle is null ? null : JsonSerializer.Deserialize<AttunedNeedleDto>(entity.AttunedNeedle, RealmJson.Options))
+                new ComponentRefDto(coatingId, entity.CoatingName ?? string.Empty))
             : null;
 }
 

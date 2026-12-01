@@ -81,6 +81,38 @@ public class RunCompletionEndpointTests(RealmWeaverApiFactory factory)
     }
 
     [Fact]
+    public async Task The_history_comes_a_page_at_a_time_newest_first_with_every_completer()
+    {
+        using var client = factory.CreateClient();
+        var weaver = await CreatePlayerWithAsync(client, MossgreenThread, BeastwardWax);
+        var companion = await CreatePlayerWithAsync(client);
+        var ritual = await PerformOkAsync(client, SmallField(weaver.Id));
+        var key = (await ObjectivesAsync(client, ritual.RealmId))[0].Key;
+        var ids = new List<Guid>();
+        ids.Add((await CompleteAsync(client, ritual.RealmId, new CompleteRunInput(key, [weaver.Id, companion.Id], MapRecipientIds: []))).CompletionId);
+        for (var i = 0; i < 2; i++)
+        {
+            ids.Add((await CompleteAsync(client, ritual.RealmId, new CompleteRunInput(key, [weaver.Id], MapRecipientIds: []))).CompletionId);
+        }
+
+        var first = await client.GetJsonAsync<RealmCompletionsDto>($"/api/realms/{ritual.RealmId}/completions?pageSize=2");
+        var second = await client.GetJsonAsync<RealmCompletionsDto>($"/api/realms/{ritual.RealmId}/completions?pageSize=2&page=2");
+
+        Assert.Equal(3, first.TotalCount);
+        Assert.Equal([ids[2], ids[1]], first.Completions.Select(c => c.Id));
+        var oldest = Assert.Single(second.Completions);
+        Assert.Equal(ids[0], oldest.Id);
+        Assert.True(oldest.IsFirst);
+        Assert.DoesNotContain(first.Completions, c => c.IsFirst);
+        // Everyone who completed something, even when their completion is on another page.
+        Assert.Equal(2, first.Players.Count);
+        Assert.Equal(3, first.Players.Single(p => p.Id == weaver.Id).Completions);
+
+        var tooBig = await client.GetAsync(new Uri($"/api/realms/{ritual.RealmId}/completions?pageSize=500", UriKind.Relative));
+        Assert.Equal(HttpStatusCode.BadRequest, tooBig.StatusCode);
+    }
+
+    [Fact]
     public async Task Named_recipients_who_already_hold_the_map_are_skipped_with_a_reason()
     {
         using var client = factory.CreateClient();

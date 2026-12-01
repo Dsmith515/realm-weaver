@@ -8,7 +8,7 @@ namespace RealmWeaver.Modules.Realms.Contracts;
 /// A generated realm to store. The document is the immutable snapshot of what the generator produced.
 /// <see cref="Components"/> copies the map and component names at weaving time (ADR 0006), so listing realms
 /// never calls the Catalog module. <see cref="WeaverName"/> copies the weaving player's name the same way, so a list
-/// can say "Ritual by Aria" without calling Inventory. Null for a GM Quick Weave.
+/// can say "Woven by Aria" without calling Inventory. Null for a GM Quick Weave.
 /// </summary>
 public sealed record NewRealm(
     Guid Id,
@@ -23,18 +23,17 @@ public sealed record NewRealm(
 /// <summary>A component a realm was woven from, as it was named then.</summary>
 public sealed record ComponentRefDto(Guid Id, string Name);
 
-/// <summary>
-/// The map and the components in the slots when the realm was woven. Null for realms from before this was recorded.
-/// <see cref="AttunedNeedle"/> is the weaver's attuned needle at that moment: the abilities and boon the party brings.
-/// </summary>
+/// <summary>The map and the components in the slots when the realm was woven. Null for realms from before this was recorded.</summary>
 public sealed record RealmComponentsDto(
     string MapName,
     ComponentRefDto Needle,
     ComponentRefDto Thread,
-    ComponentRefDto Coating,
-    AttunedNeedleDto? AttunedNeedle = null);
+    ComponentRefDto Coating);
 
-/// <summary>A copy of the attuned needle's name, abilities and boon (a Catalog <c>NeedleBoon</c> name) at weaving time.</summary>
+/// <summary>
+/// A copy of a player's attuned needle's name, abilities and boon (a Catalog <c>NeedleBoon</c> name) when they completed
+/// an objective: what they brought to that run.
+/// </summary>
 public sealed record AttunedNeedleDto(Guid Id, string Name, IReadOnlyList<string> Abilities, string? Boon);
 
 /// <summary>
@@ -87,16 +86,25 @@ public sealed record RealmCompletionDto(
     bool IsFirst);
 
 /// <summary>
-/// A player in a completion, with their name as it was then (ADR 0006: Realms never calls Inventory) and whether the GM
-/// handed them the map at that moment.
+/// A player in a completion, with their name and attuned needle as they were then (ADR 0006: Realms never calls
+/// Inventory) and whether the GM handed them the map at that moment. <see cref="AttunedNeedle"/> is null when they had
+/// none, or for completions recorded before it was copied.
 /// </summary>
-public sealed record CompletionPlayerDto(Guid Id, string Name, bool MapGiven);
+public sealed record CompletionPlayerDto(Guid Id, string Name, bool MapGiven, AttunedNeedleDto? AttunedNeedle = null);
 
 /// <summary>A player who completed at least one objective on this map, across every run woven from it.</summary>
 public sealed record CompleterDto(Guid Id, string Name, int Completions, DateTimeOffset FirstCompletedAt, bool InFirstCompletion);
 
-/// <summary>A map's completion history, newest first, and everyone who has completed something on it.</summary>
-public sealed record RealmCompletionsDto(IReadOnlyList<RealmCompletionDto> Completions, IReadOnlyList<CompleterDto> Players);
+/// <summary>
+/// A page of a map's completion history, newest first (<see cref="TotalCount"/> across all pages), and everyone who has
+/// completed something on it (always all of them).
+/// </summary>
+public sealed record RealmCompletionsDto(
+    IReadOnlyList<RealmCompletionDto> Completions,
+    IReadOnlyList<CompleterDto> Players,
+    int Page,
+    int PageSize,
+    int TotalCount);
 
 public enum CompletionResult
 {
@@ -159,8 +167,11 @@ public interface IRealmsModule
     /// </summary>
     Task<RealmCompletionResult> CompleteAsync(Guid realmId, string objectiveKey, IReadOnlyList<CompletionPlayerDto> players, CancellationToken cancellationToken = default);
 
-    /// <summary>The completion history of the realm's map, newest first, with everyone who completed something. Null when the realm doesn't exist.</summary>
-    Task<RealmCompletionsDto?> GetCompletionsAsync(Guid realmId, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// A page of the completion history of the realm's map, newest first, with everyone who completed something. Null
+    /// when the realm doesn't exist.
+    /// </summary>
+    Task<RealmCompletionsDto?> GetCompletionsAsync(Guid realmId, int page = 1, int pageSize = 10, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// The first non-mirror realm opened from a map, with a digest of its mobs, loot and resource nodes.

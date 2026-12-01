@@ -64,9 +64,6 @@ internal sealed class Realm
     /// <summary>The weaving player's name at weaving time (ADR 0006). Null for a GM Quick Weave, or a realm from before it was recorded.</summary>
     public string? WeaverName { get; set; }
 
-    /// <summary>An <see cref="Contracts.AttunedNeedleDto"/> as jsonb. Null when the weaver had none, or for a GM weave.</summary>
-    public string? AttunedNeedle { get; set; }
-
     /// <summary>
     /// A GM's chosen objective for this run, as jsonb (a <see cref="RealmObjective"/>). Stored on the realm, not the
     /// map, so it never changes the map's recipe or recorded objectives.
@@ -90,7 +87,10 @@ internal sealed class Completion
     /// <summary>The <see cref="RealmObjective"/> completed, as jsonb.</summary>
     public required string Objective { get; set; }
 
-    /// <summary>The players, as a jsonb array of <see cref="Contracts.CompletionPlayerDto"/>: ids from Inventory, names copied.</summary>
+    /// <summary>
+    /// The players, as a jsonb array of <see cref="Contracts.CompletionPlayerDto"/>: ids from Inventory, names and attuned
+    /// needles copied.
+    /// </summary>
     public required string Players { get; set; }
 
     public DateTimeOffset CompletedAt { get; set; }
@@ -117,7 +117,6 @@ internal sealed class RealmsDbContext(DbContextOptions<RealmsDbContext> options)
             realm.Property(r => r.Document).HasColumnType("jsonb");
             realm.Property(r => r.Areas).HasColumnType("jsonb");
             realm.Property(r => r.PinnedObjective).HasColumnType("jsonb");
-            realm.Property(r => r.AttunedNeedle).HasColumnType("jsonb");
             realm.Property(r => r.MapName).HasMaxLength(100);
             realm.Property(r => r.NeedleName).HasMaxLength(100);
             realm.Property(r => r.ThreadName).HasMaxLength(100);

@@ -22,7 +22,7 @@ internal static class RealmsEndpoints
         // GET /api/realms (the list) is composed in the Api project from several modules (RealmListEndpoints, ADR 0006).
         realms.MapGet("/{id:guid}", GetAsync).WithName("GetRealm");
         realms.MapGet("/{id:guid}/completions", CompletionsAsync).WithName("ListCompletions")
-            .WithDescription("The completion history of the realm's map (every run woven from it), newest first, and every player who completed at least one objective there.");
+            .WithDescription("A page of the completion history of the realm's map (every run woven from it), newest first (page, pageSize up to 100, default 10), and every player who completed at least one objective there.");
         realms.MapGet("/{id:guid}/objectives/candidates", CandidatesAsync).WithName("ListObjectiveCandidates")
             .WithDescription("Every objective a GM can pin: the rolled objectives first, then the other hooks of the placed events and the realm-wide objectives.");
         realms.MapPut("/{id:guid}/pinned-objective", PinAsync).WithName("PinObjective")
@@ -33,11 +33,21 @@ internal static class RealmsEndpoints
             .WithDescription("format=svg|prompt (one area; area defaults to the first) or json|md (the whole realm).");
     }
 
-    private static async Task<Results<Ok<RealmCompletionsDto>, ProblemHttpResult>> CompletionsAsync(
-        Guid id, RealmsService realms, CancellationToken cancellationToken) =>
-        await realms.GetCompletionsAsync(id, cancellationToken) is { } completions
+    private static async Task<Results<Ok<RealmCompletionsDto>, ProblemHttpResult, ValidationProblem>> CompletionsAsync(
+        Guid id, RealmsService realms, CancellationToken cancellationToken, int page = 1, int pageSize = 10)
+    {
+        if (page < 1 || pageSize is < 1 or > RealmsService.MaxListSize)
+        {
+            return Problems.Validation(new Dictionary<string, string[]>
+            {
+                ["pageSize"] = [$"Page must be at least 1 and page size between 1 and {RealmsService.MaxListSize}."],
+            });
+        }
+
+        return await realms.GetCompletionsAsync(id, page, pageSize, cancellationToken) is { } completions
             ? TypedResults.Ok(completions)
             : Problems.NotFound("Realm", id);
+    }
 
     private static async Task<Results<Ok<RealmDto>, ProblemHttpResult>> GetAsync(Guid id, RealmsService realms, CancellationToken cancellationToken) =>
         await realms.GetAsync(id, cancellationToken) is { } realm

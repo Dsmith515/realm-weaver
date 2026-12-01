@@ -64,9 +64,8 @@ internal sealed class RitualService(
             return new PerformOutcome.NotOwned(preview.Issues);
         }
 
-        // The weaver's name and their attuned needle's abilities and boon go on the realm, copied as they are now (ADR 0006).
+        // The weaver's name goes on the realm, copied as it is now (ADR 0006).
         var weaver = await inventory.GetPlayerAsync(selection.PlayerId, cancellationToken);
-        var attuned = await AttunedNeedleAsync(weaver, cancellationToken);
 
         // Everything up to here only read. Generation is pure, so it also runs before the transaction opens,
         // which keeps the row locks short.
@@ -134,7 +133,7 @@ internal sealed class RitualService(
                             ritual.DangerModifier,
                             ritual.EncounterVariant,
                             document,
-                            new RealmComponentsDto(map.Name, new(needle.Id, needle.Name), new(thread.Id, thread.Name), new(coating.Id, coating.Name), attuned),
+                            new RealmComponentsDto(map.Name, new(needle.Id, needle.Name), new(thread.Id, thread.Name), new(coating.Id, coating.Name)),
                             weaver?.Name),
                         ct);
 
@@ -157,17 +156,6 @@ internal sealed class RitualService(
         {
             return new PerformOutcome.Conflict("Your inventory changed while the ritual ran. Reload it and try again.");
         }
-    }
-
-    private async Task<AttunedNeedleDto?> AttunedNeedleAsync(PlayerDto? player, CancellationToken cancellationToken)
-    {
-        if (player is not { AttunedNeedleId: { } needleId }
-            || await catalog.GetComponentAsync(needleId, cancellationToken) is not { Needle: { } details } needle)
-        {
-            return null;
-        }
-
-        return new AttunedNeedleDto(needle.Id, needle.Name, details.Abilities, details.Boon is { } boon ? JsonNamingPolicy.CamelCase.ConvertName(boon.ToString()) : null);
     }
 
     private async Task<PerformOutcome?> ReplayAsync(string idempotencyKey, string requestHash, CancellationToken cancellationToken)
