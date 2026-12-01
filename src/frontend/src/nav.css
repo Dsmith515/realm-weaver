@@ -121,7 +121,10 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  transition: top 0.2s ease, height 0.2s ease;
+  /* Only top animates (when the bars hide on a short screen). The height follows the footer on every scroll event: an
+     eased height lags behind it, so for a moment the menu is taller than its row and sticky pushes it up, then it
+     slides back down, a bounce as the footer comes into view. */
+  transition: top 0.2s ease;
 }
 
 /* A scrolling box clips whatever pokes out of it, and the collapsed rail's hover labels and flyouts poke out to the

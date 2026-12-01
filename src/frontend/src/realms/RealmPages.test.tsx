@@ -447,7 +447,6 @@ describe('Realm pages', () => {
     renderApp('/realms/realm-1')
 
     const objectives = await screen.findByRole('region', { name: 'Objectives' })
-    expect(within(objectives).getByText('Any of these can be completed, by any party, as often as the realm is run.')).toBeInTheDocument()
     expect(within(objectives).getByRole('button', { name: /Clear the realm Whole realm/ })).toBeInTheDocument()
 
     await user.click(within(objectives).getByRole('button', { name: /Take the post E2 Guard post · B2:C3/ }))
@@ -457,6 +456,36 @@ describe('Realm pages', () => {
     const svg = await screen.findByTestId('realm-svg')
     await waitFor(() => expect(svg.querySelector('[data-event-id="E2"]')).toHaveClass('rw-highlight'))
     expect(within(objectives).getByRole('button', { name: /^Take the post/ })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('shows and hides the objective list’s help without folding the list', async () => {
+    fakeApi(routes())
+    const user = userEvent.setup()
+    renderApp('/realms/realm-1')
+
+    const objectives = await screen.findByRole('region', { name: 'Objectives' })
+    await user.click(within(objectives).getByText('Objectives', { exact: true }))
+
+    const help = within(objectives).getByRole('button', { name: 'Help: Objective list' })
+    const text = within(objectives).getByText('Any of these can be completed, by any party, as often as the realm is run.')
+    const list = help.closest('details')!
+
+    expect(help).toHaveAttribute('title', text.textContent)
+    expect(help).toHaveAttribute('aria-expanded', 'false')
+    expect(help).toHaveAttribute('aria-controls', text.id)
+    expect(text).not.toBeVisible()
+
+    await user.click(help)
+    expect(help).toHaveAttribute('aria-expanded', 'true')
+    expect(help).not.toHaveAttribute('title')
+    expect(text).toBeVisible()
+    expect(list).toHaveAttribute('open')
+
+    await user.click(help)
+    expect(help).toHaveAttribute('aria-expanded', 'false')
+    expect(help).toHaveAttribute('title', text.textContent)
+    expect(text).not.toBeVisible()
+    expect(list).toHaveAttribute('open')
   })
 
   it('tags the events that carry an objective in Placements, matching the area as well as the event', async () => {

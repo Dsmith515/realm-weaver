@@ -24,9 +24,7 @@ export function ObjectivesPanel({ realm, onShow, highlighted }: Props) {
 
   return (
     <div className="objectives">
-      {objectives.length > 0 ? (
-        <p className="muted">Any of these can be completed, by any party, as often as the realm is run.</p>
-      ) : (
+      {objectives.length === 0 && (
         <p className="muted">This realm was woven before objectives existed (generator {summary.generatorVersion}). A GM can still pin one.</p>
       )}
       {summary.isMirror && (
