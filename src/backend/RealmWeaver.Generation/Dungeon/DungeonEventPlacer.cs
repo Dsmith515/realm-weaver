@@ -9,7 +9,8 @@ namespace RealmWeaver.Generation.Dungeon;
 
 /// <summary>
 /// Puts events into dungeon rooms. Each room holds at most one event; settlements may spread over several
-/// connected rooms of the same material. The deepest floor's farthest room always holds the boss.
+/// connected rooms of the same material. The deepest floor's farthest room always holds the boss, and a floor that must
+/// hold a settlement (<see cref="FloorContext.SettlementRng"/>) reserves a room for one the same way.
 /// </summary>
 internal static class DungeonEventPlacer
 {
@@ -24,6 +25,7 @@ internal static class DungeonEventPlacer
 
         var templates = ctx.Catalog.EventTemplates
             .Where(t => t.Environments.HasFlag(Environments.Dungeon) && !t.IsDungeonHost)
+            .Where(t => ctx.Request.Settlements != SettlementRule.None || t.Category != EventCategory.Settlement)
             .ToList();
         var mobs = new MobResolver(ctx.Catalog, ctx.Request);
         var claimed = new HashSet<int>();
@@ -40,6 +42,11 @@ internal static class DungeonEventPlacer
         }
 
         var regular = templates.Where(t => !t.IsBoss).ToList();
+        if (ctx.SettlementRng is { } settlementRng)
+        {
+            ReserveSettlement(ctx, slots, regular, count - placed.Count, settlementRng, claimed, used, placed);
+        }
+
         var order = slots.Where(r => !claimed.Contains(r.Index)).ToList();
         rng.Shuffle(order);
 
@@ -128,5 +135,33 @@ internal static class DungeonEventPlacer
                 };
             })
             .ToList();
+    }
+
+    private static void ReserveSettlement(
+        FloorContext ctx,
+        List<RoomNode> slots,
+        List<EventTemplate> regular,
+        int remaining,
+        SeededRandom rng,
+        HashSet<int> claimed,
+        Dictionary<string, int> used,
+        List<(EventTemplate Template, List<RoomNode> Rooms)> placed)
+    {
+        var settlements = regular
+            .Where(t => t.Category == EventCategory.Settlement)
+            .Where(t => t.Biomes.Count == 0 || t.Biomes.Contains(ctx.Request.Biome))
+            .ToList();
+        bool Suits(EventTemplate t, RoomNode r) => t.AllowedStyles.Count == 0 || t.AllowedStyles.Contains(r.Style);
+        var rooms = slots.Where(r => !claimed.Contains(r.Index) && settlements.Any(t => Suits(t, r))).ToList();
+        if (remaining < 1 || rooms.Count == 0)
+        {
+            throw new RealmGenerationException($"Floor {ctx.FloorNumber} has no room left for a settlement. Try more events or a larger map.");
+        }
+
+        var room = rng.Fork("room").Pick(rooms);
+        var template = rng.Fork("pick").PickWeighted(settlements.Where(t => Suits(t, room)).ToList(), t => t.Weight);
+        claimed.Add(room.Index);
+        used[template.Id] = 1;
+        placed.Add((template, [room]));
     }
 }

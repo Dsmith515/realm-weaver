@@ -20,7 +20,8 @@ const string Usage = """
       --danger <n>        Extra danger, e.g. mismatched map (default: 0)
       --variant <n>       Encounter variant (default: 0)
       --population <name> abandoned|sparse|modest|bustling|overcrowded for every settlement (default: rolled)
-      --structures <on|off>  Buildings inside field settlements (default: on)
+      --settlements <rule>  random|none|anywhere|onfield (default: random)
+      --structures <on|off>  Show settlement buildings in the exports (default: on)
       --out <dir>         Output directory (default: samples)
     """;
 
@@ -71,8 +72,9 @@ var request = new GenerationRequest
     DangerModifier = IntOpt("danger") ?? 0,
     EncounterVariant = IntOpt("variant") ?? 0,
     SettlementPopulation = Opt("population") is { } p ? Enum.Parse<SettlementPopulation>(p, ignoreCase: true) : null,
-    IncludeStructures = !string.Equals(Opt("structures"), "off", StringComparison.OrdinalIgnoreCase),
+    Settlements = Enum.Parse<SettlementRule>(Opt("settlements") ?? "random", ignoreCase: true),
 };
+var renderOptions = new RenderOptions(ShowStructures: !string.Equals(Opt("structures"), "off", StringComparison.OrdinalIgnoreCase));
 
 RealmDocument realm;
 try
@@ -91,13 +93,13 @@ var name = Path.Combine(outDir, $"{request.Biome.ToString().ToLowerInvariant()}-
 
 foreach (var area in realm.Areas)
 {
-    File.WriteAllText($"{name}-{area.Id}.svg", SvgExporter.Render(realm, area.Id));
-    File.WriteAllText($"{name}-{area.Id}.prompt.txt", PromptExporter.Build(realm, area.Id));
+    File.WriteAllText($"{name}-{area.Id}.svg", SvgExporter.Render(realm, area.Id, renderOptions));
+    File.WriteAllText($"{name}-{area.Id}.prompt.txt", PromptExporter.Build(realm, area.Id, renderOptions));
     var rooms = area.Rooms.Count > 0 ? $", {area.Rooms.Count} rooms" : "";
     Console.WriteLine($"  {area.Name}: {area.Width}x{area.Height}, {area.Events.Count} events{rooms}, {area.Features.Count} features, spawn {area.Spawn}");
 }
 
-File.WriteAllText(name + ".md", MarkdownExporter.Build(realm));
-File.WriteAllText(name + ".json", RealmJson.Serialize(realm));
+File.WriteAllText(name + ".md", MarkdownExporter.Build(realm, renderOptions));
+File.WriteAllText(name + ".json", RealmJson.Serialize(realm, renderOptions));
 Console.WriteLine($"Seed {seed}: wrote {name}-<area>.svg / .prompt.txt, {name}.md and {name}.json");
 return 0;

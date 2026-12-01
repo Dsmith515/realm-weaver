@@ -33,7 +33,7 @@ internal static class RealmsEndpoints
         realms.MapDelete("/{id:guid}/pinned-objective", UnpinAsync).WithName("UnpinObjective");
         realms.MapGet("/{id:guid}/export", ExportAsync).WithName("ExportRealm")
             .Produces<string>(StatusCodes.Status200OK, "image/svg+xml", "text/plain", "text/markdown", "application/json")
-            .WithDescription("format=svg|prompt (one area; area defaults to the first) or json|md (the whole realm).");
+            .WithDescription("format=svg|prompt (one area; area defaults to the first) or json|md (the whole realm). structures=hide|show (default hide) leaves settlement buildings out of, or puts them in, every format. view=gm|player (default gm; svg only): the player view draws terrain and grid with no markers, seed or placement legend.");
     }
 
     private static async Task<Results<Ok<RealmCompletionsDto>, ProblemHttpResult, ValidationProblem>> CompletionsAsync(
@@ -96,7 +96,8 @@ internal static class RealmsEndpoints
             : Problems.NotFound("Realm", id);
 
     private static async Task<Results<FileContentHttpResult, ProblemHttpResult, ValidationProblem>> ExportAsync(
-        Guid id, RealmsService realms, CancellationToken cancellationToken, string format = "svg", string? area = null)
+        Guid id, RealmsService realms, CancellationToken cancellationToken, string format = "svg", string? area = null,
+        string structures = "hide", string view = "gm")
     {
         var realm = await realms.GetAsync(id, cancellationToken);
         if (realm is null)
@@ -111,20 +112,26 @@ internal static class RealmsEndpoints
             area is null || realm.Document.Areas.Any(a => a.Id == area),
             "area",
             $"This realm's areas are: {string.Join(", ", realm.Document.Areas.Select(a => a.Id))}.");
+        var normalizedStructures = structures.ToLowerInvariant();
+        errors.Require(normalizedStructures is "hide" or "show", "structures", "Use hide or show.");
+        var normalizedView = view.ToLowerInvariant();
+        errors.Require(normalizedView is "gm" or "player", "view", "Use gm or player.");
+        errors.Require(normalizedView == "gm" || normalizedFormat == "svg", "view", "Only the svg format has a player view.");
         if (!errors.IsValid)
         {
             return Problems.Validation(errors.ToDictionary());
         }
 
         var document = realm.Document;
+        var options = new RenderOptions(normalizedStructures == "show", normalizedView == "player" ? RenderView.Player : RenderView.Gm);
         var areaId = area ?? document.Areas[0].Id;
         var baseName = $"realm-{id.ToString("N")[..8]}";
         var (content, contentType, fileName) = normalizedFormat switch
         {
-            "svg" => (SvgExporter.Render(document, areaId), "image/svg+xml", $"{baseName}-{areaId}.svg"),
-            "prompt" => (PromptExporter.Build(document, areaId), "text/plain; charset=utf-8", $"{baseName}-{areaId}.prompt.txt"),
-            "json" => (RealmJson.Serialize(document), "application/json", $"{baseName}.json"),
-            _ => (MarkdownExporter.Build(document), "text/markdown; charset=utf-8", $"{baseName}.md"),
+            "svg" => (SvgExporter.Render(document, areaId, options), "image/svg+xml", $"{baseName}-{areaId}.svg"),
+            "prompt" => (PromptExporter.Build(document, areaId, options), "text/plain; charset=utf-8", $"{baseName}-{areaId}.prompt.txt"),
+            "json" => (RealmJson.Serialize(document, options), "application/json", $"{baseName}.json"),
+            _ => (MarkdownExporter.Build(document, options), "text/markdown; charset=utf-8", $"{baseName}.md"),
         };
 
         return TypedResults.File(Encoding.UTF8.GetBytes(content), contentType, fileName);

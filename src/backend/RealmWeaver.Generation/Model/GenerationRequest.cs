@@ -5,7 +5,7 @@ namespace RealmWeaver.Generation.Model;
 /// <summary>Hard limits shared by the generator, API validation and UI.</summary>
 public static class GeneratorLimits
 {
-    public const string Version = "0.6.0";
+    public const string Version = "0.7.0";
     public const int MinSize = 15;
     public const int MaxSize = 100;
     public const int MinEvents = 5;
@@ -66,14 +66,11 @@ public sealed record GenerationRequest
     /// <summary>Population for every settlement; rolled per settlement when null.</summary>
     public SettlementPopulation? SettlementPopulation { get; init; }
 
-    /// <summary>Places buildings and grounds inside field settlements.</summary>
-    public bool IncludeStructures { get; init; } = true;
-
     /// <summary>
-    /// When structures aren't placed: names a few structure ideas for each field settlement without placing them, so a
-    /// GM can lay the buildings out themselves. Ignored when <see cref="IncludeStructures"/> is on.
+    /// Whether the realm has settlements: rolled like any event (the default), none at all, or at least one. Field
+    /// settlements always get their buildings and grounds placed; whether a map shows them is up to the exporters.
     /// </summary>
-    public bool SuggestStructures { get; init; }
+    public SettlementRule Settlements { get; init; } = SettlementRule.Random;
 
     /// <summary>Danger level used to pick mob counts and difficulty templates.</summary>
     [JsonIgnore]

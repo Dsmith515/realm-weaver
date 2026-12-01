@@ -4,6 +4,7 @@ using System.Text.Json;
 using RealmWeaver.Api.IntegrationTests.Infrastructure;
 using RealmWeaver.Generation.Model;
 using RealmWeaver.Modules.Realms.Contracts;
+using RealmWeaver.Modules.Rituals.Contracts;
 
 using static RealmWeaver.Api.IntegrationTests.Infrastructure.RitualTestKit;
 
@@ -59,6 +60,26 @@ public class RealmEndpointTests(RealmWeaverApiFactory factory)
     }
 
     [Fact]
+    public async Task Exports_hide_structures_unless_asked_and_the_player_view_has_no_markers()
+    {
+        using var client = factory.CreateClient();
+        var weave = await client.PostJsonAsync("/api/gm/weave", new QuickWeaveRequest(BeginnerNeedle, MossgreenThread, BrigandsPitch, Width: 60, Height: 40, EventCount: 20, Settlements: SettlementRule.OnField));
+        var realmId = (await weave.ReadJsonAsync<QuickWeaveResultDto>()).RealmId;
+
+        async Task<string> ExportAsync(string query) =>
+            await (await client.GetAsync(new Uri($"/api/realms/{realmId}/export?{query}", UriKind.Relative))).Content.ReadAsStringAsync();
+
+        Assert.DoesNotContain("data-structure-id", await ExportAsync("format=svg"), StringComparison.Ordinal);
+        Assert.Contains("data-structure-id", await ExportAsync("format=svg&structures=show"), StringComparison.Ordinal);
+        Assert.DoesNotContain("| Structure | Name |", await ExportAsync("format=md"), StringComparison.Ordinal);
+        Assert.Contains("| Structure | Name |", await ExportAsync("format=md&structures=show"), StringComparison.Ordinal);
+
+        var player = await ExportAsync("format=svg&view=player");
+        Assert.Contains("id=\"terrain\"", player, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-event-id", player, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Export_rejects_unknown_formats_and_areas()
     {
         using var client = factory.CreateClient();
@@ -68,9 +89,13 @@ public class RealmEndpointTests(RealmWeaverApiFactory factory)
         var badFormat = await client.GetAsync(new Uri($"/api/realms/{ritual.RealmId}/export?format=pdf", UriKind.Relative));
         var badArea = await client.GetAsync(new Uri($"/api/realms/{ritual.RealmId}/export?format=svg&area=floor-9", UriKind.Relative));
         var unknownRealm = await client.GetAsync(new Uri($"/api/realms/{Guid.NewGuid()}/export", UriKind.Relative));
+        var badStructures = await client.GetAsync(new Uri($"/api/realms/{ritual.RealmId}/export?structures=maybe", UriKind.Relative));
+        var playerPrompt = await client.GetAsync(new Uri($"/api/realms/{ritual.RealmId}/export?format=prompt&view=player", UriKind.Relative));
 
         Assert.Contains("format", (await badFormat.ReadJsonAsync<Problem>()).Errors!.Keys);
         Assert.Contains("area", (await badArea.ReadJsonAsync<Problem>()).Errors!.Keys);
+        Assert.Contains("structures", (await badStructures.ReadJsonAsync<Problem>()).Errors!.Keys);
+        Assert.Contains("view", (await playerPrompt.ReadJsonAsync<Problem>()).Errors!.Keys);
         Assert.Equal(HttpStatusCode.NotFound, unknownRealm.StatusCode);
     }
 

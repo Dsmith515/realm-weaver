@@ -91,7 +91,7 @@ public class PlayerCatalogEndpointTests(RealmWeaverApiFactory factory)
     }
 
     [Fact]
-    public async Task A_rituals_new_map_suggests_structures_instead_of_placing_them()
+    public async Task A_rituals_new_map_leaves_settlements_to_the_rolls()
     {
         using var client = factory.CreateClient();
         var player = await CreatePlayerWithAsync(client);
@@ -103,8 +103,7 @@ public class PlayerCatalogEndpointTests(RealmWeaverApiFactory factory)
 
         Assert.True(ritual.MapCreated);
         var recipe = (await client.GetJsonAsync<ComponentDto>($"/api/components/{ritual.MapId}")).Map!.Recipe!;
-        Assert.False(recipe.IncludeStructures);
-        Assert.True(recipe.SuggestStructures);
+        Assert.Equal(SettlementRule.Random, recipe.Settlements);
     }
 
     private static Task<PlayerCatalogPage> ListAsync(HttpClient client, Guid playerId, string query = "") =>

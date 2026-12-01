@@ -103,9 +103,9 @@ public sealed record QuickWeaveLimits(
 /// A GM weaving from the whole catalog: no inventory, nothing consumed. A chosen slot is used as is; an empty one is
 /// picked at random within <see cref="Limits"/>. With a Map the realm reuses its seed (a mirror if the slots differ);
 /// without one a new, unowned Map is recorded. <see cref="Population"/> (null means rolled per settlement) and
-/// <see cref="IncludeStructures"/> (off by default, so image generators aren't handed buildings to draw) and
-/// <see cref="SuggestStructures"/> (structure ideas for the GM, not placed) apply to new maps; a recorded map keeps the
-/// settings in its recipe.
+/// <see cref="Settlements"/> (rolled, none, or at least one anywhere or on the field) apply to new maps; a recorded map
+/// keeps the settings in its recipe. Settlement buildings are always placed; whether a map shows them is chosen when
+/// it's exported.
 /// </summary>
 public sealed record QuickWeaveRequest(
     Guid? NeedleId = null,
@@ -117,8 +117,7 @@ public sealed record QuickWeaveRequest(
     int? Height = null,
     int? EventCount = null,
     Generation.Model.SettlementPopulation? Population = null,
-    bool IncludeStructures = false,
-    bool SuggestStructures = false);
+    Generation.Model.SettlementRule Settlements = Generation.Model.SettlementRule.Random);
 
 public sealed record QuickWeavePreviewDto(
     SlotPreview? Needle,

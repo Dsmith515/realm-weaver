@@ -26,22 +26,23 @@ public static class RealmGenerator
         var (width, height) = ResolveSize(request, root.Fork("size"));
         var areas = new List<RealmArea>();
         DungeonTheme? theme = null;
+        var settlement = SettlementTarget.For(request, root);
 
         switch (request.Kind)
         {
             case RealmKind.Field:
-                areas.Add(GenerateField(root, request, catalog, width, height, host: null).Area);
+                areas.Add(GenerateField(root, request, catalog, width, height, host: null, settlement.FieldRng).Area);
                 break;
 
             case RealmKind.FieldWithDungeon:
             {
                 var host = PickHost(root.Fork("host"), request.Biome, catalog);
-                var (field, hostEvent) = GenerateField(root, request, catalog, width, height, host);
+                var (field, hostEvent) = GenerateField(root, request, catalog, width, height, host, settlement.FieldRng);
                 areas.Add(field);
                 theme = ThemeFor(host, request.Biome);
                 var entrance = field.Features.Single(f => f.Kind == FeatureKind.DungeonEntrance).Position;
                 areas.AddRange(GenerateFloors(root, request, catalog, theme, width, height, entrance, hostEvent!.Footprint,
-                    $"Stairs up to the {host.Name.ToLowerInvariant()} on the field ({entrance})"));
+                    $"Stairs up to the {host.Name.ToLowerInvariant()} on the field ({entrance})", settlement));
                 break;
             }
 
@@ -50,7 +51,7 @@ public static class RealmGenerator
                 var host = PickHost(root.Fork("host"), request.Biome, catalog);
                 theme = ThemeFor(host, request.Biome);
                 areas.AddRange(GenerateFloors(root, request, catalog, theme, width, height, entrance: null, focus: null,
-                    "Portal arrival point (the needle points to the way out)"));
+                    "Portal arrival point (the needle points to the way out)", settlement));
                 break;
             }
 
@@ -90,7 +91,8 @@ public static class RealmGenerator
     }
 
     private static (RealmArea Area, PlacedEvent? Host) GenerateField(
-        SeededRandom root, GenerationRequest request, IContentCatalog catalog, int width, int height, EventTemplate? host)
+        SeededRandom root, GenerationRequest request, IContentCatalog catalog, int width, int height, EventTemplate? host,
+        SeededRandom? settlementRng)
     {
         // Terrain depends only on the seed, biome and size; encounters also depend on the variant.
         var terrain = FieldTerrainGenerator.Generate(root.Fork("field/terrain"), request.Biome, width, height);
@@ -98,7 +100,7 @@ public static class RealmGenerator
         var count = EventBudget.Resolve(terrain.Area, request.EventCount, eventRng.Fork("count"));
 
         // Spawn and host structure use the layout stream so they stay put when encounters are rerolled.
-        var placement = new FieldEventPlacer(terrain, catalog, request).Place(count, eventRng, root.Fork("field/layout"), host);
+        var placement = new FieldEventPlacer(terrain, catalog, request).Place(count, eventRng, root.Fork("field/layout"), host, settlementRng);
 
         var features = new List<PlacedFeature>();
         if (placement.Host is { } hostEvent)
@@ -125,12 +127,13 @@ public static class RealmGenerator
 
     private static List<RealmArea> GenerateFloors(
         SeededRandom root, GenerationRequest request, IContentCatalog catalog, DungeonTheme theme,
-        int width, int height, GridPoint? entrance, GridRect? focus, string entranceDescription)
+        int width, int height, GridPoint? entrance, GridRect? focus, string entranceDescription, SettlementTarget settlement)
     {
         var floors = new List<RealmArea>();
         for (var number = 1; number <= request.FloorCount; number++)
         {
-            var ctx = new FloorContext(request, catalog, theme, width, height, number, request.FloorCount, entrance, focus, entranceDescription);
+            var ctx = new FloorContext(request, catalog, theme, width, height, number, request.FloorCount, entrance, focus, entranceDescription,
+                settlement.Floor == number ? settlement.FloorRng : null);
             var floor = DungeonFloorGenerator.Generate(ctx, root.Fork("dungeon/floor/" + number.ToString(CultureInfo.InvariantCulture)));
             floors.Add(floor);
 
@@ -144,6 +147,34 @@ public static class RealmGenerator
         }
 
         return floors;
+    }
+
+    /// <summary>
+    /// Which area must hold a settlement, when the request asks for one: the field, or a dungeon floor by number. Drawn
+    /// from its own stream (varying with the encounter variant, like events), so a request without a guarantee draws
+    /// nothing new.
+    /// </summary>
+    private sealed record SettlementTarget(SeededRandom? FieldRng, int? Floor, SeededRandom? FloorRng)
+    {
+        private static readonly SettlementTarget Nowhere = new(null, null, null);
+
+        public static SettlementTarget For(GenerationRequest request, SeededRandom root)
+        {
+            if (request.Settlements is not (SettlementRule.Anywhere or SettlementRule.OnField))
+            {
+                return Nowhere;
+            }
+
+            var rng = root.Fork($"settlement/{request.EncounterVariant}");
+            var hasField = request.Kind != RealmKind.Dungeon;
+            var floors = request.Kind == RealmKind.Field ? 0 : request.FloorCount;
+
+            // OnField means the field whenever there is one; a dungeon-only realm has none, so any floor will do.
+            var area = request.Settlements == SettlementRule.OnField && hasField
+                ? 0
+                : rng.Fork("area").NextInt((hasField ? 1 : 0) + floors) + (hasField ? 0 : 1);
+            return area == 0 ? new(rng.Fork("field"), null, null) : new(null, area, rng.Fork("floor"));
+        }
     }
 
     private static EventTemplate PickHost(SeededRandom rng, Biome biome, IContentCatalog catalog)

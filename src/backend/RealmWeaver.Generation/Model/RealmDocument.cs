@@ -178,15 +178,12 @@ public sealed record PlacedEvent
     /// <summary>Settlements only: how well off it is. Rolled from its own stream, so it never changes the mobs.</summary>
     public SettlementWealth? Wealth { get; init; }
 
-    /// <summary>Field settlements only: buildings and grounds inside the footprint.</summary>
+    /// <summary>
+    /// Field settlements only: buildings and grounds inside the footprint. Always placed; exporters draw them only when
+    /// asked (<c>RenderOptions.ShowStructures</c>), so a GM can hand an image generator a settlement without buildings.
+    /// </summary>
     public IReadOnlyList<PlacedStructure> Structures { get; init; } = [];
-
-    /// <summary>Field settlements woven with suggestions instead of structures: ideas for the GM, not placed on the map.</summary>
-    public IReadOnlyList<StructureSuggestion> SuggestedStructures { get; init; } = [];
 }
-
-/// <summary>A structure a GM could put in a settlement: a <see cref="StructureTemplate"/> with no position.</summary>
-public sealed record StructureSuggestion(string TemplateId, string Name);
 
 /// <summary>A building or ground inside a settlement, e.g. "B3 Training pit".</summary>
 public sealed record PlacedStructure

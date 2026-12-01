@@ -92,24 +92,28 @@ public class QuickWeaveEndpointTests(RealmWeaverApiFactory factory)
     }
 
     [Fact]
-    public async Task Quick_weave_leaves_structures_out_by_default_and_can_suggest_them_instead()
+    public async Task Quick_weave_can_leave_settlements_out_or_guarantee_one_on_the_field()
     {
         using var client = factory.CreateClient();
-        var plain = await WeaveOkAsync(client, new QuickWeaveRequest(BeginnerNeedle, MossgreenThread, BrigandsPitch, Width: 60, Height: 40, EventCount: 20));
-        var ideas = await WeaveOkAsync(
+        var none = await WeaveOkAsync(
             client,
-            new QuickWeaveRequest(BeginnerNeedle, MossgreenThread, BrigandsPitch, Width: 60, Height: 40, EventCount: 20, SuggestStructures: true));
+            new QuickWeaveRequest(BeginnerNeedle, MossgreenThread, BrigandsPitch, Width: 60, Height: 40, EventCount: 20, Settlements: SettlementRule.None));
+        var onField = await WeaveOkAsync(
+            client,
+            new QuickWeaveRequest(BeginnerNeedle, MossgreenThread, BrigandsPitch, Width: 60, Height: 40, EventCount: 20, Settlements: SettlementRule.OnField));
 
-        Assert.False((await client.GetJsonAsync<ComponentDto>($"/api/components/{plain.MapId}")).Map!.Recipe!.IncludeStructures);
-        Assert.True((await client.GetJsonAsync<ComponentDto>($"/api/components/{ideas.MapId}")).Map!.Recipe!.SuggestStructures);
-
-        static List<System.Text.Json.JsonElement> SettlementsOf(RealmView realm) => [.. realm.Document.GetProperty("areas").EnumerateArray().Where(a => a.GetProperty("kind").GetString() == "field")
+        static List<System.Text.Json.JsonElement> SettlementsOf(RealmView realm) => [.. realm.Document.GetProperty("areas").EnumerateArray()
             .SelectMany(a => a.GetProperty("events").EnumerateArray())
             .Where(e => e.GetProperty("category").GetString() == "settlement")];
-        Assert.All(SettlementsOf(await GetRealmAsync(client, plain.RealmId)), e => Assert.Equal(0, e.GetProperty("structures").GetArrayLength()));
-        var suggested = SettlementsOf(await GetRealmAsync(client, ideas.RealmId));
-        Assert.All(suggested, e => Assert.Equal(0, e.GetProperty("structures").GetArrayLength()));
-        Assert.All(suggested, e => Assert.NotEqual(0, e.GetProperty("suggestedStructures").GetArrayLength()));
+        Assert.Empty(SettlementsOf(await GetRealmAsync(client, none.RealmId)));
+        // On the field, with its buildings placed; a settlement on a dungeon floor has none (rooms, not buildings).
+        var onFieldRealm = (await GetRealmAsync(client, onField.RealmId)).Document.GetProperty("areas").EnumerateArray().First(a => a.GetProperty("kind").GetString() == "field");
+        var settlements = onFieldRealm.GetProperty("events").EnumerateArray().Where(e => e.GetProperty("category").GetString() == "settlement").ToList();
+        Assert.NotEmpty(settlements);
+        Assert.All(settlements, e => Assert.NotEqual(0, e.GetProperty("structures").GetArrayLength()));
+
+        Assert.Equal(SettlementRule.None, (await client.GetJsonAsync<ComponentDto>($"/api/components/{none.MapId}")).Map!.Recipe!.Settlements);
+        Assert.Equal(SettlementRule.OnField, (await client.GetJsonAsync<ComponentDto>($"/api/components/{onField.MapId}")).Map!.Recipe!.Settlements);
     }
 
     [Fact]
@@ -118,11 +122,11 @@ public class QuickWeaveEndpointTests(RealmWeaverApiFactory factory)
         using var client = factory.CreateClient();
         var first = await WeaveOkAsync(
             client,
-            new QuickWeaveRequest(BeginnerNeedle, MossgreenThread, BrigandsPitch, Width: 60, Height: 40, EventCount: 20, Population: SettlementPopulation.Abandoned, IncludeStructures: false));
+            new QuickWeaveRequest(BeginnerNeedle, MossgreenThread, BrigandsPitch, Width: 60, Height: 40, EventCount: 20, Population: SettlementPopulation.Abandoned, Settlements: SettlementRule.OnField));
 
         var map = await client.GetJsonAsync<ComponentDto>($"/api/components/{first.MapId}");
         Assert.Equal(SettlementPopulation.Abandoned, map.Map!.Recipe!.SettlementPopulation);
-        Assert.False(map.Map.Recipe.IncludeStructures);
+        Assert.Equal(SettlementRule.OnField, map.Map.Recipe.Settlements);
 
         // Weaving the recorded map again uses its recipe, not the request's defaults.
         var again = await WeaveOkAsync(client, new QuickWeaveRequest(MapId: first.MapId));
@@ -133,8 +137,9 @@ public class QuickWeaveEndpointTests(RealmWeaverApiFactory factory)
             .SelectMany(a => a.GetProperty("events").EnumerateArray())
             .Where(e => e.GetProperty("category").GetString() == "settlement")
             .ToList();
+        Assert.NotEmpty(settlements);
         Assert.All(settlements, e => Assert.Equal("abandoned", e.GetProperty("population").GetString()));
-        Assert.All(settlements, e => Assert.Equal(0, e.GetProperty("structures").GetArrayLength()));
+        Assert.All(settlements.Where(e => e.GetProperty("structures").GetArrayLength() > 0), e => Assert.All(e.GetProperty("structures").EnumerateArray(), b => Assert.True(b.GetProperty("ruined").GetBoolean())));
     }
 
     private static async Task<QuickWeavePreviewDto> PreviewAsync(HttpClient client, QuickWeaveRequest request)
