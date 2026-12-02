@@ -51,8 +51,12 @@ internal sealed class QuickWeaveService(ICatalogModule catalog, IRealmsModule re
         {
             needle ??= await RandomAsync(RitualSlot.Needle, ComponentType.Needle, c =>
                 (limits.MinTier is not { } min || c.Needle!.DifficultyTier >= min) && (limits.MaxTier is not { } max || c.Needle!.DifficultyTier <= max));
-            thread ??= await RandomAsync(RitualSlot.Thread, ComponentType.Thread, c => limits.Biomes is not { Count: > 0 } biomes || biomes.Contains(c.Thread!.Biome));
-            coating ??= await RandomAsync(RitualSlot.Coating, ComponentType.Coating, c => limits.Kinds is not { Count: > 0 } kinds || kinds.Contains(c.Coating!.RealmKind));
+            thread ??= await RandomAsync(RitualSlot.Thread, ComponentType.Thread, c =>
+                (limits.Biomes is not { Count: > 0 } biomes || biomes.Contains(c.Thread!.Biome))
+                && (limits.Elements is not { Count: > 0 } elements || elements.Contains(c.Thread!.Element)));
+            coating ??= await RandomAsync(RitualSlot.Coating, ComponentType.Coating, c =>
+                (limits.Kinds is not { Count: > 0 } kinds || kinds.Contains(c.Coating!.RealmKind))
+                && (limits.MobTypes is not { Count: > 0 } mobTypes || c.Coating!.MobTypes.Any(m => mobTypes.Contains(m, StringComparer.Ordinal))));
         }
 
         if (map is null && coating is not null)

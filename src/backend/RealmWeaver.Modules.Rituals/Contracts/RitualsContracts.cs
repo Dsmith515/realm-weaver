@@ -88,8 +88,10 @@ public sealed record RitualPreviewDto(
 }
 
 /// <summary>
-/// Limits for the slots a GM leaves empty in a Quick Weave. Every limit is optional: rarities apply to all three,
-/// the tier range to the Needle, biomes to the Thread and realm kinds to the Coating.
+/// Limits for the slots a GM leaves empty in a Quick Weave. Every limit is optional, and an empty list means any:
+/// rarities apply to all three, the tier range to the Needle, biomes and elements to the Thread, and realm kinds and
+/// mob types to the Coating (a coating fits when it has any of the chosen mob types). A slot the GM picks by hand
+/// ignores them.
 /// </summary>
 public sealed record QuickWeaveLimits(
     IReadOnlyList<Rarity>? Rarities = null,
@@ -97,7 +99,9 @@ public sealed record QuickWeaveLimits(
     int? MaxTier = null,
     IReadOnlyList<Generation.Model.Biome>? Biomes = null,
     IReadOnlyList<Generation.Model.RealmKind>? Kinds = null,
-    bool IncludeArchived = false);
+    bool IncludeArchived = false,
+    IReadOnlyList<Generation.Model.Element>? Elements = null,
+    IReadOnlyList<string>? MobTypes = null);
 
 /// <summary>
 /// A GM weaving from the whole catalog: no inventory, nothing consumed. A chosen slot is used as is; an empty one is

@@ -49,7 +49,9 @@ function Fold({ title, note, open, children, help }: { title: string; note?: str
         <h3>
           {title}
           {help && <HelpToggle topic={title} text={help} open={helpOpen} onToggle={() => {setHelpOpen((wasOpen) => !wasOpen)}} controls={helpId} />}
-          {note && <span className="muted fold__note"> ({note})</span>}
+          {/* The space sits outside the span: an accessible name drops a span's leading space ("completion(2 players"). */}
+          {note && ' '}
+          {note && <span className="muted fold__note">({note})</span>}
         </h3>
       </summary>
       <div className="fold__body">

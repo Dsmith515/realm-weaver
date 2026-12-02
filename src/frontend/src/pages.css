@@ -816,22 +816,131 @@ textarea {
 }
 
 /* Quick Weave */
-.quick-weave {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 1rem;
+
+.quick-weave__actions {
+  margin: 0 0 1rem;
 }
 
-.quick-weave .card {
+.quick-weave__advanced {
+  margin-top: 1rem;
+}
+
+.quick-weave__advanced .fold__body {
   display: grid;
   gap: 0.6rem;
-  align-content: start;
-  margin: 0;
 }
 
-.quick-weave h2 {
+/* Each slot inside Components gets the same dividing line as the folds above it (.fold--top's direct children). */
+.quick-weave__advanced .fold__body > section > .fold {
+  border-top: 1px solid var(--border);
+  padding-top: 0.6rem;
+}
+
+.quick-weave__hint,
+.quick-weave__picked {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: 0.85rem;
+}
+
+/* A combobox (ComponentCombobox): one box to type a search into, with the matches dropping down under it. */
+.combobox {
+  position: relative;
+  max-width: 32rem;
+}
+
+/* The × and the arrow sit inside the box, on its right. They stay separate buttons: the × is reachable with Tab and
+   named "Clear …"; Downshift keeps the arrow out of the tab order (the arrow keys open the list from the box). */
+.combobox__control {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.combobox__input {
+  flex: 1;
+  min-width: 0;
+  padding-right: 3.6rem;
+}
+
+.combobox__clear,
+.combobox__toggle {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* 24px targets (the WCAG minimum), side by side with a gap, so a click meant for one never lands on the other. */
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.combobox__toggle {
+  right: 0.35rem;
+}
+
+.combobox__clear {
+  right: 2.1rem;
+}
+
+.combobox__clear:hover,
+.combobox__toggle:hover {
+  color: var(--text);
+  background: var(--surface-hover);
+}
+
+.combobox__menu {
+  position: absolute;
+  z-index: 20;
+  left: 0;
+  right: 0;
+  top: calc(100% + 0.25rem);
+  max-height: 18rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0.25rem 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
+}
+
+.combobox__menu[hidden] {
+  display: none;
+}
+
+.combobox__item,
+.combobox__empty {
+  display: flex;
+  flex-direction: column;
+  padding: 0.35rem 0.6rem;
+  cursor: pointer;
+}
+
+.combobox__empty {
+  color: var(--muted);
+  cursor: default;
+}
+
+.combobox__item--active {
+  background: var(--surface-hover);
+}
+
+.combobox__item--selected .combobox__name {
+  color: var(--accent);
+}
+
+.combobox__summary {
+  color: var(--muted);
+  font-size: 0.8rem;
 }
 
 .limit-chips {
@@ -886,6 +995,11 @@ textarea {
   padding: 0;
   display: grid;
   gap: 0.35rem;
+}
+
+/* A little room between the Random tag and Re-roll, so the button doesn't read as part of the tag. */
+.rolled__reroll {
+  margin-left: 0.75rem;
 }
 
 /* Modal dialogs (native <dialog>) */

@@ -13,7 +13,6 @@
   /* The desktop footer's height. */
   --footer-height: 48px;
   /* How much of the footer is on screen now (Layout sets it as the page scrolls); the rail's menu leaves just that. */
-  --footer-visible: 0px;
   display: grid;
   grid-template-columns: var(--rail-width) minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
@@ -98,9 +97,11 @@
 }
 
 /* Rail */
+/* The rail runs down beside the footer to the end of the page, so its sticky menu is always one window tall and never
+   has to make room for the footer while scrolling. */
 .app-rail {
   grid-column: 1;
-  grid-row: 2;
+  grid-row: 2 / 4;
   background: var(--bar);
   border-right: 1px solid var(--border);
   transition: width 0.2s ease;
@@ -112,19 +113,18 @@
      itself keeps the flyout above positioned page content (the Ritual page's slots), and still under the header. */
   z-index: 15;
   top: var(--header-height);
-  /* The viewport below the header, less whatever part of the footer is on screen, on long pages; the row itself on
-     full-height pages (.page-fill). Sticky stops at the end of the rail's row, where the footer starts: a menu any
-     taller would be pushed up under the header at the end of the page, cutting off its first icons. Leaving room only
-     for the footer that's actually showing gives the menu the full height everywhere else. */
-  height: min(100dvh - var(--header-height) - var(--footer-visible), 100%);
+  /* The viewport below the header, or the rail itself when that's shorter (full-height .page-fill pages). The rail
+     reaches the bottom of the page, beside the footer, so nothing here changes while scrolling. (It used to shrink as
+     the footer scrolled in, set from a scroll listener a frame behind the page: the About icon stuttered.) */
+  height: min(100dvh - var(--header-height), 100%);
   /* When the menu is taller than that (a short screen, or more pages one day), it scrolls on its own. */
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  /* Only top animates (when the bars hide on a short screen). The height follows the footer on every scroll event: an
-     eased height lags behind it, so for a moment the menu is taller than its row and sticky pushes it up, then it
-     slides back down, a bounce as the footer comes into view. */
-  transition: top 0.2s ease;
+  /* When the bars hide on a short screen, the menu moves up by the header's height and grows by the same amount. Top
+     and height ease together on the same curve, so the bottom (and the About icon) stays put; easing only the top
+     dropped About off the screen for a moment. Neither changes while scrolling, so this can't lag behind the page. */
+  transition: top 0.2s ease, height 0.2s ease;
 }
 
 /* A scrolling box clips whatever pokes out of it, and the collapsed rail's hover labels and flyouts poke out to the
@@ -161,9 +161,10 @@
   max-width: none;
 }
 
-/* Footer: across the whole window, under the rail too. The credit on the left, the LinkedIn link on the right. */
+/* Footer: under the page, beside the rail (across the whole window on a phone, which has no rail). The credit on the
+   left, the LinkedIn link on the right. */
 .app-footer {
-  grid-column: 1 / -1;
+  grid-column: 2;
   grid-row: 3;
   box-sizing: border-box;
   min-height: var(--footer-height);
@@ -252,6 +253,7 @@
   }
 
   .app-footer {
+    grid-column: 1;
     padding-bottom: calc(0.5rem + var(--tabbar-height) + env(safe-area-inset-bottom));
   }
 
@@ -603,7 +605,7 @@
   /* On a short wide screen the rail's menu follows the header up, so no gap opens above the icons. */
   .app--bars-hidden:not(:has(.app-header :focus-visible, .app-tabbar :focus-visible)) .app-rail > .nav-menu {
     top: 0;
-    height: min(100dvh - var(--footer-visible), 100%);
+    height: min(100dvh, 100%);
   }
 }
 

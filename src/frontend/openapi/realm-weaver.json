@@ -759,6 +759,30 @@
         }
       }
     },
+    "/api/components/mob-types": {
+      "get": {
+        "tags": [
+          "Components"
+        ],
+        "description": "Every mob type tag used by a coating in the catalog (archived ones included), sorted. Tags are lowercase ids; clients format them for display.",
+        "operationId": "ListMobTypes",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/settings": {
       "get": {
         "tags": [
@@ -1756,7 +1780,8 @@
       "ApiInfo": {
         "required": [
           "name",
-          "version"
+          "version",
+          "generator"
         ],
         "type": "object",
         "properties": {
@@ -1765,6 +1790,9 @@
           },
           "version": {
             "type": "string"
+          },
+          "generator": {
+            "$ref": "#/components/schemas/GeneratorInfo"
           }
         }
       },
@@ -2474,6 +2502,52 @@
           },
           "settlements": {
             "$ref": "#/components/schemas/SettlementRule"
+          }
+        }
+      },
+      "GeneratorInfo": {
+        "required": [
+          "version",
+          "minSize",
+          "maxSize",
+          "minEvents",
+          "maxEvents",
+          "maxFloors",
+          "minTier",
+          "maxTier"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "minSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "minEvents": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxEvents": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxFloors": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "minTier": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxTier": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -3454,6 +3528,24 @@
           "includeArchived": {
             "type": "boolean",
             "default": false
+          },
+          "elements": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Element"
+            }
+          },
+          "mobTypes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },

@@ -3,10 +3,8 @@ import type { components, paths } from './schema'
 
 export type Schemas = components['schemas']
 
-export interface ApiInfo {
-  name: string
-  version: string
-}
+/** The API's name and version, and the generator's limits (sizes in tiles, events, tiers). */
+export type ApiInfo = Schemas['ApiInfo']
 
 /** RFC 9457 problem details, as every API error is returned. `errors` holds per-field validation messages. */
 export interface Problem {

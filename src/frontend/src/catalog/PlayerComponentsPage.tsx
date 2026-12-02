@@ -7,6 +7,7 @@ import { FilterBar } from '../components/FilterBar'
 import { Pager } from '../components/Pager'
 import { ScrollRegion } from '../components/ScrollRegion'
 import { MapRuleTags } from '../maps/MapRuleTags'
+import { mobTypes } from './describe'
 import { usePlayerSelection } from '../player/playerContext'
 
 const pageSize = 50
@@ -139,7 +140,7 @@ export function PlayerComponentsPage() {
 function describeForPlayer(c: PlayerCatalogItem): string {
   if (c.needle) return `Tier ${c.needle.difficultyTier} · ${c.needle.category}`
   if (c.thread) return `${label(c.thread.biome)} · ${label(c.thread.element)}`
-  if (c.coating) return `${c.coating.mobTypes.join(', ')} · ${label(c.coating.realmKind)}`
+  if (c.coating) return `${mobTypes(c.coating.mobTypes)} · ${label(c.coating.realmKind)}`
   if (c.map) return [c.map.kind ? label(c.map.kind) : undefined, c.map.threat != null ? `Threat ${c.map.threat}` : undefined].filter(Boolean).join(' · ') || `${c.map.width}×${c.map.height}`
   return ''
 }

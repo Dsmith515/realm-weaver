@@ -21,6 +21,8 @@ internal static class CatalogEndpoints
         components.MapGet("/{id:guid}", GetAsync).WithName("GetComponent");
         components.MapGet("/name-suffixes", () => TypedResults.Ok(ComponentRules.NameSuffixes)).WithName("GetNameSuffixes")
             .WithDescription("The words a Needle, Thread or Coating name may end with.");
+        components.MapGet("/mob-types", MobTypesAsync).WithName("ListMobTypes")
+            .WithDescription("Every mob type tag used by a coating in the catalog (archived ones included), sorted. Tags are lowercase ids; clients format them for display.");
         components.MapPost("/", CreateAsync).WithName("CreateComponent");
         components.MapPut("/{id:guid}", UpdateAsync).WithName("UpdateComponent")
             .WithDescription("Replaces a component. Once a map uses it, its recipe fields (tier, biome, element, mob types, realm kind, floors) are locked: 409. "
@@ -31,6 +33,13 @@ internal static class CatalogEndpoints
         var settings = app.MapGroup("/api/settings").WithTags("Settings");
         settings.MapGet("/", GetSettingsAsync).WithName("GetSettings");
         settings.MapPut("/", UpdateSettingsAsync).WithName("UpdateSettings");
+    }
+
+    private static async Task<Ok<IReadOnlyList<string>>> MobTypesAsync(CatalogService catalog, CancellationToken cancellationToken)
+    {
+        var coatings = await catalog.ListByTypeAsync(ComponentType.Coating, includeArchived: true, cancellationToken);
+        IReadOnlyList<string> tags = [.. coatings.SelectMany(c => c.Coating!.MobTypes).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+        return TypedResults.Ok(tags);
     }
 
     private static async Task<Results<Ok<PagedResult<ComponentDto>>, ValidationProblem>> SearchAsync(

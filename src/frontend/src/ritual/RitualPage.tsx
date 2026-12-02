@@ -2,7 +2,7 @@ import { DndContext, DragOverlay, PointerSensor, useSensor, useSensors, type Dra
 import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { ApiError, errorMessage } from '../api/client'
-import { useInventory, usePerformRitual, useRandomFill, useRitualPreview } from '../api/queries'
+import { useApiInfo, useInventory, usePerformRitual, useRandomFill, useRitualPreview } from '../api/queries'
 import type { ComponentType, InventoryItem, RitualResult } from '../api/types'
 import { componentTypes, label, ritualSlots } from '../api/types'
 import { usePlayerSelection } from '../player/playerContext'
@@ -36,6 +36,8 @@ export function RitualPage() {
 function Ritual({ playerId }: { playerId: string }) {
   const [choice, setChoice] = useState<SlotChoice>({})
   const [advanced, setAdvanced] = useState<AdvancedOptions>({})
+  // The generator's limits for sizes (in tiles) and events, from the API rather than copied here.
+  const generator = useApiInfo().data?.generator
   const [typeFilter, setTypeFilter] = useState<ComponentType | undefined>()
   const [text, setText] = useState('')
   const [dragging, setDragging] = useState<InventoryItem | undefined>()
@@ -139,12 +141,12 @@ function Ritual({ playerId }: { playerId: string }) {
             <summary>Advanced</summary>
             {p?.advancedOptionsIgnored && <p className="muted">These only apply when a new map is made; the map sets its own size.</p>}
             <div className="advanced__fields">
-              <NumberField label="Width" min={15} max={100} value={advanced.width} onChange={(width) => setAdvanced({ ...advanced, width })} />
-              <NumberField label="Height" min={15} max={100} value={advanced.height} onChange={(height) => setAdvanced({ ...advanced, height })} />
+              <NumberField label="Width (tiles)" min={generator?.minSize} max={generator?.maxSize} value={advanced.width} onChange={(width) => setAdvanced({ ...advanced, width })} />
+              <NumberField label="Height (tiles)" min={generator?.minSize} max={generator?.maxSize} value={advanced.height} onChange={(height) => setAdvanced({ ...advanced, height })} />
               <NumberField
                 label="Events"
-                min={5}
-                max={60}
+                min={generator?.minEvents}
+                max={generator?.maxEvents}
                 value={advanced.eventCount}
                 onChange={(eventCount) => setAdvanced({ ...advanced, eventCount })}
               />
@@ -235,8 +237,9 @@ function Ritual({ playerId }: { playerId: string }) {
 
 interface NumberFieldProps {
   label: string
-  min: number
-  max: number
+  /** Undefined until the API's limits arrive; the server checks the range either way. */
+  min: number | undefined
+  max: number | undefined
   value: number | undefined
   onChange: (value: number | undefined) => void
 }

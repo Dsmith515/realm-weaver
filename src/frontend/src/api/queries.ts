@@ -1,5 +1,5 @@
 import { keepPreviousData, type QueryClient, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, errorMessage, unwrap } from './client'
+import { api, errorMessage, fetchApiInfo, unwrap } from './client'
 import type { Biome, CompleteRunInput, ComponentInput, Player, QuickWeaveRequest, Realm, RealmKind, RitualPreviewRequest, RitualSelection, Settings } from './types'
 
 /** Query keys in one place, so mutations invalidate exactly what they change. */
@@ -136,6 +136,16 @@ export function useComponents(filters: ComponentFilters) {
     queryFn: () => unwrap(api.GET('/api/components', { params: { query: clean(filters) } })),
     placeholderData: keepPreviousData,
   })
+}
+
+/** The API's info, including the generator's limits. Shares its cache with the header's API status. */
+export function useApiInfo() {
+  return useQuery({ queryKey: ['api-info'], queryFn: fetchApiInfo, retry: false, staleTime: Infinity })
+}
+
+/** Every mob type tag the catalog's coatings use, sorted: lowercase ids, for the Monster type limit. */
+export function useMobTypes() {
+  return useQuery({ queryKey: ['mob-types'], queryFn: () => unwrap(api.GET('/api/components/mob-types')), staleTime: 60_000 })
 }
 
 /** The words a Needle, Thread or Coating name may end with. They never change while the app runs. */

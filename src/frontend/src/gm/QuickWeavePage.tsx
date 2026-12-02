@@ -1,54 +1,71 @@
-import { useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { errorMessage } from '../api/client'
-import { useComponents, useQuickWeave, useQuickWeavePreview } from '../api/queries'
-import type { Biome, QuickWeaveLimits, QuickWeavePreview, QuickWeaveRequest, Rarity, RealmKind, SettlementPopulation, SettlementRule } from '../api/types'
-import { biomes, label, rarities, realmKinds } from '../api/types'
-import { describe } from '../catalog/describe'
+import { useApiInfo, useMobTypes, useQuickWeave, useQuickWeavePreview } from '../api/queries'
+import type {
+  Biome,
+  Component,
+  Element,
+  QuickWeaveLimits,
+  QuickWeavePreview,
+  QuickWeaveRequest,
+  Rarity,
+  RealmKind,
+  SettlementPopulation,
+  SettlementRule,
+} from '../api/types'
+import { biomes, elements, label, rarities, realmKinds } from '../api/types'
+import { describe, summarize } from '../catalog/describe'
+import { ComponentCombobox } from '../components/ComponentCombobox'
 
 type Slot = 'needle' | 'thread' | 'coating' | 'map'
-type Picks = Partial<Record<Slot, string>>
+type Picks = Partial<Record<Slot, Component>>
 
 const slots: Slot[] = ['needle', 'thread', 'coating', 'map']
 const populations: SettlementPopulation[] = ['abandoned', 'sparse', 'modest', 'bustling', 'overcrowded']
-const settlementRules: { value: SettlementRule; text: string }[] = [
-  { value: 'random', text: 'Random (rolled like any event)' },
-  { value: 'none', text: 'None (combat or exploration)' },
-  { value: 'anywhere', text: 'At least one, anywhere' },
-  { value: 'onField', text: 'At least one, on the field' },
+const settlementRules: { value: SettlementRule; text: string; short: string }[] = [
+  { value: 'random', text: 'Random (rolled like any event)', short: 'settlements rolled' },
+  { value: 'none', text: 'None (combat or exploration)', short: 'no settlements' },
+  { value: 'anywhere', text: 'At least one, anywhere', short: 'a settlement somewhere' },
+  { value: 'onField', text: 'At least one, on the field', short: 'a settlement on the field' },
 ]
 
 /**
- * GM Quick Weave: a realm from anything in the catalog, for a one-shot. Pick a slot or leave it random within the
- * limits, roll to see what comes out, re-roll single slots, then weave exactly what's shown. Nothing is consumed.
+ * GM Quick Weave: a realm from anything in the catalog, for a one-shot. Roll and Weave come first, so a GM who just wants
+ * a map never scrolls; everything that steers the roll is folded into Advanced options. There each slot is picked by
+ * hand or left random within the limits under it, and each fold's title sums up what's set. Nothing is consumed.
  */
 export function QuickWeavePage() {
   const [picks, setPicks] = useState<Picks>({})
-  const [limits, setLimits] = useState<QuickWeaveLimits>({ rarities: [], biomes: [], kinds: [], includeArchived: false })
+  // Limits are kept while a slot is picked by hand (they're only hidden), so clearing the pick brings them back.
+  const [limits, setLimits] = useState<QuickWeaveLimits>({ rarities: [], biomes: [], elements: [], kinds: [], mobTypes: [], includeArchived: false })
   const [size, setSize] = useState({ width: '', height: '', eventCount: '' })
   const [population, setPopulation] = useState<SettlementPopulation | ''>('')
   const [settlements, setSettlements] = useState<SettlementRule>('random')
+  // The updater form, so two quick changes each build on the latest state rather than the one from the last render.
+  const limit = (change: Partial<QuickWeaveLimits>) => setLimits((current) => ({ ...current, ...change }))
+  const pick = (slot: Slot) => (component: Component | undefined) => setPicks((current) => ({ ...current, [slot]: component }))
+  const generator = useApiInfo().data?.generator
+  const mobTypes = useMobTypes().data ?? []
   const preview = useQuickWeavePreview()
   const weave = useQuickWeave()
   const navigate = useNavigate()
+  const top = useRef<HTMLDivElement>(null)
   const rolled = preview.data
-  // The same query as the coating picker's, so it comes from the cache.
-  const coatings = useComponents({ type: 'coating', pageSize: 200 })
+
   // "On the field" needs a field. The coating's kind decides: a hand-picked coating's, else the last roll's. The realm
   // kind limits only shape a random pick, so they count only while the coating is still random and unrolled.
-  const coatingKind = picks.coating
-    ? coatings.data?.items.find((c) => c.id === picks.coating)?.coating?.realmKind
-    : rolled?.coating?.component.coating?.realmKind
+  const coatingKind = picks.coating ? picks.coating.coating?.realmKind : rolled?.coating?.component.coating?.realmKind
   const dungeonOnly = coatingKind ? coatingKind === 'dungeon' : limits.kinds?.length === 1 && limits.kinds[0] === 'dungeon'
   // While there's no field, "on the field" is shown and sent as "anywhere", but the GM's choice is kept, so it comes
   // back if they pick a coating with a field. (The generator falls back to a floor too.)
   const rule: SettlementRule = dungeonOnly && settlements === 'onField' ? 'anywhere' : settlements
 
-  const request = (ids: Picks): QuickWeaveRequest => ({
-    needleId: ids.needle || null,
-    threadId: ids.thread || null,
-    coatingId: ids.coating || null,
-    mapId: ids.map || null,
+  const request = (chosen: Picks): QuickWeaveRequest => ({
+    needleId: chosen.needle?.id ?? null,
+    threadId: chosen.thread?.id ?? null,
+    coatingId: chosen.coating?.id ?? null,
+    mapId: chosen.map?.id ?? null,
     limits,
     width: toNumber(size.width),
     height: toNumber(size.height),
@@ -58,6 +75,8 @@ export function QuickWeavePage() {
   })
 
   const roll = () => preview.mutate(request(picks))
+  // From the bottom of Advanced options: roll, then bring the result (just under the top buttons) into view.
+  const rollAndShow = () => preview.mutate(request(picks), { onSuccess: () => top.current?.scrollIntoView?.({ block: 'start' }) })
   const reroll = (slot: Slot) => rolled && preview.mutate(request({ ...pinned(rolled), [slot]: picks[slot] }))
   const weaveIt = () =>
     rolled && weave.mutate(request(pinned(rolled)), { onSuccess: (result) => void navigate(`/realms/${result.realmId}`) })
@@ -65,82 +84,12 @@ export function QuickWeavePage() {
   return (
     <section>
       <h1>Quick Weave</h1>
-      <p className="muted">Generate a realm from the whole catalog for a one-shot. Nothing is consumed; the new map belongs to no one until you assign it.</p>
+      <p className="muted">
+        Generate a realm from the whole catalog for a one-shot. Nothing is consumed; the new map belongs to no one until you assign it. Roll for
+        a random realm, or open Advanced options to steer it.
+      </p>
 
-      <div className="quick-weave">
-        <div className="card">
-          <h2>Components</h2>
-          {slots.map((slot) => (
-            <SlotPicker key={slot} slot={slot} value={picks[slot] ?? ''} onChange={(id) => setPicks({ ...picks, [slot]: id })} />
-          ))}
-
-          <details className="advanced">
-            <summary>Size (new maps only)</summary>
-            <div className="advanced__fields">
-              {(['width', 'height', 'eventCount'] as const).map((field) => (
-                <label key={field}>
-                  {field === 'eventCount' ? 'Events' : label(field)}
-                  <input type="number" value={size[field]} onChange={(e) => setSize({ ...size, [field]: e.target.value })} />
-                </label>
-              ))}
-            </div>
-          </details>
-
-          <details className="advanced">
-            <summary>Settlements (new maps only)</summary>
-            <div className="advanced__fields advanced__fields--rows">
-              <label>
-                Settlements
-                <select value={rule} onChange={(e) => setSettlements(e.target.value as SettlementRule)}>
-                  {settlementRules
-                    .filter((r) => r.value !== 'onField' || !dungeonOnly)
-                    .map((r) => (
-                      <option key={r.value} value={r.value}>
-                        {r.text}
-                      </option>
-                    ))}
-                </select>
-              </label>
-              {rule !== 'none' && (
-                <label>
-                  Population
-                  <select value={population} onChange={(e) => setPopulation(e.target.value as SettlementPopulation | '')}>
-                    <option value="">Random per settlement</option>
-                    {populations.map((p) => (
-                      <option key={p} value={p}>
-                        {label(p)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-            </div>
-          </details>
-        </div>
-
-        <fieldset className="card limits">
-          <legend>Limits for random picks</legend>
-          <Chips legend="Rarity" options={rarities} selected={limits.rarities ?? []} onChange={(r: Rarity[]) => setLimits({ ...limits, rarities: r })} />
-          <div className="advanced__fields">
-            <label>
-              Lowest tier
-              <input type="number" min={1} max={10} value={limits.minTier ?? ''} onChange={(e) => setLimits({ ...limits, minTier: toNumber(e.target.value) })} />
-            </label>
-            <label>
-              Highest tier
-              <input type="number" min={1} max={10} value={limits.maxTier ?? ''} onChange={(e) => setLimits({ ...limits, maxTier: toNumber(e.target.value) })} />
-            </label>
-          </div>
-          <Chips legend="Biome" options={biomes} selected={limits.biomes ?? []} onChange={(b: Biome[]) => setLimits({ ...limits, biomes: b })} />
-          <Chips legend="Realm kind" options={realmKinds} selected={limits.kinds ?? []} onChange={(k: RealmKind[]) => setLimits({ ...limits, kinds: k })} />
-          <label className="checkbox switch switch--stacked field-label">
-            Include archived components
-            <input type="checkbox" role="switch" checked={!!limits.includeArchived} onChange={(e) => setLimits({ ...limits, includeArchived: e.target.checked })} />
-          </label>
-        </fieldset>
-      </div>
-
-      <div className="actions">
+      <div ref={top} className="actions quick-weave__actions">
         <button type="button" onClick={roll} disabled={preview.isPending}>
           Roll
         </button>
@@ -154,42 +103,225 @@ export function QuickWeavePage() {
           {errorMessage(weave.error)}
         </p>
       )}
-
       {rolled && <Rolled preview={rolled} canReroll={(slot) => !picks[slot] && slot !== 'map'} onReroll={reroll} />}
+
+      <section className="card quick-weave__advanced" aria-label="Advanced options">
+        <details className="fold fold--top">
+          <summary>
+            <h2>Advanced options</h2>
+          </summary>
+          <div className="fold__body">
+            <Fold title="General" note={generalNote(limits)}>
+              <p className="muted quick-weave__hint">
+                A slot left random is picked within its limits, and a limit with nothing selected allows anything. Rarity applies to every random
+                slot.
+              </p>
+              <Chips legend="Rarity" options={rarities} selected={limits.rarities ?? []} onChange={(r: Rarity[]) => limit({ rarities: r })} />
+              <label className="checkbox switch switch--stacked field-label">
+                Include archived components
+                <input type="checkbox" role="switch" checked={!!limits.includeArchived} onChange={(e) => limit({ includeArchived: e.target.checked })} />
+              </label>
+            </Fold>
+
+            <Fold title="Components" note={componentsNote(picks)}>
+              <SlotFold slot="needle" picked={picks.needle} onPick={pick('needle')} note={tierNote(limits)}>
+                <div className="advanced__fields">
+                  <label>
+                    Lowest tier
+                    <input
+                      type="number"
+                      min={generator?.minTier}
+                      max={generator?.maxTier}
+                      value={limits.minTier ?? ''}
+                      onChange={(e) => limit({ minTier: toNumber(e.target.value) })}
+                    />
+                  </label>
+                  <label>
+                    Highest tier
+                    <input
+                      type="number"
+                      min={generator?.minTier}
+                      max={generator?.maxTier}
+                      value={limits.maxTier ?? ''}
+                      onChange={(e) => limit({ maxTier: toNumber(e.target.value) })}
+                    />
+                  </label>
+                </div>
+              </SlotFold>
+
+              <SlotFold slot="thread" picked={picks.thread} onPick={pick('thread')} note={listNote([limits.biomes, limits.elements])}>
+                <Chips legend="Biome" options={biomes} selected={limits.biomes ?? []} onChange={(b: Biome[]) => limit({ biomes: b })} />
+                <Chips legend="Element" options={elements} selected={limits.elements ?? []} onChange={(el: Element[]) => limit({ elements: el })} />
+              </SlotFold>
+
+              <SlotFold slot="coating" picked={picks.coating} onPick={pick('coating')} note={listNote([limits.kinds, limits.mobTypes])}>
+                <Chips legend="Realm kind" options={realmKinds} selected={limits.kinds ?? []} onChange={(k: RealmKind[]) => limit({ kinds: k })} />
+                {mobTypes.length > 0 && (
+                  <Chips legend="Monster type" note="any of them" options={mobTypes} selected={limits.mobTypes ?? []} onChange={(m: string[]) => limit({ mobTypes: m })} />
+                )}
+              </SlotFold>
+
+              <SlotFold slot="map" picked={picks.map} onPick={pick('map')} note={mapNote(size, rule)}>
+                <div className="advanced__fields">
+                  {(['width', 'height', 'eventCount'] as const).map((field) => {
+                    const [min, max] = field === 'eventCount' ? [generator?.minEvents, generator?.maxEvents] : [generator?.minSize, generator?.maxSize]
+                    return (
+                      <label key={field}>
+                        {field === 'eventCount' ? 'Events' : `${label(field)} (tiles)`}
+                        <input
+                          type="number"
+                          min={min}
+                          max={max}
+                          placeholder={min != null && max != null ? `${min}–${max}` : undefined}
+                          value={size[field]}
+                          onChange={(e) => setSize((current) => ({ ...current, [field]: e.target.value }))}
+                        />
+                      </label>
+                    )
+                  })}
+                </div>
+                <div className="advanced__fields advanced__fields--rows">
+                  <label>
+                    Settlements
+                    <select value={rule} onChange={(e) => setSettlements(e.target.value as SettlementRule)}>
+                      {settlementRules
+                        .filter((r) => r.value !== 'onField' || !dungeonOnly)
+                        .map((r) => (
+                          <option key={r.value} value={r.value}>
+                            {r.text}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                  {rule !== 'none' && (
+                    <label>
+                      Population
+                      <select value={population} onChange={(e) => setPopulation(e.target.value as SettlementPopulation | '')}>
+                        <option value="">Random per settlement</option>
+                        {populations.map((p) => (
+                          <option key={p} value={p}>
+                            {label(p)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                </div>
+              </SlotFold>
+            </Fold>
+
+            <div className="actions">
+              <button type="button" onClick={rollAndShow} disabled={preview.isPending}>
+                Roll with these options
+              </button>
+            </div>
+          </div>
+        </details>
+      </section>
     </section>
   )
 }
 
-function SlotPicker({ slot, value, onChange }: { slot: Slot; value: string; onChange: (id: string) => void }) {
-  const components = useComponents({ type: slot, pageSize: 200 })
+/** A fold inside Advanced options; its title carries a short summary of what's set, so nothing hides behind it. */
+function Fold({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   return (
-    <label className="field__label">
-      <span>{label(slot)}</span>
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">{slot === 'map' ? 'None: weave a new map' : 'Random within the limits'}</option>
-        {components.data?.items.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.name}
-          </option>
-        ))}
-      </select>
-    </label>
+    <details className="fold">
+      <summary>
+        <h3>
+          {title}
+          {/* The separator sits outside the span: an accessible name drops a span's leading space ("General· any"). */}
+          {note && ' · '}
+          {note && <span className="muted fold__note">{note}</span>}
+        </h3>
+      </summary>
+      <div className="fold__body">{children}</div>
+    </details>
   )
 }
 
-/** Toggle chips for one limit. Nothing selected means no limit; the header button selects or clears them all at once. */
-function Chips<T extends string>({ legend, options, selected, onChange }: { legend: string; options: readonly T[]; selected: T[]; onChange: (values: T[]) => void }) {
+/**
+ * One slot: its picker, then the limits that shape a random pick for it. A hand-picked slot hides its limits, since
+ * they don't apply; for the map, a recorded map keeps its own size and settlement settings.
+ */
+function SlotFold({ slot, picked, onPick, note, children }: { slot: Slot; picked: Component | undefined; onPick: (c: Component | undefined) => void; note: string; children: ReactNode }) {
+  return (
+    <section aria-label={label(slot)}>
+      <Fold title={label(slot)} note={picked ? `Picked: ${picked.name}` : note}>
+        <ComponentCombobox
+          type={slot}
+          label={label(slot)}
+          selected={picked}
+          onChange={onPick}
+          placeholder={slot === 'map' ? 'None: weave a new map' : 'Random within the limits'}
+        />
+        {picked ? (
+          <p className="muted quick-weave__picked">
+            {slot === 'map' ? 'A recorded map keeps its own size and settlements.' : 'Picked by hand, so the limits for this slot don’t apply.'}
+          </p>
+        ) : (
+          children
+        )}
+      </Fold>
+    </section>
+  )
+}
+
+function generalNote(limits: QuickWeaveLimits): string {
+  const rarity = limits.rarities?.length ? limits.rarities.map(label).join(', ') : 'any rarity'
+  return limits.includeArchived ? `${rarity} · archived included` : rarity
+}
+
+function componentsNote(picks: Picks): string {
+  const picked = slots.filter((s) => picks[s]).length
+  return picked === 0 ? 'all random' : `${picked} picked`
+}
+
+function tierNote(limits: QuickWeaveLimits): string {
+  const { minTier: lo, maxTier: hi } = limits
+  if (lo != null && hi != null) return `Random · tiers ${lo}–${hi}`
+  if (lo != null) return `Random · tier ${lo} and up`
+  if (hi != null) return `Random · tier ${hi} and below`
+  return 'Random'
+}
+
+/** "Random · Desert, Volcanic · Fire": each non-empty limit, labelled. */
+function listNote(lists: (readonly string[] | null | undefined)[]): string {
+  return ['Random', ...lists.filter((l) => l && l.length > 0).map((l) => l!.map(label).join(', '))].join(' · ')
+}
+
+function mapNote(size: { width: string; height: string; eventCount: string }, rule: SettlementRule): string {
+  const dims = size.width && size.height ? `${size.width}×${size.height}` : 'random size'
+  return `New map · ${dims} · ${settlementRules.find((r) => r.value === rule)!.short}`
+}
+
+/**
+ * Toggle chips for one limit. Nothing selected means no limit ("any"); the header button selects or clears them all
+ * at once. Options are ids, shown with `label` ("fieldWithDungeon" → "Field + Dungeon", "beast" → "Beast").
+ */
+function Chips<T extends string>({
+  legend,
+  note,
+  options,
+  selected,
+  onChange,
+}: {
+  legend: string
+  note?: string
+  options: readonly T[]
+  selected: T[]
+  onChange: (values: T[]) => void
+}) {
   const allSelected = options.every((o) => selected.includes(o))
   const toggle = (value: T) => onChange(selected.includes(value) ? selected.filter((v) => v !== value) : [...selected, value])
   return (
     <div role="group" aria-label={legend} className="limit-chips">
       <div className="limit-chips__header">
-        <span className="muted">{legend}</span>
-        <button
-          type="button"
-          className="limit-chips__all"
-          onClick={() => onChange(allSelected ? [] : [...options])}
-        >
+        <span className="muted">
+          {legend}
+          {note && ` (${note})`}
+          {selected.length === 0 && ' · any'}
+        </span>
+        <button type="button" className="limit-chips__all" onClick={() => onChange(allSelected ? [] : [...options])}>
           {allSelected ? 'Unselect all' : 'Select all'}
         </button>
       </div>
@@ -213,10 +345,11 @@ function Rolled({ preview, canReroll, onReroll }: { preview: QuickWeavePreview; 
           if (!filled) return null
           return (
             <li key={slot}>
-              <strong>{label(slot)}:</strong> {filled.component.name} <span className="muted">{describe(filled.component)}</span>
+              <strong>{label(slot)}:</strong> {filled.component.name} <span className="muted">{rolledSummary(filled.component)}</span>
               {filled.source === 'random' && <span className="badge">Random</span>}
               {canReroll(slot) && (
-                <button type="button" className="button--quiet" onClick={() => onReroll(slot)} aria-label={`Re-roll ${slot}`}>
+                <button type="button" className="button--quiet rolled__reroll" onClick={() => onReroll(slot)} aria-label={`Re-roll ${slot}`}>
+                  <DieIcon />
                   Re-roll
                 </button>
               )}
@@ -235,13 +368,37 @@ function Rolled({ preview, canReroll, onReroll }: { preview: QuickWeavePreview; 
   )
 }
 
+/**
+ * A rolled component's line: rarity first, then what sets it apart ("Rare · Tier 5", "Common · Desert · Fire"). A
+ * coating keeps its mob types here ("Common · Beast · Field"), since they decide what the realm holds.
+ */
+function rolledSummary(c: Component): string {
+  return c.coating ? `${label(c.rarity)} · ${describe(c)}` : summarize(c)
+}
+
+/** A six-sided die showing five, for the Re-roll buttons. Decorative: the button's name says what it does. */
+function DieIcon() {
+  return (
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+      <rect x="3" y="3" width="18" height="18" rx="4" />
+      <g fill="currentColor" stroke="none">
+        <circle cx="8" cy="8" r="1.5" />
+        <circle cx="16" cy="8" r="1.5" />
+        <circle cx="12" cy="12" r="1.5" />
+        <circle cx="8" cy="16" r="1.5" />
+        <circle cx="16" cy="16" r="1.5" />
+      </g>
+    </svg>
+  )
+}
+
 /** The rolled components as explicit picks, so weaving creates exactly what the preview showed. */
 function pinned(preview: QuickWeavePreview): Picks {
   return {
-    needle: preview.needle?.component.id,
-    thread: preview.thread?.component.id,
-    coating: preview.coating?.component.id,
-    map: preview.map?.component.id,
+    needle: preview.needle?.component,
+    thread: preview.thread?.component,
+    coating: preview.coating?.component,
+    map: preview.map?.component,
   }
 }
 
