@@ -25,6 +25,9 @@ public sealed record HeldComponents(IReadOnlySet<Guid> Now, IReadOnlySet<Guid> E
 
 public sealed record AddInventoryItemInput(Guid ComponentId, int Quantity = 1);
 
+/// <summary>Body for a player throwing away some of a consumable they hold.</summary>
+public sealed record DiscardInput(int Quantity = 1);
+
 /// <summary>Body for the GM giving a component to a player.</summary>
 public sealed record AssignComponentInput(Guid PlayerId, int Quantity = 1);
 
