@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 
 using RealmWeaver.Api.IntegrationTests.Infrastructure;
+using RealmWeaver.Generation.Model;
 
 namespace RealmWeaver.Api.IntegrationTests;
 
@@ -34,11 +35,12 @@ public class ApiSmokeTests(RealmWeaverApiFactory factory)
     }
 
     [Fact]
-    public async Task Info_endpoint_returns_name()
+    public async Task Info_endpoint_returns_name_and_the_generator_limits()
     {
         using var client = factory.CreateClient();
         var info = await client.GetFromJsonAsync<ApiInfo>(new Uri("/api/info", UriKind.Relative));
         Assert.Equal("Realm Weaver", info?.Name);
+        Assert.Equal(new GeneratorInfo(GeneratorLimits.Version, 15, 100, 5, 60, 3, 1, 10), info?.Generator);
     }
 
     [Fact]

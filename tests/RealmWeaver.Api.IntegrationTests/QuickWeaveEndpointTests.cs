@@ -59,6 +59,40 @@ public class QuickWeaveEndpointTests(RealmWeaverApiFactory factory)
     }
 
     [Fact]
+    public async Task Element_and_mob_type_limits_narrow_the_random_thread_and_coating()
+    {
+        using var client = factory.CreateClient();
+        // Fire threads: Sandspun (desert) and Emberwire (volcanic). Coatings with beasts: Beastward Wax and Blightsap
+        // Varnish (plant and beast), so a coating fits when it has any of the chosen types.
+        var limits = new QuickWeaveLimits(Elements: [Element.Fire], MobTypes: ["beast"]);
+
+        for (var i = 0; i < 15; i++)
+        {
+            var preview = await PreviewAsync(client, Small(limits));
+
+            Assert.True(preview.CanWeave, string.Join("; ", preview.Issues.Select(x => x.Message)));
+            Assert.Equal(Element.Fire, preview.Thread!.Component.Thread!.Element);
+            Assert.Contains("beast", preview.Coating!.Component.Coating!.MobTypes);
+        }
+
+        // A hand-picked coating ignores the limits: Gravedust Lacquer has only undead.
+        var picked = await PreviewAsync(client, Small(limits) with { CoatingId = GravedustLacquer });
+        Assert.Equal(SlotSource.Selected, picked.Coating!.Source);
+        Assert.Empty(picked.Issues);
+    }
+
+    [Fact]
+    public async Task Mob_types_lists_every_tag_used_by_a_coating_sorted()
+    {
+        using var client = factory.CreateClient();
+        var tags = await client.GetJsonAsync<List<string>>("/api/components/mob-types");
+
+        Assert.Equal(tags.Order(StringComparer.Ordinal), tags);
+        Assert.Equal(tags.Distinct(StringComparer.Ordinal), tags);
+        Assert.Subset(tags.ToHashSet(), new HashSet<string> { "beast", "bandit", "humanoid", "undead", "goblinoid", "elemental", "plant" });
+    }
+
+    [Fact]
     public async Task Limits_nothing_fits_and_bad_tier_ranges_are_reported()
     {
         using var client = factory.CreateClient();

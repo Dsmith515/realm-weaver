@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.OpenApi;
 
 using RealmWeaver.Api;
+using RealmWeaver.Generation.Model;
 using RealmWeaver.Infrastructure.Health;
 using RealmWeaver.Infrastructure.Http;
 using RealmWeaver.Infrastructure.Persistence;
@@ -87,7 +88,18 @@ app.MapHealthChecks("/health/ready", readiness);
 
 // Kept for nginx, the compose healthcheck and the Vite proxy, which already call /health.
 app.MapHealthChecks("/health", readiness);
-app.MapGet("/api/info", () => new ApiInfo("Realm Weaver", typeof(Program).Assembly.GetName().Version?.ToString() ?? "0.0.0"))
+app.MapGet("/api/info", () => new ApiInfo(
+        "Realm Weaver",
+        typeof(Program).Assembly.GetName().Version?.ToString() ?? "0.0.0",
+        new GeneratorInfo(
+            GeneratorLimits.Version,
+            GeneratorLimits.MinSize,
+            GeneratorLimits.MaxSize,
+            GeneratorLimits.MinEvents,
+            GeneratorLimits.AbsoluteMaxEvents,
+            GeneratorLimits.MaxFloors,
+            GeneratorLimits.MinDifficulty,
+            GeneratorLimits.MaxDifficulty)))
    .WithName("GetApiInfo");
 
 app.MapCatalogModule();
