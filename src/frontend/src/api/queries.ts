@@ -121,6 +121,19 @@ export function useSaveNotes(playerId: string) {
   })
 }
 
+/**
+ * Throws away some of a consumable the player holds. Afterwards (or after a 409, when another discard or a ritual
+ * changed the stack first) the inventory is reloaded, so the modal shows how many are really left.
+ */
+export function useDiscard(playerId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ componentId, quantity }: { componentId: string; quantity: number }) =>
+      unwrap(api.POST('/api/players/{id}/inventory/{componentId}/discard', { params: { path: { id: playerId, componentId } }, body: { quantity } })),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.inventory(playerId) }),
+  })
+}
+
 /** A map with its components and a digest of its original realm, composed by the API from several modules. */
 export function useMapDetails(mapId: string | undefined) {
   return useQuery({
