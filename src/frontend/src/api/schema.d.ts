@@ -190,6 +190,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/components/mob-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Every mob type tag used by a coating in the catalog (archived ones included), sorted. Tags are lowercase ids; clients format them for display. */
+        get: operations["ListMobTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settings": {
         parameters: {
             query?: never;
@@ -492,6 +509,7 @@ export interface components {
         ApiInfo: {
             name: string;
             version: string;
+            generator: components["schemas"]["GeneratorInfo"];
         };
         /** @enum {unknown} */
         AreaKind: "field" | "dungeonFloor";
@@ -667,6 +685,23 @@ export interface components {
             floorEventCount?: null | number;
             settlementPopulation?: null | components["schemas"]["SettlementPopulation"];
             settlements?: components["schemas"]["SettlementRule"];
+        };
+        GeneratorInfo: {
+            version: string;
+            /** Format: int32 */
+            minSize: number;
+            /** Format: int32 */
+            maxSize: number;
+            /** Format: int32 */
+            minEvents: number;
+            /** Format: int32 */
+            maxEvents: number;
+            /** Format: int32 */
+            maxFloors: number;
+            /** Format: int32 */
+            minTier: number;
+            /** Format: int32 */
+            maxTier: number;
         };
         GridPoint: {
             /** Format: int32 */
@@ -913,6 +948,8 @@ export interface components {
             kinds?: null | components["schemas"]["RealmKind"][];
             /** @default false */
             includeArchived: boolean;
+            elements?: null | components["schemas"]["Element"][];
+            mobTypes?: null | string[];
         };
         QuickWeavePreviewDto: {
             needle: null | components["schemas"]["SlotPreview"];
@@ -1708,6 +1745,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NameSuffixesDto"];
+                };
+            };
+        };
+    };
+    ListMobTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
                 };
             };
         };

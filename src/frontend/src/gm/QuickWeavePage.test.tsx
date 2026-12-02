@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { QuickWeavePreview, QuickWeaveRequest } from '../api/types'
 import { biomes, realmKinds } from '../api/types'
@@ -25,11 +25,14 @@ const cavePitch = component('coating', 'Cave Pitch', { id: 'coating-cave', coati
 function routes(previews: QuickWeavePreview[]) {
   let call = 0
   return {
-    'GET /api/info': { name: 'Realm Weaver', version: '1.0.0' },
+    'GET /api/info': { name: 'Realm Weaver', version: '1.0.0', generator: { version: '0.7.0', minSize: 15, maxSize: 100, minEvents: 5, maxEvents: 60, maxFloors: 3, minTier: 1, maxTier: 10 } },
     'GET /api/players': [player],
+    'GET /api/components/mob-types': ['beast', 'undead'],
     'GET /api/components': (call: ApiCall) => {
-      const items = [needle, moss, wheat, wax, cavePitch].filter((c) => c.type === call.query.get('type'))
-      return { items, page: 1, pageSize: 200, totalCount: items.length }
+      // The server searches names and descriptions; here, names are enough.
+      const search = call.query.get('search')?.toLowerCase()
+      const items = [needle, moss, wheat, wax, cavePitch].filter((c) => c.type === call.query.get('type') && (!search || c.name.toLowerCase().includes(search)))
+      return { items, page: 1, pageSize: 50, totalCount: items.length }
     },
     'POST /api/gm/weave/preview': () => previews[Math.min(call++, previews.length - 1)],
     'POST /api/gm/weave': () => json({ realmId: 'realm-9', mapId: 'map-9', mapCreated: true, needleId: needle.id, threadId: moss.id, coatingId: wax.id, isMismatch: false, dangerModifier: 0 }, 201),
@@ -37,21 +40,54 @@ function routes(previews: QuickWeavePreview[]) {
   }
 }
 
+/** Picks a component the way a GM does: type part of its name into the slot's box, then click the match. */
+async function pick(user: UserEvent, slotName: string, text: string, option: RegExp) {
+  const box = screen.getByRole('combobox', { name: slotName })
+  await user.clear(box)
+  await user.type(box, text)
+  await user.click(await screen.findByRole('option', { name: option }))
+}
+
+const roll = () => screen.getAllByRole('button', { name: 'Roll' })[0]
+
 describe('Quick Weave page', () => {
+  it('puts Roll and Weave first and folds everything else into Advanced options', async () => {
+    fakeApi(routes([rolled()]))
+    const user = userEvent.setup()
+    renderApp('/weave/quick')
+
+    const advanced = await screen.findByRole('region', { name: 'Advanced options' })
+    const details = advanced.querySelector('details')!
+    expect(details).not.toHaveAttribute('open')
+    // Each fold's title says what's set, so a folded region hides nothing.
+    expect(within(advanced).getByRole('heading', { name: 'General · any rarity' })).toBeInTheDocument()
+    expect(within(advanced).getByRole('heading', { name: 'Components · all random' })).toBeInTheDocument()
+    expect(within(advanced).getByRole('heading', { name: 'Map · New map · random size · settlements rolled' })).toBeInTheDocument()
+
+    // A random roll needs nothing from Advanced options.
+    await user.click(roll())
+    expect(await screen.findByRole('region', { name: 'Rolled components' })).toBeInTheDocument()
+  })
+
   it('rolls within the limits, re-rolls one slot and weaves exactly what was shown', async () => {
     const api = fakeApi(routes([rolled(moss), rolled(wheat)]))
     const user = userEvent.setup()
     renderApp('/weave/quick')
 
-    await screen.findByRole('option', { name: needle.name })
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Needle' }), needle.id)
-    await user.click(within(screen.getByRole('group', { name: 'Rarity' })).getByRole('button', { name: 'Common' }))
+    await user.click(within(await screen.findByRole('group', { name: 'Rarity' })).getByRole('button', { name: 'Common' }))
     await user.click(within(screen.getByRole('group', { name: 'Biome' })).getByRole('button', { name: 'Forest' }))
     await user.type(screen.getByRole('spinbutton', { name: 'Highest tier' }), '3')
-    await user.click(screen.getByRole('button', { name: 'Roll' }))
+    expect(screen.getByRole('heading', { name: 'Needle · Random · tier 3 and below' })).toBeInTheDocument()
+    // Picking the needle hides its tier limit, but the limit is kept (and ignored by the server for a picked slot).
+    await pick(user, 'Needle', 'begin', /^Beginner's Needle/)
+    expect(screen.getByRole('heading', { name: "Needle · Picked: Beginner's Needle" })).toBeInTheDocument()
+    await user.click(roll())
 
     const result = await screen.findByRole('region', { name: 'Rolled components' })
     expect(within(result).getByText('Mossgreen Thread')).toBeInTheDocument()
+    // Rarity and tier for the needle; its category ("Iron") isn't needed to tell it apart here.
+    expect(within(result).getByText('Common · Tier 1')).toBeInTheDocument()
+    expect(within(result).queryByText(/Iron/)).not.toBeInTheDocument()
     const first = api.callsTo('POST', '/api/gm/weave/preview')[0].body as QuickWeaveRequest
     expect(first).toMatchObject({ needleId: needle.id, threadId: null, limits: { rarities: ['common'], biomes: ['forest'], maxTier: 3 } })
     expect(within(result).queryByRole('button', { name: 'Re-roll needle' })).not.toBeInTheDocument()
@@ -70,18 +106,17 @@ describe('Quick Weave page', () => {
     const user = userEvent.setup()
     renderApp('/weave/quick')
 
-    await screen.findByRole('option', { name: needle.name })
-    await user.click(screen.getByRole('button', { name: 'Roll' }))
+    await user.click(await screen.findByRole('button', { name: 'Roll' }))
     await screen.findByRole('region', { name: 'Rolled components' })
     expect(api.callsTo('POST', '/api/gm/weave/preview')[0].body).toMatchObject({ population: null, settlements: 'random' })
 
-    await user.click(screen.getByText('Settlements (new maps only)'))
     await user.selectOptions(screen.getByRole('combobox', { name: 'Population' }), 'bustling')
 
     // No settlements: nothing to populate, so the population isn't sent.
     await user.selectOptions(screen.getByRole('combobox', { name: 'Settlements' }), 'none')
     expect(screen.queryByRole('combobox', { name: 'Population' })).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Roll' }))
+    // The roll at the end of Advanced options sends the same request.
+    await user.click(screen.getByRole('button', { name: 'Roll with these options' }))
     await waitFor(() => expect(api.callsTo('POST', '/api/gm/weave/preview').at(-1)?.body).toMatchObject({ population: null, settlements: 'none' }))
 
     await user.selectOptions(screen.getByRole('combobox', { name: 'Settlements' }), 'onField')
@@ -93,8 +128,7 @@ describe('Quick Weave page', () => {
     const api = fakeApi(routes([rolled()]))
     const user = userEvent.setup()
     renderApp('/weave/quick')
-    await screen.findByRole('option', { name: needle.name })
-    await user.click(screen.getByText('Settlements (new maps only)'))
+    await screen.findByRole('region', { name: 'Advanced options' })
     const settlements = () => screen.getByRole('combobox', { name: 'Settlements' })
     const onField = () => within(settlements()).queryByRole('option', { name: /on the field/ })
 
@@ -103,17 +137,78 @@ describe('Quick Weave page', () => {
     expect(onField()).not.toBeInTheDocument()
 
     // A hand-picked field coating has a field whatever the limits say, and the choice is sent as is.
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Coating' }), wax.id)
+    await pick(user, 'Coating', 'beastward', /^Beastward Wax/)
     await user.selectOptions(settlements(), 'onField')
-    await user.click(screen.getByRole('button', { name: 'Roll' }))
+    await user.click(roll())
     await waitFor(() => expect(api.callsTo('POST', '/api/gm/weave/preview').at(-1)?.body).toMatchObject({ coatingId: wax.id, settlements: 'onField' }))
 
     // A dungeon-only coating: shown and sent as "anywhere", but the choice comes back with a field coating.
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Coating' }), cavePitch.id)
+    await pick(user, 'Coating', 'cave', /^Cave Pitch/)
     expect(onField()).not.toBeInTheDocument()
     expect(settlements()).toHaveValue('anywhere')
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Coating' }), wax.id)
+    await pick(user, 'Coating', 'beastward', /^Beastward Wax/)
     expect(settlements()).toHaveValue('onField')
+  })
+
+  it('hides a picked slot’s limits and brings them back, as they were, when the pick is cleared', async () => {
+    fakeApi(routes([rolled()]))
+    const user = userEvent.setup()
+    renderApp('/weave/quick')
+    const thread = await screen.findByRole('region', { name: 'Thread' })
+
+    await user.click(within(thread).getByRole('button', { name: 'Forest' }))
+    await pick(user, 'Thread', 'moss', /^Mossgreen Thread/)
+    expect(within(thread).queryByRole('group', { name: 'Biome' })).not.toBeInTheDocument()
+    expect(within(thread).getByText('Picked by hand, so the limits for this slot don’t apply.')).toBeInTheDocument()
+
+    await user.click(within(thread).getByRole('button', { name: 'Clear thread' }))
+    expect(within(thread).getByRole('combobox', { name: 'Thread' })).toHaveValue('')
+    expect(within(thread).getByRole('button', { name: 'Forest' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('searches the catalog as you type, shows a summary for each match, and picks with the keyboard', async () => {
+    const api = fakeApi(routes([rolled()]))
+    const user = userEvent.setup()
+    renderApp('/weave/quick')
+    const box = await screen.findByRole('combobox', { name: 'Thread' })
+
+    await user.type(box, 'wheat')
+    const option = await screen.findByRole('option', { name: /^Wheatgold Thread/ })
+    expect(option).toHaveTextContent('Common · Plains · Light')
+    expect(screen.queryByRole('option', { name: /^Mossgreen/ })).not.toBeInTheDocument()
+    expect(api.callsTo('GET', '/api/components').some((c) => c.query.get('type') === 'thread' && c.query.get('search') === 'wheat')).toBe(true)
+
+    await user.keyboard('{ArrowDown}{Enter}')
+    expect(box).toHaveValue('Wheatgold Thread')
+    expect(box).toHaveAttribute('aria-expanded', 'false')
+    await user.click(roll())
+    await waitFor(() => expect(api.callsTo('POST', '/api/gm/weave/preview')[0]?.body).toMatchObject({ threadId: wheat.id }))
+  })
+
+  it('sends element and monster type limits, showing the types capitalized', async () => {
+    const api = fakeApi(routes([rolled()]))
+    const user = userEvent.setup()
+    renderApp('/weave/quick')
+    const monsters = within(await screen.findByRole('group', { name: 'Monster type' }))
+
+    expect(monsters.getByText(/Monster type \(any of them\) · any/)).toBeInTheDocument()
+    await user.click(monsters.getByRole('button', { name: 'Undead' }))
+    await user.click(within(screen.getByRole('group', { name: 'Element' })).getByRole('button', { name: 'Fire' }))
+    expect(screen.getByRole('heading', { name: 'Coating · Random · Undead' })).toBeInTheDocument()
+    await user.click(roll())
+
+    await waitFor(() => expect(api.callsTo('POST', '/api/gm/weave/preview')[0]?.body).toMatchObject({ limits: { mobTypes: ['undead'], elements: ['fire'] } }))
+  })
+
+  it('gives sizes in tiles with the generator’s limits', async () => {
+    fakeApi(routes([rolled()]))
+    renderApp('/weave/quick')
+
+    const width = await screen.findByRole('spinbutton', { name: 'Width (tiles)' })
+    await waitFor(() => expect(width).toHaveAttribute('placeholder', '15–100'))
+    expect(width).toHaveAttribute('min', '15')
+    expect(width).toHaveAttribute('max', '100')
+    expect(screen.getByRole('spinbutton', { name: 'Events' })).toHaveAttribute('placeholder', '5–60')
   })
 
   it('selects and unselects every option in a limit at once', async () => {
@@ -121,14 +216,14 @@ describe('Quick Weave page', () => {
     const user = userEvent.setup()
     renderApp('/weave/quick')
 
-    const biomeGroup = within(screen.getByRole('group', { name: 'Biome' }))
+    const biomeGroup = within(await screen.findByRole('group', { name: 'Biome' }))
     await user.click(biomeGroup.getByRole('button', { name: 'Forest' }))
     await user.click(biomeGroup.getByRole('button', { name: 'Select all' }))
     expect(biomeGroup.getAllByRole('button', { pressed: true })).toHaveLength(biomes.length)
     expect(within(screen.getByRole('group', { name: 'Realm kind' })).queryAllByRole('button', { pressed: true })).toHaveLength(0)
 
     await user.click(within(screen.getByRole('group', { name: 'Realm kind' })).getByRole('button', { name: 'Select all' }))
-    await user.click(screen.getByRole('button', { name: 'Roll' }))
+    await user.click(roll())
     await screen.findByRole('region', { name: 'Rolled components' })
     expect(api.callsTo('POST', '/api/gm/weave/preview')[0].body).toMatchObject({ limits: { biomes: [...biomes], kinds: [...realmKinds] } })
 
