@@ -236,6 +236,38 @@ internal sealed class InventoryService(
         return new InventoryItemDto(component, item.Quantity, item.AcquiredAt, item.Notes);
     }
 
+    /// <summary>
+    /// A player throws away some of a consumable they hold. The stack can reach 0 and stays as a row, so the component
+    /// still counts as "ever held" (the player catalog's held view). Needles and maps can't be discarded.
+    /// </summary>
+    public async Task<DiscardResult> DiscardAsync(Guid playerId, Guid componentId, int quantity, CancellationToken cancellationToken)
+    {
+        var item = await db.Items.FirstOrDefaultAsync(
+            i => i.PlayerId == playerId && i.ComponentDefinitionId == componentId && i.Quantity > 0, cancellationToken);
+        var component = item is null ? null : await catalog.GetComponentAsync(componentId, cancellationToken);
+        if (item is null || component is null)
+        {
+            return new DiscardResult(DiscardOutcome.NotHeld, null, 0);
+        }
+
+        if (!component.IsConsumable)
+        {
+            return new DiscardResult(DiscardOutcome.NotConsumable, null, item.Quantity);
+        }
+
+        if (quantity > item.Quantity)
+        {
+            return new DiscardResult(DiscardOutcome.MoreThanHeld, null, item.Quantity);
+        }
+
+        // Check-then-act on a shared stack: guarded by xmin. UPDATE ... WHERE xmin = <loaded>, so if a ritual or another
+        // discard changed this stack since it was read, the save throws and the request gets a 409 (reload, try again)
+        // instead of both spending the same items. The quantity >= 0 check constraint backs this up.
+        item.Quantity -= quantity;
+        await db.SaveChangesAsync(cancellationToken);
+        return new DiscardResult(DiscardOutcome.Discarded, new InventoryItemDto(component, item.Quantity, item.AcquiredAt, item.Notes), item.Quantity);
+    }
+
     public Task<int> CountHoldersAsync(Guid mapId, CancellationToken cancellationToken = default) =>
         db.Items.CountAsync(i => i.ComponentDefinitionId == mapId && i.Quantity > 0, cancellationToken);
 
@@ -265,6 +297,18 @@ internal sealed class InventoryService(
         await db.SaveChangesAsync(cancellationToken);
     }
 }
+
+internal enum DiscardOutcome
+{
+    Discarded,
+    NotHeld,
+    NotConsumable,
+    MoreThanHeld,
+}
+
+/// <param name="Item">The stack after discarding (its quantity may be 0), when it worked.</param>
+/// <param name="Held">How many the player holds now.</param>
+internal sealed record DiscardResult(DiscardOutcome Outcome, InventoryItemDto? Item, int Held);
 
 internal enum AttuneOutcome
 {

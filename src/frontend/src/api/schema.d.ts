@@ -308,6 +308,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/players/{id}/inventory/{componentId}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description A player throws away some of a consumable (thread or coating) they hold; it can't be undone. Returns the stack, whose quantity may now be 0. 409 when the stack changed since it was read (another discard or a ritual): reload and try again. */
+        post: operations["DiscardInventoryItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/realms/{id}": {
         parameters: {
             query?: never;
@@ -630,6 +647,13 @@ export interface components {
             id: string;
             name: string;
             location: string;
+        };
+        DiscardInput: {
+            /**
+             * Format: int32
+             * @default 1
+             */
+            quantity: number;
         };
         /** @enum {unknown} */
         DungeonMaterial: "dressedStone" | "crumblingBrick" | "sandstone" | "timberBracedRock" | "naturalCave" | "floodedGrotto" | "crystalVein" | "rootEarth" | "lavaTube" | "iceCave";
@@ -2027,6 +2051,42 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["InventoryNotesInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryItemDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    DiscardInventoryItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                componentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscardInput"];
             };
         };
         responses: {

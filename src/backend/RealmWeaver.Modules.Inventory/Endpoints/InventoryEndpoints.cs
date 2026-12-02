@@ -29,6 +29,9 @@ internal static class InventoryEndpoints
             .WithDescription("A player adds a component to their own inventory. Allowed only when self-assign is on and the component is player-assignable.");
         players.MapPut("/{id:guid}/inventory/{componentId:guid}/notes", SetNotesAsync).WithName("SetInventoryNotes")
             .WithDescription("Replaces the player's notes on an item they own.");
+        players.MapPost("/{id:guid}/inventory/{componentId:guid}/discard", DiscardAsync).WithName("DiscardInventoryItem")
+            .WithDescription("A player throws away some of a consumable (thread or coating) they hold; it can't be undone. Returns the stack, whose quantity may now be 0. "
+                + "409 when the stack changed since it was read (another discard or a ritual): reload and try again.");
 
         // Lives here, not in Catalog: granting is an inventory write, and Catalog must not depend on Inventory.
         app.MapPost("/api/components/{id:guid}/assign", AssignAsync).WithTags("Components").WithName("AssignComponent")
@@ -144,6 +147,29 @@ internal static class InventoryEndpoints
         return await inventory.SetNotesAsync(id, componentId, notes, cancellationToken) is { } item
             ? TypedResults.Ok(item)
             : TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "Item not found.", detail: $"Player '{id}' doesn't own component '{componentId}'.");
+    }
+
+    private static async Task<Results<Ok<InventoryItemDto>, ProblemHttpResult, ValidationProblem>> DiscardAsync(
+        Guid id, Guid componentId, [FromBody] DiscardInput input, InventoryService inventory, CancellationToken cancellationToken)
+    {
+        if (input.Quantity < 1)
+        {
+            return Problems.Validation(new Dictionary<string, string[]> { ["quantity"] = ["Discard at least 1."] });
+        }
+
+        if (await inventory.GetPlayerAsync(id, cancellationToken) is null)
+        {
+            return Problems.NotFound("Player", id);
+        }
+
+        var result = await inventory.DiscardAsync(id, componentId, input.Quantity, cancellationToken);
+        return result.Outcome switch
+        {
+            DiscardOutcome.Discarded => TypedResults.Ok(result.Item!),
+            DiscardOutcome.NotConsumable => Problems.Validation(new Dictionary<string, string[]> { ["componentId"] = ["Only consumables (threads and coatings) can be discarded."] }),
+            DiscardOutcome.MoreThanHeld => Problems.Validation(new Dictionary<string, string[]> { ["quantity"] = [$"You hold {result.Held}."] }),
+            _ => TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "Item not found.", detail: $"Player '{id}' doesn't hold component '{componentId}'."),
+        };
     }
 
     private static async Task<Results<Ok<InventoryItemDto>, ProblemHttpResult, ValidationProblem>> AssignAsync(

@@ -246,4 +246,69 @@ describe('Player page', () => {
     expect(within(card).getByText('Trap sense')).toBeInTheDocument()
     expect(within(card).queryByRole('checkbox')).not.toBeInTheDocument()
   })
+
+  it('discards some of a consumable after a confirmation, and keeps the item open', async () => {
+    const api = fakeApi(routes(false, { 'POST /api/players/:id/inventory/:componentId/discard': owned(moss, 1) }))
+    const user = userEvent.setup()
+    renderApp('/player')
+
+    await user.click(await screen.findByRole('button', { name: 'Open Mossgreen Thread' }))
+    const discard = within(screen.getByRole('dialog', { name: 'Mossgreen Thread' })).getByRole('region', { name: 'Discard' })
+    // The same stepper as Add: up to what's held (Owned: 3 shows on the Add row above).
+    expect(within(discard).getByRole('spinbutton', { name: 'Quantity of Mossgreen Thread to discard' })).toHaveAttribute('max', '3')
+    await user.click(within(discard).getByRole('button', { name: 'More Mossgreen Thread to discard' }))
+    await user.click(within(discard).getByRole('button', { name: 'Discard…' }))
+
+    // Nothing is sent until the player confirms; "Keep them" backs out.
+    expect(within(discard).getByText('Throw away 2 × Mossgreen Thread? This can’t be undone.')).toBeInTheDocument()
+    expect(api.callsTo('POST', `/api/players/${player.id}/inventory/${moss.id}/discard`)).toHaveLength(0)
+    await user.click(within(discard).getByRole('button', { name: 'Discard 2' }))
+
+    await waitFor(() => expect(api.callsTo('POST', `/api/players/${player.id}/inventory/${moss.id}/discard`)[0]?.body).toEqual({ quantity: 2 }))
+    expect(await within(discard).findByRole('status')).toHaveTextContent('Discarded 2.')
+    expect(screen.getByRole('dialog', { name: 'Mossgreen Thread' })).toBeInTheDocument()
+  })
+
+  it('closes the item once its last one is discarded', async () => {
+    fakeApi(routes(false, { 'GET /api/players/:id/inventory': [owned(needle), owned(wax, 1)], 'POST /api/players/:id/inventory/:componentId/discard': owned(wax, 0) }))
+    const user = userEvent.setup()
+    renderApp('/player')
+
+    await user.click(await screen.findByRole('button', { name: 'Open Beastward Wax' }))
+    const dialog = screen.getByRole('dialog', { name: 'Beastward Wax' })
+    // With only one left there's nothing to choose: just confirm. Without an Add row, the Discard row shows the count.
+    expect(within(dialog).queryByRole('spinbutton', { name: /to discard/ })).not.toBeInTheDocument()
+    expect(within(within(dialog).getByRole('region', { name: 'Discard' })).getByText('Owned: 1')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Discard…' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Discard 1' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Beastward Wax' })).not.toBeInTheDocument())
+  })
+
+  it('backs out of a discard with Keep them, and shows a clash with another change', async () => {
+    const api = fakeApi(routes(false, { 'POST /api/players/:id/inventory/:componentId/discard': problem(409, 'The resource was changed by another request.') }))
+    const user = userEvent.setup()
+    renderApp('/player')
+
+    await user.click(await screen.findByRole('button', { name: 'Open Mossgreen Thread' }))
+    const discard = within(screen.getByRole('dialog', { name: 'Mossgreen Thread' })).getByRole('region', { name: 'Discard' })
+    await user.click(within(discard).getByRole('button', { name: 'Discard…' }))
+    await user.click(within(discard).getByRole('button', { name: 'Keep them' }))
+    expect(within(discard).getByRole('button', { name: 'Discard…' })).toBeInTheDocument()
+
+    await user.click(within(discard).getByRole('button', { name: 'Discard…' }))
+    await user.click(within(discard).getByRole('button', { name: 'Discard 1' }))
+    expect(await within(discard).findByRole('alert')).toHaveTextContent(/changed by another request/)
+    // The inventory is reloaded after the clash, so the count shown is the real one.
+    await waitFor(() => expect(api.callsTo('GET', `/api/players/${player.id}/inventory`).length).toBeGreaterThan(1))
+  })
+
+  it('offers no discard for needles and maps', async () => {
+    fakeApi(routes(false))
+    const user = userEvent.setup()
+    renderApp('/player')
+
+    await user.click(await screen.findByRole('button', { name: `Open ${needle.name}` }))
+    expect(within(screen.getByRole('dialog', { name: needle.name })).queryByRole('region', { name: 'Discard' })).not.toBeInTheDocument()
+  })
 })

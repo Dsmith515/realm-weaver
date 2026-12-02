@@ -1179,6 +1179,67 @@
         }
       }
     },
+    "/api/players/{id}/inventory/{componentId}/discard": {
+      "post": {
+        "tags": [
+          "Players"
+        ],
+        "description": "A player throws away some of a consumable (thread or coating) they hold; it can\u0027t be undone. Returns the stack, whose quantity may now be 0. 409 when the stack changed since it was read (another discard or a ritual): reload and try again.",
+        "operationId": "DiscardInventoryItem",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "componentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiscardInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryItemDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/realms/{id}": {
       "get": {
         "tags": [
@@ -2279,6 +2340,16 @@
           },
           "location": {
             "type": "string"
+          }
+        }
+      },
+      "DiscardInput": {
+        "type": "object",
+        "properties": {
+          "quantity": {
+            "type": "integer",
+            "format": "int32",
+            "default": 1
           }
         }
       },
