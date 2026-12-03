@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Realm Weaver design review</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a senior designer's review handed to the maintainer, calm and specific
+   IDEA the review is drawn in Realm Weaver's own Ember theme, so every mockup reads as the app
+   PICTURE each finding pairs a real screenshot (now) with a live HTML mockup (suggested)
+   COLOUR Ember tokens from src/index.css: ground #0d0d10, surfaces #19191f, amber #e8a33d, teal #2fb5a4
+   TYPE Cinzel 700 for titles (already bundled in the app) + system-ui body, as the app uses
+   LAYOUT one 1180px column; findings as bands with now/suggested side by side, stacked under 820px */
+:root{color-scheme:dark;--bg:#0d0d10;--bar:#121216;--panel:#16161b;--surface:#19191f;--surface-2:#212128;--hover:#2a2a33;--border:#2e2e37;--border-strong:#46464f;--text:#f1ede6;--text-2:#d0c9bd;--muted:#a19b91;--faint:#6d685f;--accent:#e8a33d;--accent-hover:#ffbd5c;--on-accent:#1c1204;--accent-2:#2fb5a4;--accent-2-text:#86ded2;--info:#63b4e8;--ok:#7cc242;--bad:#ef6b5b;--highlight:#3ee0cc;--warn:#f0c46a;
+--r-control:6px;--r-card:10px;--r-sheet:16px;--r-pill:999px;--fs-xs:.75rem;--fs-sm:.875rem;--fs-md:1rem;--fs-lg:1.25rem;--fs-xl:1.75rem;--fs-2xl:2.5rem;--display:Cinzel,'Times New Roman',serif}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,'Segoe UI',Roboto,sans-serif;overflow-x:clip}
+img{max-width:100%;display:block}
+a{color:var(--accent-2-text);text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover{color:var(--text)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(4vw,16px)}
+header.top{padding:56px 0 32px;border-bottom:1px solid var(--border)}
+h1,h2,h3{font-family:var(--display);font-weight:700;letter-spacing:.01em;line-height:1.1;text-wrap:balance;margin:0}
+h1{font-size:clamp(2rem,4.5vw,3rem)}
+h2{font-size:clamp(1.4rem,2.6vw,1.9rem);margin-bottom:10px}
+h3{font-size:1.05rem;margin-bottom:6px}
+.lede{font-size:1.15rem;color:var(--text-2);max-width:62ch;margin:16px 0 0}
+p{max-width:68ch;margin:0 0 12px;color:var(--text-2)}
+.toc{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:22px;font-size:var(--fs-sm)}
+.tally{margin-top:28px;display:grid;gap:6px}
+.tally .row{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr) 120px;gap:14px;align-items:center;padding:8px 12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-card)}
+.tally .row.head{background:none;border:0;padding-block:0;color:var(--muted);font-size:var(--fs-xs)}
+.tally .meter{height:8px;border-radius:var(--r-pill);background:var(--surface-2);overflow:hidden}
+.tally .meter i{display:block;height:100%;background:var(--accent)}
+.tally .where{color:var(--muted);font-size:var(--fs-sm)}
+section.band{padding:56px 0;border-bottom:1px solid var(--border)}
+.why{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;margin-bottom:22px}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+.pair.wide{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}
+figure{margin:0}
+figcaption{font-size:var(--fs-sm);color:var(--muted);margin:0 0 8px;display:flex;gap:8px;align-items:center}
+figcaption b{color:var(--text);font-weight:600}
+.shot{border:1px solid var(--border);border-radius:var(--r-card);overflow:hidden;background:#000}
+.shot img{width:100%}
+.stage{border:1px solid var(--border-strong);border-radius:var(--r-card);background:var(--bg);padding:16px;overflow:hidden}
+ul.how{margin:0;padding-left:18px;color:var(--text-2);max-width:68ch}
+ul.how li{margin-bottom:6px}
+code{font:.85em/1.4 ui-monospace,Consolas,monospace;background:var(--surface-2);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:var(--panel);border:1px solid var(--border);border-radius:var(--r-card);padding:14px;overflow-x:auto;font:.82rem/1.5 ui-monospace,Consolas,monospace;color:var(--text-2);margin:14px 0 0}
+/* shared mock parts */
+.btn{font:inherit;font-size:var(--fs-sm);min-height:34px;padding:0 12px;border-radius:var(--r-control);border:1px solid var(--border-strong);background:var(--surface);color:var(--text);display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.btn:hover{background:var(--hover)}
+.btn.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:600}
+.btn.primary:hover{background:var(--accent-hover)}
+.btn.icon{width:34px;padding:0;justify-content:center}
+.btn[disabled]{background:none;color:var(--faint);border-style:dashed;cursor:not-allowed}
+.seg{display:inline-flex;border:1px solid var(--border-strong);border-radius:var(--r-control);overflow:hidden}
+.seg button{font:inherit;font-size:var(--fs-sm);background:none;color:var(--text-2);border:0;padding:6px 12px;cursor:pointer;border-right:1px solid var(--border)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{background:var(--surface-2);color:var(--text);box-shadow:inset 0 -2px 0 var(--accent)}
+.muted{color:var(--muted)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;vertical-align:-1px;margin-right:6px}
+/* realm view mock */
+.rv{display:grid;gap:10px}
+.rv-head{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:flex-end;justify-content:space-between}
+.rv-head .crumb{font-size:var(--fs-xs);margin-bottom:4px}
+.rv-head h4{font:700 1.35rem/1.15 var(--display);margin:0}
+.rv-meta{font-size:var(--fs-xs);color:var(--muted);margin-top:4px;display:flex;flex-wrap:wrap;gap:4px 12px}
+.rv-meta b{color:var(--text-2);font-weight:500}
+.rv-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.rv-body{display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:10px;height:380px}
+.rv-map{position:relative;border-radius:var(--r-card);overflow:hidden;border:1px solid var(--border)}
+.rv-map svg{position:absolute;inset:0;width:100%;height:100%}
+.rv-zoom{position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;gap:4px}
+.rv-zoom .btn{background:color-mix(in srgb,var(--surface) 88%,transparent)}
+.rv-side{background:var(--panel);border:1px solid var(--border);border-radius:var(--r-card);padding:10px;overflow:auto;font-size:var(--fs-sm);display:grid;align-content:start;gap:4px}
+.rv-side h5{font:600 var(--fs-sm)/1.2 system-ui,sans-serif;margin:2px 2px 6px;display:flex;justify-content:space-between;color:var(--text)}
+.pl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 8px;padding:6px 8px;border-radius:var(--r-control);cursor:pointer}
+.pl:hover{background:var(--surface-2)}
+.pl.on{background:var(--surface-2);box-shadow:inset 2px 0 0 var(--highlight)}
+.pl b{font-weight:700;color:var(--accent)}
+.pl small{grid-column:2;color:var(--muted);font-size:var(--fs-xs)}
+.obj{display:inline-flex;align-items:center;gap:8px;font-size:var(--fs-sm)}
+.obj .ring{width:22px;height:22px}
+/* type */
+.ladder{display:grid;gap:4px}
+.ladder div{display:grid;grid-template-columns:110px minmax(0,1fr);align-items:baseline;gap:12px;padding:6px 0;border-bottom:1px solid var(--border)}
+.ladder span{color:var(--muted);font:.75rem/1 ui-monospace,Consolas,monospace}
+.titlebar{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid var(--border);margin-bottom:12px}
+.titlebar .t{font:700 2rem/1.1 var(--display)}
+.titlebar .sys{font:700 2rem/1.1 system-ui,sans-serif}
+/* links */
+.links{display:grid;gap:10px;font-size:var(--fs-sm)}
+.links .l{display:flex;justify-content:space-between;gap:12px;padding:8px 10px;border-radius:var(--r-control);background:var(--surface)}
+.links .l.light{background:#fffdf8;color:#1f1d1a}
+.blue{color:#0000ee;text-decoration:underline}.purp{color:#9b8cff;text-decoration:underline}.org{color:var(--accent)}
+.tok{color:var(--text);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--accent-2-text) 70%,transparent);text-underline-offset:3px}
+.tok.light{color:#1f1d1a;text-decoration-color:#6a4fb3}
+/* list mocks */
+.rl{display:grid;gap:0;border:1px solid var(--border);border-radius:var(--r-card);overflow:hidden}
+.rl .it{display:grid;grid-template-columns:minmax(0,1fr) 92px 44px 96px;gap:12px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--border);background:var(--surface);font-size:var(--fs-sm)}
+.rl .it:last-child{border-bottom:0}
+.rl .it:hover{background:var(--surface-2)}
+.rl .name{font-weight:600;color:var(--text);text-decoration:none}
+.rl .name:hover{text-decoration:underline}
+.rl .sub{color:var(--muted);font-size:var(--fs-xs)}
+.rl .thr{font-variant-numeric:tabular-nums;text-align:right;color:var(--text-2)}
+.rl .src{color:var(--muted);font-size:var(--fs-xs);text-align:right}
+.rl .head{background:var(--panel);color:var(--muted);font-size:var(--fs-xs);padding-block:6px}
+.done{font-size:var(--fs-xs);color:var(--ok);margin-left:6px;white-space:nowrap}
+.ct{width:100%;border-collapse:collapse;font-size:var(--fs-sm)}
+.ct th{text-align:left;color:var(--muted);font-weight:500;font-size:var(--fs-xs);padding:6px 8px;border-bottom:1px solid var(--border)}
+.ct td{padding:8px;border-bottom:1px solid var(--border)}
+.ct tr:hover td{background:var(--surface)}
+.ct .acts{text-align:right;white-space:nowrap;opacity:.55}
+.ct tr:hover .acts,.ct tr:focus-within .acts{opacity:1}
+.rar{white-space:nowrap}
+/* quick weave */
+.recipe{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-card);overflow:hidden}
+.recipe .rhead{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--border)}
+.recipe .rhead h4{font:700 1.1rem/1.2 var(--display);margin:0}
+.recipe .slot{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--border)}
+.recipe .slot .k{color:var(--muted);font-size:var(--fs-xs)}
+.recipe .slot .v{font-weight:600}
+.recipe .slot .d{grid-column:2;color:var(--muted);font-size:var(--fs-xs)}
+.recipe .slot .btn{grid-row:1/span 2;grid-column:3}
+.recipe .foot{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;flex-wrap:wrap}
+.lock{font-size:var(--fs-xs);color:var(--muted)}
+/* ritual */
+.rit{display:grid;gap:14px}
+.rit-row{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.rit-row svg.thread{position:absolute;left:0;right:0;top:50%;width:100%;height:40px;transform:translateY(-50%);pointer-events:none}
+.rs{position:relative;z-index:1;min-height:150px;border-radius:var(--r-card);border:1.5px dashed var(--border-strong);background:var(--bg);display:grid;place-items:center;text-align:center;padding:12px;gap:4px}
+.rs .n{font:700 .95rem/1.2 var(--display);color:var(--text)}
+.rs .h{font-size:var(--fs-xs);color:var(--muted)}
+.rs.filled{border-style:solid;border-color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--bg))}
+.rs.filled .item{font-size:var(--fs-sm);color:var(--text)}
+.rs .glyph{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--surface-2);color:var(--accent);font:700 .8rem var(--display)}
+.rit-foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.rit-foot .hint{font-size:var(--fs-sm);color:var(--muted)}
+/* tokens */
+.radii{display:flex;flex-wrap:wrap;gap:10px}
+.radii div{width:74px;height:56px;border:1px solid var(--border-strong);background:var(--surface);display:grid;place-items:end start;padding:6px;font:.7rem/1 ui-monospace,Consolas,monospace;color:var(--muted)}
+.radii.now div{border-color:var(--bad);border-style:dashed}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:var(--fs-xs);padding:4px 10px 4px 8px;border-radius:var(--r-pill);border:1px solid var(--border);background:var(--surface);border-left-width:4px}
+.themes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.th{border-radius:var(--r-card);padding:12px;border:1px solid var(--border)}
+.th.parch{background:#fffdf8;border-color:#ddd3bf;color:#1f1d1a}
+.th.parch .chip{background:#fffdf8;border-color:#ddd3bf;color:#1f1d1a}
+.th small{display:block;font-size:var(--fs-xs);margin-bottom:8px;opacity:.75}
+.next{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.next div{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-card);padding:16px}
+.next ol{margin:8px 0 0;padding-left:20px;color:var(--text-2)}
+.next li{margin-bottom:6px}
+.keep{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:18px}
+.keep p{font-size:var(--fs-sm)}
+/* landing mock */
+.lp{position:relative;border-radius:var(--r-card);border:1px solid var(--border);background:radial-gradient(ellipse 70% 80% at 75% 0%,#2b1c0c,var(--bg) 70%);padding:22px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:22px;align-items:center}
+.lp h4{font:700 clamp(1.5rem,3vw,2.1rem)/1.05 var(--display);margin:0 0 10px}
+.lp p{font-size:.92rem;margin:0 0 14px}
+.lp .acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.lp .note{font-size:var(--fs-xs);color:var(--muted);margin-top:10px}
+.lp-pic{position:relative;aspect-ratio:4/3}
+.lp-sheet{position:absolute;inset:0 6% 8% 0;border-radius:6px;overflow:hidden;transform:rotate(-2deg);box-shadow:0 16px 40px rgb(0 0 0/.5);border:6px solid #fbf8f1}
+.lp-sheet svg{position:absolute;inset:0;width:100%;height:100%}
+.lp-seal{position:absolute;right:0;bottom:0;width:30%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#3d7bd8,#13306e 60%,#0a1838);border:4px solid #e9b04c;box-shadow:0 0 0 3px #7a4c10,0 8px 20px rgb(0 0 0/.5);display:grid;place-items:center;text-align:center;font:700 clamp(.55rem,1.3vw,.8rem)/1.05 var(--display);color:#ffe2a6;padding:8px}
+.lp-steps{grid-column:1/-1;position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding-top:6px}
+.lp-steps svg.thread{position:absolute;left:8%;right:8%;top:22px;width:84%;height:20px}
+.lp-step{position:relative;text-align:center;font-size:var(--fs-sm);color:var(--text-2)}
+.lp-step .dot{width:40px;height:40px;margin:2px auto 8px;border-radius:50%;background:var(--surface-2);border:1.5px solid var(--accent);display:grid;place-items:center;font:700 .9rem var(--display);color:var(--accent)}
+.lp-step b{display:block;font:700 .95rem/1.2 var(--display);color:var(--text);margin-bottom:2px}
+.phone{width:200px;border:1px solid var(--border-strong);border-radius:22px;padding:14px 12px;background:var(--bg);display:grid;gap:10px;font-size:.72rem}
+.phone h4{font:700 1.15rem/1.05 var(--display);margin:0}
+.phone .pic{height:110px;border-radius:6px;overflow:hidden;position:relative;border:4px solid #fbf8f1}
+.phone .pic svg{position:absolute;inset:0;width:100%;height:100%}
+.phone .btn{min-height:30px;font-size:.72rem}
+@media(max-width:820px){.lp{grid-template-columns:minmax(0,1fr)}.lp-pic{order:-1}}
+footer{padding:32px 0 56px;color:var(--muted);font-size:var(--fs-sm)}
+@media(max-width:820px){.why,.pair,.pair.wide,.next,.keep,.themes{grid-template-columns:minmax(0,1fr)}.rv-body{grid-template-columns:minmax(0,1fr);height:auto}.rv-map{height:300px}.rv-side{max-height:180px}.tally .row{grid-template-columns:minmax(0,1fr) 90px}.tally .where{display:none}.rit-row{grid-template-columns:repeat(2,minmax(0,1fr))}.rit-row svg.thread{display:none}.rl .it{grid-template-columns:minmax(0,1fr) 40px}.rl .bio,.rl .src{display:none}}
+@media(prefers-reduced-motion:no-preference){.rs.filled{animation:settle .5s ease-out both}@keyframes settle{from{transform:translateY(6px);opacity:.4}}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <h1>Realm Weaver design review</h1>
+  <p class="lede">The theming is strong: seven complete palettes on one shared set of colour tokens. Two things hold the app back. The map, which is the thing a GM came for, starts below the fold on every screen. And the brand you built for the landing page stops there.</p>
+  <p class="muted" style="font-size:.85rem;margin-top:10px">Reviewed on 2 December 2026 against main at 1877add. The <b>Now</b> panels are screenshots of the running app at 1440×900 and 390×844. The <b>Suggested</b> panels are live HTML mockups using the Ember tokens from <code>src/index.css</code>. Nothing in the repo was changed.</p>
+  <nav class="toc" aria-label="Findings">
+    <a href="#map">The map is the product</a><a href="#brand">Carry the brand inside</a><a href="#links">Give links a style</a><a href="#lists">Quieter lists</a><a href="#weave">The roll as a recipe card</a><a href="#ritual">Give the ritual a stage</a><a href="#tokens">Tokens beyond colour</a><a href="#landing">The landing page</a><a href="#next">Suggested order</a>
+  </nav>
+  <div class="tally" role="table" aria-label="Findings by impact">
+    <div class="row head" role="row"><span role="columnheader">Finding</span><span class="where" role="columnheader">Where</span><span role="columnheader">Impact</span></div>
+    <div class="row" role="row"><span>The map starts 535px down the realm page; on a phone it is fully below the fold</span><span class="where">RealmPage, SvgViewer</span><span class="meter"><i style="width:95%"></i></span></div>
+    <div class="row" role="row"><span>Page titles fall back to the browser default; Cinzel lives only on the landing page</span><span class="where">pages.css (no h1 rule)</span><span class="meter"><i style="width:75%"></i></span></div>
+    <div class="row" role="row"><span>Links are unstyled: browser blue, visited purple, or accent orange depending on the page</span><span class="where">no <code>a</code> rule anywhere</span><span class="meter"><i style="width:70%"></i></span></div>
+    <div class="row" role="row"><span>Every list row carries 4–5 equal-weight pills or buttons</span><span class="where">Realms, Components</span><span class="meter"><i style="width:60%"></i></span></div>
+    <div class="row" role="row"><span>Rolled components sit in a ragged line, with Re-roll buttons drifting with text length</span><span class="where">QuickWeavePage</span><span class="meter"><i style="width:50%"></i></span></div>
+    <div class="row" role="row"><span>The ritual, the app's signature moment, is four small boxes in an empty page</span><span class="where">RitualPage</span><span class="meter"><i style="width:50%"></i></span></div>
+    <div class="row" role="row"><span>Only colours are tokens: 8 radii, about 14 font sizes, 7 shadows, and hard-coded rarity hex values</span><span class="where">pages.css, nav.css</span><span class="meter"><i style="width:45%"></i></span></div>
+    <div class="row" role="row"><span>The landing hero shows the logo, not a realm; on a phone the call to action is below the fold</span><span class="where">LandingPage</span><span class="meter"><i style="width:40%"></i></span></div>
+  </div>
+</div></header>
+
+<main>
+<section class="band" id="map"><div class="wrap">
+  <h2>The map is the product, so give it the first screen</h2>
+  <div class="why">
+    <div><p>On the realm page, the GM sees a back link, the generated name, a components line, a Map details button, two meta lines, a full-width Objectives card and the area tabs before the map begins at about 535px. On a 390px phone the whole first screen is header, and the map doesn't appear at all.</p><p>When a GM opens a realm mid-session they want the board. Everything above it is reference they read once.</p></div>
+    <ul class="how">
+      <li>Fold the header into two lines: the full name in Cinzel (without the trailing "Map"), and one meta line that keeps the components, since names can change and the components identify the realm. The seed moves behind Map details.</li>
+      <li>Put the area tabs, Objectives progress and actions on one toolbar row.</li>
+      <li>Give the map <code>height: calc(100dvh - header - toolbar)</code> and let it break out of the 1200px <code>.app-main</code> cap. Zoom controls float on the map.</li>
+      <li>Objectives become a small progress ring that opens the existing panel, so nothing is lost.</li>
+    </ul>
+  </div>
+  <div class="pair wide">
+    <figure><figcaption><b>Now</b> the realm page at 1440×900</figcaption><div class="shot"><img src="img/ember-realm.png" alt="Current realm page: the map begins about 535 pixels down, under a long header and a full-width Objectives card" loading="lazy"></div>
+      <figcaption style="margin-top:12px"><b>Now</b> on a phone</figcaption><div class="shot" style="max-width:220px"><img src="img/phone-realm.png" alt="Current realm page on a phone: the first screen is all header" loading="lazy"></div></figure>
+    <figure><figcaption><b>Suggested</b> the map takes the screen</figcaption>
+      <div class="stage rv">
+        <div class="rv-head">
+          <div><div class="crumb"><a href="#map">Realms</a></div><h4>Beginner's Sandspun Blightsap Varnish Desert Field and Dungeon</h4>
+            <div class="rv-meta"><span>Beginner's Needle · Sandspun Thread · Blightsap Varnish</span><span><span class="sw" style="background:#c9b24a"></span><b>Desert</b></span><span>Threat 1</span><span>Quick Weave, 2 Dec</span></div></div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn">Map details</button><button class="btn">Export</button><button class="btn primary">Assign map</button></div>
+        </div>
+        <div class="rv-tools">
+          <div class="seg" role="group" aria-label="Area"><button aria-pressed="true">Field</button><button aria-pressed="false">Floor 1</button><button aria-pressed="false">Floor 2</button><button aria-pressed="false">Floor 3</button></div>
+          <button class="btn obj"><svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="none" stroke="var(--surface-2)" stroke-width="5"/><circle cx="18" cy="18" r="15" fill="none" stroke="var(--ok)" stroke-width="5" stroke-dasharray="31 94" transform="rotate(-90 18 18)" stroke-linecap="round"/></svg>Objectives 1 of 3</button>
+        </div>
+        <div class="rv-body">
+          <div class="rv-map" id="mapbox"><svg id="mapsvg" role="img" aria-label="Sample desert field map"></svg>
+            <div class="rv-zoom"><button class="btn icon" aria-label="Zoom in">+</button><button class="btn icon" aria-label="Zoom out">−</button></div></div>
+          <aside class="rv-side" aria-label="Placements"><h5>Placements <span class="muted">7</span></h5>
+            <div class="pl on"><b>S</b><span>Spawn point</span><small>AD2</small></div>
+            <div class="pl"><b>E7</b><span>Mine entrance</span><small>AP57–AR60</small></div>
+            <div class="pl"><b>X1</b><span>Dungeon entrance</span><small>AQ58</small></div>
+            <div class="pl"><b>E1</b><span>Lair</span><small>1 giant beetle</small></div>
+            <div class="pl"><b>E2</b><span>Wandering monster</span><small>1 carrion swarm</small></div>
+            <div class="pl"><b>E3</b><span>Outpost</span><small>BK14–BO17</small></div>
+          </aside>
+        </div>
+      </div>
+    </figure>
+  </div>
+</div></section>
+
+<section class="band" id="brand"><div class="wrap">
+  <h2>Carry the brand inside the app</h2>
+  <div class="why">
+    <div><p>The landing page has a voice: Cinzel titles, the glowing logo, an amber call to action. Click Quick Weave and that voice disappears. Every working page title is the browser's default system-ui bold at 2em, because <code>pages.css</code> has no <code>h1</code> rule. Cinzel is already bundled (700 weight), so this costs nothing to load.</p></div>
+    <ul class="how">
+      <li>Use Cinzel for page titles and section headings (h1, h2) only. It is a display face, and in body text, tables or buttons it gets heavy fast.</li>
+      <li>Set a six-step scale and use it everywhere. Today 0.7, 0.72, 0.75, 0.78 and 0.8rem all exist, and nobody can tell them apart.</li>
+      <li>Give the page title a row that holds the page's primary action on the right, so Quick Weave's Roll and Weave sit at the title's level.</li>
+    </ul>
+  </div>
+  <div class="pair">
+    <figure><figcaption><b>Now</b> page title and actions</figcaption>
+      <div class="stage"><div class="titlebar" style="display:block"><div class="sys">Quick Weave</div><p class="muted" style="font-size:.95rem;margin:10px 0">Generate a realm from the whole catalog for a one-shot. Nothing is consumed; the new map belongs to no one until you assign it…</p><div style="display:flex;gap:6px"><button class="btn" style="border-color:var(--accent)">Roll</button><button class="btn primary" style="font-weight:400">Weave</button></div></div></div></figure>
+    <figure><figcaption><b>Suggested</b> one title row, with Cinzel</figcaption>
+      <div class="stage"><div class="titlebar"><div class="t">Quick Weave</div><div style="display:flex;gap:6px"><button class="btn">Roll again</button><button class="btn primary">Weave this realm</button></div></div><p style="font-size:.95rem;margin:0">A random realm from the whole catalog. Nothing is used up, and the map is yours to hand out.</p></div></figure>
+  </div>
+  <div class="ladder" style="margin-top:20px" aria-label="Suggested type scale">
+    <div><span>--fs-2xl 2.5rem</span><b style="font:700 2.5rem/1.1 var(--display)">Realms</b></div>
+    <div><span>--fs-xl 1.75rem</span><b style="font:700 1.75rem/1.1 var(--display)">Advanced options</b></div>
+    <div><span>--fs-lg 1.25rem</span><b style="font-size:1.25rem">Placements</b></div>
+    <div><span>--fs-md 1rem</span><span style="font:1rem/1.5 system-ui;color:var(--text)">Body text and controls. Inputs stay at 16px so phones don't zoom.</span></div>
+    <div><span>--fs-sm .875rem</span><span style="font:.875rem/1.5 system-ui;color:var(--text-2)">Table cells, secondary buttons, meta lines</span></div>
+    <div><span>--fs-xs .75rem</span><span style="font:.75rem/1.5 system-ui;color:var(--muted)">Captions and counts; the smallest size, and never below it</span></div>
+  </div>
+</div></section>
+
+<section class="band" id="links"><div class="wrap">
+  <h2>Give links one style</h2>
+  <div class="why">
+    <div><p>No stylesheet styles <code>a</code>, so links fall back to the browser. "← Realms" and realm names render in browser blue, visited ones in purple, and in Parchment the blue is the raw <code>#0000ee</code>. Meanwhile Components and Player draw names in the amber accent, the same colour as the primary button. A GM can't tell what is clickable from colour alone.</p></div>
+    <ul class="how">
+      <li>Add one global rule: <code>a { color: var(--link) }</code>, with <code>--link</code> set per palette. Text colour with an underline in <code>--accent-2-text</code> keeps rows calm.</li>
+      <li>Keep amber for actions (buttons) only. Then amber always means "do something", never "go somewhere".</li>
+      <li>Drop the visited colour; for a GM's own list it is noise.</li>
+    </ul>
+  </div>
+  <div class="pair">
+    <figure><figcaption><b>Now</b> three link treatments</figcaption><div class="stage links">
+      <div class="l"><span class="blue">← Realms</span><span class="muted">realm page</span></div>
+      <div class="l"><span class="purp">Beginner's Wheatgold Beastward Wax Plains…</span><span class="muted">realms list, visited</span></div>
+      <div class="l"><span class="org">Beastward Wax</span><span class="muted">components table</span></div>
+      <div class="l light"><span class="blue">← Realms</span><span style="color:#6b665e">Parchment</span></div></div></figure>
+    <figure><figcaption><b>Suggested</b> one <code>--link</code> token</figcaption><div class="stage links">
+      <div class="l"><a class="tok" href="#links">Realms</a><span class="muted">back link, no arrow glyph needed</span></div>
+      <div class="l"><a class="tok" href="#links">Beginner's Wheatgold Beastward Wax Plains Field</a><span class="muted">realms list</span></div>
+      <div class="l"><a class="tok" href="#links">Beastward Wax</a><span class="muted">components table</span></div>
+      <div class="l light"><a class="tok light" href="#links">Realms</a><span style="color:#6b665e">Parchment</span></div></div></figure>
+  </div>
+</div></section>
+
+<section class="band" id="lists"><div class="wrap">
+  <h2>Quieter lists: one signal per column</h2>
+  <div class="why">
+    <div><p>On Realms, each row carries up to five outlined pills (kind, biome, threat, source, completion) in the same shape, so nothing stands out. Every name also ends in "Map", which repeats down the column without telling realms apart. On Components, every row has four equal buttons (Edit, Clone, Assign, Archive), which makes 36 buttons on screen and a ragged right edge where Clone is missing.</p></div>
+    <ul class="how">
+      <li>Make them columns, not pills: a biome swatch with its name, threat as a right-aligned number, and source as quiet text. Only status (Completed ×3) keeps a coloured treatment, because it is the one thing that changes.</li>
+      <li>Drop the trailing "Map" from list names, but keep the full name otherwise, needle prefix included. Keep the components line under it too: map names can change, and the recipe is what identifies a realm.</li>
+      <li>Components: keep Edit visible and move Clone, Assign and Archive into a ⋯ menu, or show them at full strength on row hover and focus (the mock does this).</li>
+    </ul>
+  </div>
+  <div class="pair">
+    <figure><figcaption><b>Now</b> Realms list</figcaption><div class="shot"><img src="img/ember-realms.png" alt="Current realms list with many outlined pills on each row" loading="lazy"></div></figure>
+    <figure><figcaption><b>Suggested</b> columns instead of pills</figcaption><div class="stage" style="padding:0;border:0">
+      <div class="rl" role="table" aria-label="Realms">
+        <div class="it head" role="row"><span>Realm</span><span class="bio">Biome</span><span class="thr">Threat</span><span class="src">Source</span></div>
+        <div class="it" role="row"><div><a class="name" href="#lists">Beginner's Sandspun Blightsap Varnish Desert Field and Dungeon</a><div class="sub">Beginner's Needle · Sandspun Thread · Blightsap Varnish</div></div><span class="bio"><span class="sw" style="background:#c9b24a"></span>Desert</span><span class="thr">1</span><span class="src">Quick Weave</span></div>
+        <div class="it" role="row"><div><a class="name" href="#lists">Beginner's Wheatgold Beastward Wax Plains Field</a><span class="done">Completed ×1</span><div class="sub">Beginner's Needle · Wheatgold Thread · Beastward Wax</div></div><span class="bio"><span class="sw" style="background:#d9c56a"></span>Plains</span><span class="thr">1</span><span class="src">Ritual</span></div>
+        <div class="it" role="row"><div><a class="name" href="#lists">Glass Mossgreen Beastward Wax Forest Field</a><div class="sub">Glass Needle · Mossgreen Thread · Beastward Wax</div></div><span class="bio"><span class="sw" style="background:#4f9d4a"></span>Forest</span><span class="thr">7</span><span class="src">Quick Weave</span></div>
+        <div class="it" role="row"><div><a class="name" href="#lists">Beginner's Reedwoven Brigand's Pitch Swamp Field and Dungeon</a><span class="done">Completed ×3</span><div class="sub">Beginner's Needle · Reedwoven Thread · Brigand's Pitch</div></div><span class="bio"><span class="sw" style="background:#5e7d55"></span>Swamp</span><span class="thr">1</span><span class="src">Ritual</span></div>
+      </div>
+      <div style="margin-top:14px" class="shot"><table class="ct" style="background:var(--bg)"><thead><tr><th>Name</th><th>Type</th><th>Rarity</th><th>Details</th><th style="text-align:right">Actions</th></tr></thead><tbody>
+        <tr><td><a class="tok" href="#lists">Beastward Wax</a> <span class="muted" style="font-size:.75rem">6 maps</span></td><td>Coating</td><td class="rar"><span class="sw" style="background:#9aa0ad;border-radius:50%"></span>Common</td><td class="muted">Beast · Field</td><td class="acts"><button class="btn">Edit</button> <button class="btn icon" aria-label="More actions for Beastward Wax">⋯</button></td></tr>
+        <tr><td><a class="tok" href="#lists">Beginner's Needle</a> <span class="muted" style="font-size:.75rem">12 maps</span></td><td>Needle</td><td class="rar"><span class="sw" style="background:#9aa0ad;border-radius:50%"></span>Common</td><td class="muted">Tier 1 · Iron</td><td class="acts"><button class="btn">Edit</button> <button class="btn icon" aria-label="More actions for Beginner's Needle">⋯</button></td></tr>
+        <tr><td><a class="tok" href="#lists">Blightsap Varnish</a></td><td>Coating</td><td class="rar"><span class="sw" style="background:#a77bdb;border-radius:50%"></span>Epic</td><td class="muted">Plant, Beast · Field + Dungeon</td><td class="acts"><button class="btn">Edit</button> <button class="btn icon" aria-label="More actions for Blightsap Varnish">⋯</button></td></tr>
+      </tbody></table></div>
+    </div></figure>
+  </div>
+</div></section>
+
+<section class="band" id="weave"><div class="wrap">
+  <h2>Show the roll as a recipe card</h2>
+  <div class="why">
+    <div><p>After a roll, each line reads as one long sentence: the name, then rarity and tags in a lighter tone, then a "Random" pill, then Re-roll. Because each Re-roll sits after its text, the three buttons land at three different x positions. The heading "A new map from" is half a sentence.</p></div>
+    <ul class="how">
+      <li>Use a fixed grid: slot label, the name in bold, details under it, and Re-roll pinned in the right-hand column.</li>
+      <li>Drop the "Random" pill, since random is the default. Mark only the exception, "picked by hand", which already exists as your folded-options note.</li>
+      <li>Put Weave on the card it acts on, named for its result ("Weave this realm"), so the primary action sits next to what it consumes.</li>
+    </ul>
+  </div>
+  <div class="pair">
+    <figure><figcaption><b>Now</b> after Roll</figcaption><div class="shot"><img src="img/ember-quickweave-rolled.png" alt="Current Quick Weave roll result with Re-roll buttons at uneven positions" loading="lazy"></div></figure>
+    <figure><figcaption><b>Suggested</b> aligned slots, the action on the card</figcaption><div class="stage">
+      <div class="recipe">
+        <div class="rhead"><h4>Rolled components</h4><span class="lock">Desert field and a 3-floor dungeon</span></div>
+        <div class="slot"><span class="k">Needle</span><span class="v">Beginner's Needle</span><span class="d">Common · Tier 1</span><button class="btn">Re-roll</button></div>
+        <div class="slot"><span class="k">Thread</span><span class="v">Sandspun Thread</span><span class="d">Common · Desert · Fire</span><button class="btn">Re-roll</button></div>
+        <div class="slot"><span class="k">Coating</span><span class="v">Blightsap Varnish</span><span class="d">Epic · Plant, Beast · Field + Dungeon · 3 floors</span><button class="btn">Re-roll</button></div>
+        <div class="foot"><button class="btn">Roll all again</button><button class="btn primary">Weave this realm</button></div>
+      </div></div></figure>
+  </div>
+</div></section>
+
+<section class="band" id="ritual"><div class="wrap">
+  <h2>Give the ritual a stage</h2>
+  <div class="why">
+    <div><p>The ritual is the most Realm Weaver thing in the app: a needle, a thread and a coating become a world. Today it is four small dashed boxes in the top third of an otherwise empty page, and the disabled Perform ritual button is a muddy brown that reads as broken rather than "not yet".</p></div>
+    <ul class="how">
+      <li>Make the slots larger and join them with a drawn thread (an SVG line through the slots), so the order Needle → Thread → Coating → Map is visible.</li>
+      <li>Filled slots take the accent edge and a short settle motion. That is the one moment of motion, and it answers the user's drop.</li>
+      <li>Disabled Perform says what is missing ("Add a coating to begin") instead of dimming the colour.</li>
+    </ul>
+  </div>
+  <div class="pair wide">
+    <figure><figcaption><b>Now</b></figcaption><div class="shot"><img src="img/ember-ritual.png" alt="Current ritual page with four small slots and lots of empty space" loading="lazy"></div></figure>
+    <figure><figcaption><b>Suggested</b> slots on a thread</figcaption><div class="stage rit">
+      <div class="rit-row">
+        <svg class="thread" viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true"><path d="M10 20 C 80 4, 120 36, 200 20 S 320 4, 390 20" fill="none" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 5" opacity=".7" vector-effect="non-scaling-stroke"/></svg>
+        <div class="rs filled"><span class="glyph">N</span><span class="n">Needle</span><span class="item">Beginner's Needle</span></div>
+        <div class="rs filled"><span class="glyph">T</span><span class="n">Thread</span><span class="item">Sandspun Thread</span></div>
+        <div class="rs"><span class="glyph" style="color:var(--muted)">C</span><span class="n">Coating</span><span class="h">Drag one here or pick from your inventory</span></div>
+        <div class="rs"><span class="glyph" style="color:var(--muted)">M</span><span class="n">Map</span><span class="h">Optional. Leave empty for a new map.</span></div>
+      </div>
+      <div class="rit-foot"><button class="btn primary" disabled>Perform ritual</button><span class="hint">Add a coating to begin.</span><button class="btn" style="margin-left:auto">Random</button><button class="btn">Clear all</button></div>
+    </div></figure>
+  </div>
+</div></section>
+
+<section class="band" id="tokens"><div class="wrap">
+  <h2>Make radius, type, depth and rarity tokens too</h2>
+  <div class="why">
+    <div><p>Colour is fully tokenised and that work shows: switching theme is instant and complete. Everything else is set by hand. There are eight radii (cards are 10px, but the Inventory, Placements and Ritual panels are 12px), about fourteen font sizes, seven different shadows, and a modal backdrop tinted navy even in Ember. Rarity and component-type colours are hard-coded hex, so they don't change with the theme, and <code>#3f9b5a</code> and <code>#4a78c2</code> each mean two unrelated things (thread and uncommon, map and rare).</p></div>
+    <ul class="how">
+      <li>Use four radii tied to hierarchy: control 6, card 10, sheet 16, pill.</li>
+      <li>Use two elevations: a raised element (flyout, popover) and an overlay (modal, sheet).</li>
+      <li>Add <code>--rarity-*</code> and <code>--kind-*</code> to every palette, chosen so the two sets never share a hue.</li>
+      <li>Add a <code>--map-paper</code> token for the SVG frame's <code>#fbf8f1</code>, so keeping it cream becomes a stated choice.</li>
+    </ul>
+  </div>
+  <div class="pair">
+    <figure><figcaption><b>Now</b> radii in use</figcaption><div class="stage"><div class="radii now">
+      <div style="border-radius:4px">4</div><div style="border-radius:6px">6</div><div style="border-radius:8px">8</div><div style="border-radius:10px">10</div><div style="border-radius:12px">12</div><div style="border-radius:14px">14</div><div style="border-radius:16px">16</div><div style="border-radius:999px;place-items:center">999</div></div>
+      <p style="margin:14px 0 6px;font-size:.85rem">Rarity is the same hex in every theme, and it collides with type:</p>
+      <div class="themes"><div class="th"><small>Ember</small><div class="chips"><span class="chip" style="border-left-color:#3f9b5a">Uncommon</span><span class="chip" style="border-left-color:#3f9b5a">Thread</span><span class="chip" style="border-left-color:#4a78c2">Rare</span><span class="chip" style="border-left-color:#4a78c2">Map</span></div></div>
+      <div class="th parch"><small>Parchment</small><div class="chips"><span class="chip" style="border-left-color:#3f9b5a">Uncommon</span><span class="chip" style="border-left-color:#3f9b5a">Thread</span><span class="chip" style="border-left-color:#4a78c2">Rare</span><span class="chip" style="border-left-color:#4a78c2">Map</span></div></div></div></div></figure>
+    <figure><figcaption><b>Suggested</b> four radii, themed rarity</figcaption><div class="stage"><div class="radii">
+      <div style="border-radius:var(--r-control)">control</div><div style="border-radius:var(--r-card)">card</div><div style="border-radius:var(--r-sheet) var(--r-sheet) 0 0">sheet</div><div style="border-radius:var(--r-pill);place-items:center">pill</div></div>
+      <p style="margin:14px 0 6px;font-size:.85rem">Rarity uses a dot (a rank), type uses an edge (a kind), and each palette sets its own values:</p>
+      <div class="themes"><div class="th"><small>Ember</small><div class="chips"><span class="chip" style="border-left-color:var(--border)"><span class="sw" style="background:#6fcf8f;border-radius:50%"></span>Uncommon</span><span class="chip" style="border-left-color:#2fb5a4">Thread</span><span class="chip" style="border-left-color:var(--border)"><span class="sw" style="background:#7fb2ff;border-radius:50%"></span>Rare</span><span class="chip" style="border-left-color:#d9a35b">Map</span></div></div>
+      <div class="th parch"><small>Parchment</small><div class="chips"><span class="chip"><span class="sw" style="background:#2f7d4f;border-radius:50%"></span>Uncommon</span><span class="chip" style="border-left-color:#1d7a6e">Thread</span><span class="chip"><span class="sw" style="background:#1f5fa8;border-radius:50%"></span>Rare</span><span class="chip" style="border-left-color:#8f5800">Map</span></div></div></div></div></figure>
+  </div>
+<pre>/* index.css, beside the colour tokens: shared by every palette */
+:root {
+  --r-control: 6px;  --r-card: 10px;  --r-sheet: 16px;  --r-pill: 999px;
+  --fs-xs: .75rem;  --fs-sm: .875rem;  --fs-md: 1rem;  --fs-lg: 1.25rem;  --fs-xl: 1.75rem;  --fs-2xl: 2.5rem;
+  --shadow-raised: 0 6px 16px rgb(0 0 0 / .3);
+  --shadow-overlay: 0 16px 40px rgb(0 0 0 / .45);
+  --display: Cinzel, serif;
+}
+/* per palette, e.g. [data-theme='parchment'] */
+  --link: var(--text);  --rarity-uncommon: #2f7d4f;  --rarity-rare: #1f5fa8;  --kind-thread: #1d7a6e;  --map-paper: #fbf8f1;
+
+.app-main h1 { font: 700 var(--fs-2xl)/1.1 var(--display); }
+a { color: var(--link); text-decoration-color: var(--accent-2-text); text-underline-offset: 3px; }</pre>
+</div></section>
+
+<section class="band" id="landing"><div class="wrap">
+  <h2>The landing page: show a realm, not the badge</h2>
+  <div class="why">
+    <div><p>This is the strongest screen in the app. The headline is specific and speaks to a GM's real problem. The actions are well ranked (Quick Weave, then Browse realms, then a text link). The note under them answers the first objection ("Nothing is used up"). The logo art is a genuine asset.</p>
+      <p>Four things hold it back:</p>
+      <ul class="how">
+        <li><b>The picture is the logo,</b> and the logo is already in the header. A GM decides in a second whether this tool makes maps they'd use, so show one: a real generated map, with the logo as a seal on its corner.</li>
+        <li><b>Too much reading before the button.</b> The second paragraph (seeds, recipes, mirrored variants) is mechanics, and "mirrored variant" means nothing yet. It belongs in How weaving works.</li>
+        <li><b>On a phone the logo fills the first screen</b> and the call to action sits about 1,000px down, under two paragraphs. Phone order should be headline, a short map band, then the button.</li>
+        <li><b>Two left edges.</b> The hero text starts at about 210px, but How weaving works starts at 92px. Pick one edge.</li>
+      </ul></div>
+    <div><p>Smaller notes:</p>
+      <ul class="how">
+        <li>"For game masters" is a tracked all-caps eyebrow, which reads as template chrome. The role switcher and the headline already say who this is for, so it can go.</li>
+        <li>The steps really are a sequence, so numbering them is earned. But "Step 1" above an icon above a title is three labels for one idea. Join the three on a thread instead, the same motif as the ritual, so the landing teaches the ritual's shape.</li>
+        <li>The three identical bordered cards are the most generic part of the page. The step text is good; the boxes aren't needed.</li>
+        <li>Cinzel has no true lowercase, so "Run a one-shot tonight." renders in small caps. That's fine for a headline, but keep it short. Never set a sentence of body text in it.</li>
+      </ul></div>
+  </div>
+  <div class="pair wide">
+    <figure><figcaption><b>Now</b> at 1440×900 and 390×844</figcaption><div class="shot"><img src="img/ember-landing.png" alt="Current landing page: headline left, large logo right, three step cards below" loading="lazy"></div>
+      <div class="shot" style="max-width:200px;margin-top:12px"><img src="img/phone-landing.png" alt="Current landing page on a phone: the logo fills the first screen" loading="lazy"></div></figure>
+    <figure><figcaption><b>Suggested</b> a woven realm as the picture, steps on a thread</figcaption>
+      <div class="lp">
+        <div><h4>Run a one-shot tonight.</h4>
+          <p>A map and its encounters for the game you already play, woven from three components. Weave one yourself, or hand your party the components and let them weave their own.</p>
+          <div class="acts"><button class="btn primary">Quick Weave</button><button class="btn">Browse realms</button><a href="#landing" style="font-size:.85rem">How it works</a></div>
+          <div class="note">Quick Weave draws from the whole catalog. Nothing is used up.</div></div>
+        <div class="lp-pic"><div class="lp-sheet"><svg class="mapfig" data-seed="7" data-ground="#5e8f4e" data-rock="#3f6b3a" data-water="#4c86b8" role="img" aria-label="Sample forest field map"></svg></div><div class="lp-seal">Realm<br>Weaver</div></div>
+        <div class="lp-steps">
+          <svg class="thread" viewBox="0 0 400 20" preserveAspectRatio="none" aria-hidden="true"><path d="M0 10 C 70 0, 130 20, 200 10 S 330 0, 400 10" fill="none" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 5" opacity=".6" vector-effect="non-scaling-stroke"/></svg>
+          <div class="lp-step"><span class="dot">1</span><b>Gather components</b>A needle, a thread and a coating.</div>
+          <div class="lp-step"><span class="dot">2</span><b>Weave the realm</b>Same recipe, same realm, every time.</div>
+          <div class="lp-step"><span class="dot">3</span><b>Play and reward</b>Hand out the map when it's cleared.</div>
+        </div>
+      </div>
+      <figcaption style="margin-top:14px"><b>Suggested</b> on a phone: headline, map band, then the button</figcaption>
+      <div class="phone"><h4>Run a one-shot tonight.</h4><div class="pic"><svg class="mapfig" data-seed="7" data-ground="#5e8f4e" data-rock="#3f6b3a" data-water="#4c86b8" aria-hidden="true"></svg></div><span style="color:var(--text-2)">A map and its encounters for the game you already play.</span><div style="display:flex;gap:6px"><button class="btn primary">Quick Weave</button><button class="btn">Browse realms</button></div></div>
+    </figure>
+  </div>
+</div></section>
+
+<section class="band" id="next"><div class="wrap">
+  <h2>Suggested order: tokens first, then the realm page</h2>
+  <p>Each step is one PR and leaves the app working. The first is mostly mechanical and makes the rest cheaper; the second is where a GM will feel the difference.</p>
+  <div class="next">
+    <div><h3>1. Foundations</h3><ol><li>Radius, type, elevation and <code>--display</code> tokens</li><li>Global <code>h1</code>/<code>h2</code> rule and the <code>a</code> rule</li><li>Merge the duplicate blocks (<code>.inventory-panel</code>, <code>.scroll-frame</code>, <code>.app-sheet__body</code>)</li></ol></div>
+    <div><h3>2. The realm page</h3><ol><li>A two-line header and the toolbar row</li><li>The map fills the viewport and breaks the 1200px cap</li><li>The Objectives ring opens the existing panel</li></ol></div>
+    <div><h3>3. Polish</h3><ol><li>Rarity and kind tokens in all seven palettes, a good piece for you to own</li><li>The Quick Weave recipe card</li><li>Ritual slots on a thread; list columns and the row ⋯ menu</li><li>The landing hero with a real map, and its phone order</li></ol></div>
+  </div>
+  <div class="keep">
+    <div><h3>Keep: the palettes</h3><p>Seven complete themes on one shared token set, applied before first paint, is better groundwork than most shipped products have.</p></div>
+    <div><h3>Keep: the rail</h3><p>The icon rail with tone-coloured icons, flyouts and a phone tab bar is clear, and its active state (the inset bar) is the one selected treatment that reads instantly.</p></div>
+    <div><h3>Keep: the landing</h3><p>The headline, the ranked actions and the "nothing is used up" note are the best writing in the app. The changes above are about letting the rest of the app sound like it.</p></div>
+  </div>
+</div></section>
+</main>
+<footer><div class="wrap">Realm Weaver design review, 2 December 2026. Map, placements and list rows in the mockups are sample content shaped like the app's real output.</div></footer>
+
+<script>
+{
+  const box = document.getElementById('mapbox')
+  const s = document.getElementById('mapsvg')
+  const draw = () => {
+    const W = box.clientWidth, H = box.clientHeight, c = 14
+    const cols = Math.ceil(W / c), rows = Math.ceil(H / c)
+    let seed = 42
+    const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647
+    const rock = new Set()
+    for (let k = 0; k < 7; k++) {
+      const cx = Math.floor(rnd() * cols), cy = Math.floor(rnd() * rows), r = 2 + Math.floor(rnd() * 4)
+      for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r + rnd() * 3) rock.add((cx + x) + ',' + (cy + y))
+    }
+    let out = `<rect width="${W}" height="${H}" fill="#e3cf8c"/>`
+    for (const k of rock) { const [x, y] = k.split(',').map(Number); out += `<rect x="${x * c}" y="${y * c}" width="${c}" height="${c}" fill="#a39886"/>` }
+    const ox = Math.floor(cols * .62), oy = Math.floor(rows * .55)
+    out += `<rect x="${ox * c}" y="${oy * c}" width="${c * 2}" height="${c * 3}" fill="#8cc46a"/>`
+    for (let x = 0; x <= W; x += c) out += `<line x1="${x}" y1="0" x2="${x}" y2="${H}" stroke="#b9a66a" stroke-width=".5"/>`
+    for (let y = 0; y <= H; y += c) out += `<line x1="0" y1="${y}" x2="${W}" y2="${y}" stroke="#b9a66a" stroke-width=".5"/>`
+    const pin = (x, y, t, hl) => `<g transform="translate(${x * c + c / 2},${y * c + c / 2})">${hl ? `<circle r="16" fill="none" stroke="#3ee0cc" stroke-width="2.5"/>` : ''}<circle r="9" fill="#1c1204" stroke="#fff" stroke-width="1.5"/><text text-anchor="middle" dy="3.5" font-size="9" font-weight="700" fill="#fff" font-family="system-ui">${t}</text></g>`
+    out += pin(Math.floor(cols * .45), Math.floor(rows * .18), 'S', true) + pin(ox + 3, oy - 1, 'E2') + pin(Math.floor(cols * .2), Math.floor(rows * .7), 'E1') + pin(Math.floor(cols * .82), Math.floor(rows * .82), 'X1')
+    s.setAttribute('viewBox', `0 0 ${W} ${H}`)
+    s.innerHTML = out
+  }
+  const ro = new ResizeObserver(draw)
+  ro.observe(box)
+  const drawFig = svg => {
+    const W = svg.clientWidth, H = svg.clientHeight, c = Math.max(8, Math.round(W / 34))
+    if (!W || !H) return
+    let seed = Number(svg.dataset.seed) || 1
+    const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647
+    const cols = Math.ceil(W / c), rows = Math.ceil(H / c)
+    let out = `<rect width="${W}" height="${H}" fill="${svg.dataset.ground}"/>`
+    let wx = Math.floor(cols * .3)
+    for (let y = 0; y < rows; y++) { wx += Math.round(rnd() * 2 - 1); out += `<rect x="${wx * c}" y="${y * c}" width="${c * 2}" height="${c}" fill="${svg.dataset.water}"/>` }
+    for (let k = 0; k < cols * rows * .12; k++) { const x = Math.floor(rnd() * cols), y = Math.floor(rnd() * rows); out += `<circle cx="${x * c + c / 2}" cy="${y * c + c / 2}" r="${c * .42}" fill="${svg.dataset.rock}"/>` }
+    const rx = Math.floor(cols * .6), ry = Math.floor(rows * .3)
+    out += `<rect x="${rx * c}" y="${ry * c}" width="${c * 5}" height="${c * 4}" fill="#c9b48a" stroke="#7a5a2e" stroke-width="2"/>`
+    for (let x = 0; x <= W; x += c) out += `<line x1="${x}" y1="0" x2="${x}" y2="${H}" stroke="#000" stroke-opacity=".12" stroke-width=".5"/>`
+    for (let y = 0; y <= H; y += c) out += `<line x1="0" y1="${y}" x2="${W}" y2="${y}" stroke="#000" stroke-opacity=".12" stroke-width=".5"/>`
+    const pin = (x, y, t) => `<g transform="translate(${x * c + c / 2},${y * c + c / 2})"><circle r="${c * .55}" fill="#1c1204" stroke="#fff" stroke-width="1.5"/><text text-anchor="middle" dy="${c * .2}" font-size="${c * .55}" font-weight="700" fill="#fff" font-family="system-ui">${t}</text></g>`
+    out += pin(rx + 2, ry + 2, 'E1') + pin(Math.floor(cols * .12), Math.floor(rows * .75), 'S') + pin(Math.floor(cols * .85), Math.floor(rows * .8), 'X1')
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`)
+    svg.innerHTML = out
+  }
+  const figs = document.querySelectorAll('svg.mapfig')
+  const fro = new ResizeObserver(entries => { for (const e of entries) drawFig(e.target) })
+  for (const f of figs) fro.observe(f)
+  for (const g of document.querySelectorAll('.seg')) g.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return
+    for (const o of g.querySelectorAll('button')) o.setAttribute('aria-pressed', String(o === b))
+  })
+  for (const p of document.querySelectorAll('.pl')) p.addEventListener('click', () => {
+    for (const o of document.querySelectorAll('.pl')) o.classList.toggle('on', o === p)
+  })
+}
+</script>
+</body>
+</html>
