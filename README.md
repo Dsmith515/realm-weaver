@@ -24,7 +24,8 @@ The project is also a learning portfolio. It starts as a **modular monolith with
 - **Backend:** C# / ASP.NET Core (.NET 10) minimal APIs, EF Core and PostgreSQL
 - **Frontend:** React, TypeScript and Vite, with React Router and TanStack Query
 - **Tests:** xUnit (with Testcontainers), Vitest with React Testing Library, and Playwright
-- **Infrastructure:** Docker Compose, plus GitHub Actions for CI that pushes images to GHCR
+- **Infrastructure:** Docker Compose and a .NET Aspire AppHost, plus GitHub Actions for CI that pushes images to GHCR
+- **Observability:** OpenTelemetry traces, metrics and logs, viewed in the Aspire dashboard
 
 ## Getting started
 
@@ -42,10 +43,18 @@ dotnet run --project src/backend/RealmWeaver.Api
 cd src/frontend && npm install && npm run dev
 ```
 
+**Or in one command, with the dashboard.** The .NET Aspire AppHost starts Postgres, the API and the Vite app together and opens the Aspire dashboard (resources, console logs, structured logs, traces and metrics). Its login link is printed in the console:
+
+```bash
+dotnet run --project src/backend/RealmWeaver.AppHost   # dashboard at http://localhost:15080, API on 5080, web on the port it lists
+```
+
+The AppHost runs its own Postgres container and volume, so its data is separate from the compose database. See [OpenTelemetry](docs/learning/opentelemetry.md) for what the dashboard shows and how to use it.
+
 **Everything in containers.** To try the app without the .NET SDK or Node, run the whole stack in Docker. Then open http://localhost:8080:
 
 ```bash
-docker compose --profile full up -d --build   # Postgres, API and web (nginx serves the app and proxies /api)
+docker compose --profile full up -d --build   # Postgres, API, web (nginx serves the app and proxies /api) and the dashboard on 18888
 docker compose --profile full down            # stop it; add -v to also drop the database
 ```
 

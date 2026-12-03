@@ -1,9 +1,12 @@
+using System.Diagnostics;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+
+using OpenTelemetry.Trace;
 
 using Testcontainers.PostgreSql;
 
@@ -25,6 +28,12 @@ public sealed class RealmWeaverApiFactory : WebApplicationFactory<Program>, IAsy
 
     public string ConnectionString => database.GetConnectionString();
 
+    /// <summary>
+    /// Every span the API finished, as the OTLP exporter would have sent it. Tests in the collection run one at a
+    /// time, so a test can clear this, make its requests and then look at what was traced.
+    /// </summary>
+    public List<Activity> ExportedSpans { get; } = [];
+
     public async Task InitializeAsync() => await database.StartAsync();
 
     async Task IAsyncLifetime.DisposeAsync()
@@ -33,8 +42,12 @@ public sealed class RealmWeaverApiFactory : WebApplicationFactory<Program>, IAsy
         await database.DisposeAsync();
     }
 
-    protected override void ConfigureWebHost(IWebHostBuilder builder) =>
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
         builder.UseSetting("ConnectionStrings:RealmWeaver", database.GetConnectionString());
+        builder.ConfigureServices(services =>
+            services.ConfigureOpenTelemetryTracerProvider(tracing => tracing.AddInMemoryExporter(ExportedSpans)));
+    }
 }
 
 [CollectionDefinition(Name)]

@@ -7,6 +7,7 @@
     <ProjectReference Include="..\RealmWeaver.Modules.Rituals\RealmWeaver.Modules.Rituals.csproj" />
     <ProjectReference Include="..\RealmWeaver.Modules.Realms\RealmWeaver.Modules.Realms.csproj" />
     <ProjectReference Include="..\RealmWeaver.Generation\RealmWeaver.Generation.csproj" />
+    <ProjectReference Include="..\RealmWeaver.ServiceDefaults\RealmWeaver.ServiceDefaults.csproj" />
   </ItemGroup>
 
   <ItemGroup>
