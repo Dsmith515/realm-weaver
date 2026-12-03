@@ -25,7 +25,11 @@ A **`DemoMode`** configuration section, off by default and on only in the `demo`
 **Visitors:**
 - The first request creates an anonymous session: a signed, HttpOnly, SameSite cookie, using ASP.NET Data Protection keys persisted on the VM.
 - The session also creates a player with a **generated name**, such as "Visitor Amber Fox", and the existing starter kit. There is no free-text player name.
-- An endpoint filter on routes under `/api/players/{id}` (inventory, discard, notes, attunement, self-add) rejects a player id that isn't the session's own. That is the only check added, and it's not authentication: clearing the cookie makes a new visitor.
+- **Every request that acts *as* a player uses the session's player.** It's not authentication: clearing the cookie makes a new visitor. There are two kinds:
+  - **The player in the route:** an endpoint filter on routes under `/api/players/{id}` (inventory, discard, notes, attunement, self-add) rejects an id that isn't the session's own.
+  - **The player in the body:** rituals and their previews (`POST /api/rituals` and `/api/rituals/preview`) carry `playerId` in the request body, and a ritual spends that player's threads and coatings. In demo mode the server **replaces** that `playerId` with the session's player before the request reaches the module. Replacing it, rather than comparing it, means a client that sends a different id can't spend someone else's items, and the honest client needs no change.
+- **Players come only from sessions.** `POST /api/players`, which creates a player with any name, returns 403 in demo mode. That keeps free-text names out and the visitor caps in force.
+- **GM hand-outs stay open on purpose.** Completing objectives and assigning a component (`POST /api/components/{id}/assign`) name other players in the body too. They only *give* maps or items, never take them, and they are the GM workflow the demo exists to show. The write rate limits bound them, and the nightly reset clears them.
 - The player picker is hidden; the role switch stays, so visitors can see both the GM and the player view.
 
 **What visitors can do.**
