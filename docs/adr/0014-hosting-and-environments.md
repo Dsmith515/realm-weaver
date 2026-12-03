@@ -1,0 +1,108 @@
+# ADR 0014: Hosting and environments on a $0 budget
+
+- **Status:** Proposed
+- **Date:** 2026-12-02
+
+## Context
+Milestone 9 splits the monolith into services (ADR 0001). The maintainer also wants:
+- **A public demo** while that happens, so users can try Realm Weaver and give feedback. ADR 0015 covers what the demo allows.
+- **Hands-on experience** with Linux, networking, CI/CD, infrastructure as code and two commercial clouds.
+- **A strict $0 infrastructure budget.** The domain `realmweavernexus.com` (about $13 a year) is the only spend. No account is upgraded to a paid plan, and no paid service is turned on without the maintainer's explicit permission.
+
+Today, CI builds and tests every push (`ci.yml`, `e2e.yml`). `release.yml` pushes amd64 images to GHCR on every push to `main`, independently of CI, so an image can be published even when tests fail. Nothing deploys anywhere.
+
+The free offers checked on 2026-12-02 (recheck before acting):
+- **Oracle Cloud Always Free:**
+  - Ampere A1 Arm compute, reported as reduced in 2026 to 2 OCPU and 12 GB in total. The official page still showed the older figures when checked.
+  - Two AMD micro instances (1/8 OCPU, 1 GB).
+  - 200 GB of block storage and 20 GiB of Object Storage.
+  - No charge unless the account is upgraded. Idle instances can be reclaimed.
+- **Azure free account:** $200 of credit for 30 days, with a spending limit on by default. Keeping anything after that means upgrading to pay-as-you-go, and the free account is one per person.
+- **AWS free plan:** credits, ending after six months or when the credits run out. It can't be charged unless upgraded. Joining AWS Organizations or Control Tower upgrades the account automatically.
+- **Cloudflare free plan:** DNS, named Tunnels (a public hostname needs a domain on Cloudflare), and Zero Trust Access for under 50 users.
+- **Tailscale personal plan:** a private network, Tailscale SSH, and a GitHub Action that can authenticate through GitHub OIDC (workload identity federation, labelled beta).
+- **GitHub, for public repositories:** hosted runners, arm64 runners, environments and required reviewers are all free.
+
+## Decision
+**Host on one Oracle Always Free A1 VM** (Ubuntu 24.04, arm64), running two docker compose projects:
+- **`demo`:** a pinned release, public, with its own database. It has priority for memory and CPU.
+- **`staging`:** the latest `main`, private, with its own database. It can be stopped whenever it isn't needed.
+
+The demo keeps running the monolith while the split is built on staging. A release reaches users only when it is promoted.
+
+**Web traffic goes through Cloudflare. Admin traffic goes through Tailscale. No ports are open to the internet.**
+- `realmweavernexus.com` → a Cloudflare Tunnel → the demo. The tunnel is an outbound connection from the VM.
+- `staging.realmweavernexus.com` → the same tunnel, behind Cloudflare Access (email one-time code, maintainer only).
+- During the invite period, the apex sits behind an Access email allow-list too. Removing that policy opens the demo, with no code change.
+- SSH, the Aspire dashboard and CI deploys go only over Tailscale. Port 22 and Postgres are never exposed.
+
+**Capacity.** Every container gets:
+- `mem_limit` and `cpus`;
+- a memory reservation, plus a higher `cpu_shares` for the demo;
+- log rotation (`json-file`, 10 MB × 3);
+- a health check.
+
+The planned split comes to about 7 GB of 12 GB:
+
+| Area | Allocation |
+|---|---|
+| Operating system and agents | about 1 GB |
+| Demo, monolith phase | about 2.15 GB |
+| Staging, services phase | about 3.85 GB |
+
+When the services stack replaces the demo, staging is stopped for the switch.
+
+Generation is CPU-bound, so a global concurrency limiter guards it (ADR 0015).
+
+**Load-test gates** use k6 against staging, before the public launch and again before the services stack reaches the demo. The script and thresholds are in the [deploy guide](../deploy/README.md). Performance problems are solved within the free resources, never by paying for more.
+
+**Separate the layers.** Each layer has its own tool, so a change in one can't silently undo another:
+1. **Provisioning:** Terraform (network, security lists, instances, volumes, the state and backup bucket).
+2. **Server configuration:** cloud-init (Docker, tailscaled, cloudflared, a deploy user, unattended upgrades). No Ansible.
+3. **Application configuration:** environment files written at deploy time from GitHub environment secrets.
+4. **Deployment:** compose, pulling images by digest, driven by CI.
+
+**Manual first, then automated.** D1 builds all of this by hand. D3 automates the deploy. D4 brings the infrastructure under Terraform.
+
+**Continuous delivery:**
+- **One pipeline, no `workflow_run`.** `ci.yml` and `release.yml` merge into one push-to-`main` pipeline: test jobs → build and push multi-arch images, recording their digests → `deploy-staging`, linked by `needs:`. Pull requests run the tests and build images without pushing, and never deploy. `workflow_run` was rejected: on a public repository it runs with the base repository's secrets and can be set off by forks.
+- **Multi-arch images:** built on GitHub's native arm64 runners, or by cross-compiling (`--platform=$BUILDPLATFORM`, `dotnet publish -a $TARGETARCH`), not under QEMU.
+- **Promotion:** a `workflow_dispatch` (or a `v*` tag) deploys the **staging digest** to the `demo` environment. That environment accepts `main` and tags only, and the maintainer is its required reviewer. "Prevent self-review" stays off (the default), so a solo maintainer can approve.
+- **Least privilege:** each job gets only the permissions it needs. `packages: write` goes only where images are pushed, and `id-token: write` only on deploy jobs.
+- **Pinning:** third-party actions are pinned to a commit SHA, and Dependabot keeps them current.
+- **Serialized deploys:** `concurrency: deploy-<env>`, never cancelled midway.
+- **Tailscale access:** CI joins the tailnet through workload identity federation (GitHub OIDC, no stored secret), with an OAuth client as the fallback. Grants let `tag:ci` reach only the VM's SSH port. Tailscale SSH provides host identity; if plain OpenSSH is used instead, `known_hosts` is pinned.
+- **No self-hosted runners** on this public repository.
+
+**Rollback and data.** Demo and staging data is disposable (AGENTS.md). A rollback redeploys the previous digest, plus a database reset if a migration ran. A major promotion, such as monolith to services, is a fresh install.
+
+**Terraform safety:**
+- Practise on the throwaway AMD micro instances first.
+- Import the hand-built A1 VM with `import` blocks, and give it and its boot volume `prevent_destroy`.
+- CI runs `terraform plan` only. A person applies, after reading the plan. A plan that would destroy anything stops for explicit approval.
+- State lives in an Object Storage bucket and never in Git.
+
+**Backups and recovery:**
+- A nightly `pg_dump` goes to Object Storage, with a periodic copy on the maintainer's PC.
+- The recovery-critical assets are the code and the secrets: GitHub environments plus a password manager. Recovery means rebuilding from code.
+- A timed rebuild drill follows D4.
+
+**Fallback.** If A1 capacity is unavailable, try other availability domains or regions at signup, then revisit this ADR. Never upgrade the account.
+
+Hosting locally is allowed only inside an isolated Hyper-V VM with its own Docker and no shared folders, with only the web container tunnelled. Never the development machine itself.
+
+**Cloud sprints.** Azure (30 days, on the monolith) and AWS (after Milestone 9, on the services stack) are time-boxed learning exercises. Each is fully prepared before its trial starts, deployed through GitHub OIDC with no stored secrets, and torn down afterwards. The deploy guide lists their objectives, estimated credit, restrictions, teardown and success criteria. Neither hosts the demo.
+
+**Guardrails:**
+- Never upgrade a cloud account.
+- A budget alert is not a spending limit.
+- Every cloud resource is defined in code and has a teardown step.
+- On AWS, never touch Organizations or Control Tower.
+
+## Consequences
+- **The demo and staging share one machine.** A runaway staging deploy can starve the demo; the limits and reservations make that unlikely, not impossible. Stopping staging is the first response.
+- **Oracle can reclaim idle instances, change its terms, or run out of capacity.** Rebuild-from-code, off-VM backups and the drill limit the damage. Terms are rechecked before any account change.
+- **There is no high availability.** That's acceptable for a demo of disposable data.
+- **A real-world learning path:** manual, then automated, then codified. The same pipeline later deploys a different architecture (the services stack) and, in the sprints, two other clouds.
+- **Paid upgrades stay possible but deliberate:** a managed database, a second VM, a paid broker. Each needs the maintainer's explicit permission and an amendment to this ADR.
+- **Merging `ci.yml` and `release.yml`** changes which checks GitHub branch protection references; update the required checks in the same PR.

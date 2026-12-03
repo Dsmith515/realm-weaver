@@ -16,6 +16,7 @@ This file is the single source of agent instructions for every tool (Codex reads
 - New migration (per module): `dotnet tool restore`, then `dotnet ef migrations add <Name> --context <Module>DbContext --project src/backend/RealmWeaver.Modules.<Module> --startup-project src/backend/RealmWeaver.Api -o Persistence/Migrations`
 - API integration tests use Testcontainers, so Docker must be running for `dotnet test`.
 - Sample realms: `dotnet run --project tools/RealmWeaver.Cli -- --seed 42 --biome forest --size 40x30` (output in `samples/`, which is gitignored)
+- Deploy: the hosted demo and staging are described in `docs/deploy/README.md` (ADR 0014, ADR 0015). Its commands are added there as the deployment track (D1–D4) builds them.
 
 ## Architecture rules
 - **Modular monolith.** Modules (`RealmWeaver.Modules.*`) talk to each other only through their public contracts (interfaces and DTOs). They never touch another module's entities or tables. This keeps the Milestone 9 microservice split mechanical.
@@ -33,12 +34,13 @@ This file is the single source of agent instructions for every tool (Codex reads
 
 ## Project direction
 - **GM tool first** (ADR 0010). Realm Weaver is for a GM: quick-weave maps, a component catalog, completing realms and handing out maps. The Ritual and Player pages are a *player preview*. Player-session features (logins, parties, trading, player-run completion) belong to the separate Campaign Manager client planned with Milestone 9. Ask before adding them here.
+- **$0 infrastructure budget** (ADR 0014). The domain is the only spend. Never upgrade a cloud account, remove a spending limit or turn on a paid service without the maintainer's explicit permission, and remember that a budget alert is not a spending limit. Every cloud resource is defined in code and has a teardown step.
 - **Local dev data is disposable** while the project is pre-release. When a change would need a backfill or legacy-shape handling, prefer a clean migration plus a DB reset (`docker compose down -v`) and say so in the summary. Still design schemas and contracts so later features don't need big rewrites.
 
 ## Working with the maintainer
 The maintainer is using this project to sharpen their skills, so agents leave room for them to build:
 - **The UI's look is theirs.** Don't restyle the frontend (colours, layout, visual design of components) unless asked. Functional changes are fine; keep the hooks, the API client and the tests working.
-- **Hand them a piece.** Each milestone plan names one small, self-contained task for the maintainer to write (for example a test, an endpoint or a component), with a short brief and acceptance criteria. Agents don't implement that task.
+- **Show one, then hand them one.** When a milestone brings in a technology (for example Docker, GitHub Actions, Wolverine, a saga, YARP, OpenTelemetry, Bicep or Terraform), an agent builds one example and explains it. The maintainer then builds an equivalent piece, from a step-by-step guide with acceptance criteria. Agents don't implement the maintainer's piece. The milestone plan lists these pairs, and the PR that introduces a technology adds its page in `docs/learning/` (what it solves, how it's implemented, deployed and diagnosed, and its trade-offs). A milestone with no new technology still names one small piece for the maintainer.
 - **Explain the why.** PR descriptions include a short *Concept practised* note (for example idempotency, transactional outbox, RBAC) saying what the change teaches and why it's built that way.
 - **Review, don't rewrite.** When the maintainer has written code, review it like a senior engineer: point out issues and explain the reasoning, and let them make the change unless they ask otherwise.
 

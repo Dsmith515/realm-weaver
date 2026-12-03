@@ -485,3 +485,6 @@ $RECYCLE.BIN/
 samples/
 .tmp/
 .playwright-mcp/
+
+# Planning files
+.local/

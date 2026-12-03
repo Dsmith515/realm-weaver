@@ -180,7 +180,7 @@ React Router, TanStack Query and **dnd-kit** for drag and drop.
      - **The Quick Weave form:** Roll and Weave come first, with everything that steers the roll folded into *Advanced options* (General, then a fold per component, each title summing up what's set). Each limit sits under its slot (tier under Needle; biome and element under Thread; realm kind and monster type under Coating; size in tiles and settlements under Map), with "any" when nothing is chosen. Each slot is one box to search and pick (a Downshift combobox) with a short summary per option, and size limits come from the API. Monster types show capitalized.
      - *Later:* a component details card (hover or tap) for Quick Weave, the catalog and the rolled list, alongside Milestone 10's Codex pages.
      - **Players discard consumables** from the Player page. Giving items to someone else belongs to the Campaign Manager.
-9. **Phase 2, microservices**: split the system into `catalog`, `inventory`, `ritual` and `realm` services. Each service has its own Postgres database (a schema or DB per service in a single container, to keep it light).
+9. **Phase 2, microservices**: split the system into `catalog`, `inventory`, `ritual` and `realm` services. Each service has its own Postgres database (a database per service in a single container, to keep it light).
    - A **YARP** gateway sits in front, with **RabbitMQ** in compose.
    - **Wolverine** (MIT-licensed; MassTransit v9 is now commercial) provides the **transactional outbox and inbox**.
    - An orchestrated **saga** in the ritual service runs: Reserve consumables, then Generate realm, then Create map (when the ritual makes a new one), then Store realm, then Commit reservation. Compensation steps release the reservation and delete the orphan map.
@@ -188,10 +188,63 @@ React Router, TanStack Query and **dnd-kit** for drag and drop.
      - Start with the ritual saga alone, plus a failure-injection test, before splitting the completion flow.
    - **OpenTelemetry** sends traces to the free Aspire Dashboard container.
    - Tests for failure injection in the saga, with ADRs comparing it to the Phase 1 ACID version.
+   - **How it's built.** Change one thing per PR: observability first, then the saga *in-process*, then move code into services. Extraction then changes *where* code runs, not *how* it behaves. Before the first PR, main is tagged `phase-1`, and the services replace the monolith host (one codebase; the comparison ADR points at the tag). Local dev runs through a .NET Aspire AppHost; docker compose stays for CI, e2e and the release images.
+   - **PRs** (planned 2026-12-02):
+     - **9a. Observability baseline.** `RealmWeaver.ServiceDefaults` (OpenTelemetry traces, metrics and logs, structured logging, health checks, resilience) and `RealmWeaver.AppHost` (Postgres, the API, the Vite app and the dashboard); an `aspire-dashboard` service in compose.
+     - **9b. Contracts and boundary tests.** A `RealmWeaver.<Module>.Contracts` project per module (DTOs, read interfaces and message records), interfaces split into reads and commands, and `ArchitectureTests` rules that a module references only other modules' `.Contracts` and Infrastructure references no module.
+     - **9c. Wolverine, RabbitMQ and the outbox, in-process.** Opens with a spike on several DbContexts sharing one database. The first real message, `MapFlagsChanged`, fills a unique-guard table in Inventory, which closes the window ADR 0009 accepts today (amend it).
+     - **9d. Async ritual API.** `POST /api/rituals` validates synchronously, stores a `Pending` ritual that claims the idempotency key and returns 202; `GET /api/rituals/{id}` reports `status` and `failureCode`. The Ritual page polls with backoff (1 s to 5 s, giving up after 60 s with a "still working" state). Amends ADR 0005.
+     - **9e. The ritual saga, in-process.** A Wolverine saga with a `reservations` table in Inventory and a test-only failure injector. The ritual's `UnitOfWork` path goes.
+     - **9f. YARP gateway** in front of the monolith; Vite, nginx and the AppHost point at it. OpenAPI becomes a document per host plus a merge test, so `npm run api:types` doesn't change.
+     - **9g. Extract the catalog service** (its own database and typed client; map details move with it). Quick Weave becomes idempotent PUT map, then PUT realm, with an outbox `DeleteMap` on failure, so it needs no saga. `release.yml` builds every image from one parameterised Dockerfile.
+     - **9h. Extract the ritual service** (saga, Quick Weave, preview). `RunCompletionService` moves into Realms.
+     - **9i. The completion workflow.** Realms records the completion and publishes `GrantMap` per recipient through the outbox; a failed grant becomes a reason on that player's entry (forward recovery, ADR 0011). Amends ADR 0008.
+     - **9j. Split Inventory and Realms.** `UnitOfWork` and the monolith host go. ADR 0013 compares `phase-1` with Phase 2: code size, failure modes, latency from traces, and test complexity.
+   - **Acceptance criteria for the distributed parts** (each tested in the PR named):
+
+     | Criterion | PR | Test |
+     |---|---|---|
+     | Duplicate delivery and idempotent handlers | 9c, 9e | Redeliver every message; state is unchanged. |
+     | Outbox recovery | 9c | Kill the process after commit and before send; the message is delivered on restart. |
+     | Broker outage | 9c, 9g | Stop RabbitMQ; the outbox holds messages and drains when it returns; the API stays up. |
+     | Compensation per step | 9e | Fail at each step; inventory is restored, the map deleted, no realm exists. |
+     | Saga timeout | 9e | A scheduled timeout compensates; the ritual ends `Failed(timeout)`. |
+     | Out-of-order and late replies | 9e | A reply after a timeout or compensation is ignored, based on saga state. |
+     | Bounded retries and dead letters | 9c | Retry with cooldown three times, then dead-letter; a poison-message test. |
+     | Service failure through the gateway | 9g–9j | A downstream outage returns a 503 problem response within the resilience timeout. |
+     | Eventual consistency in the UI | 9d, 9i | Pending and failed ritual states, bounded polling, roster refresh, "grant pending" reasons. |
+     | Data boundaries on a shared Postgres server | 9g–9j | A database and a database login per service, each granted only its own database. |
+
+     The ritual idempotency key and the `xmin` checks already exist; the saga reuses them as its correlation and deduplication keys.
+   - **Hands-on pairs.** For each technology, an agent builds one example and explains it, then the maintainer builds an equivalent piece with a guide. Each technology gets a page in [`docs/learning/`](learning/README.md) in the PR that introduces it.
+
+     | Technology | Agent demonstrates | Maintainer builds | When |
+     |---|---|---|---|
+     | Docker and Compose | the demo compose file | the staging compose (limits, logging, health checks) | D1 |
+     | Linux, SSH, networking | the step-by-step guide | the VM setup by hand | D1 |
+     | React | — | the demo banner, then the rarity and kind tokens | D2, UI-1 |
+     | GitHub Actions | the `deploy-staging` job | the `promote-demo` job | D3 |
+     | OpenTelemetry | ServiceDefaults | a custom span on realm generation, then a "slow ritual" troubleshooting exercise | 9a and after |
+     | Wolverine | the `MapFlagsChanged` handler and its idempotency test | the idempotent `ReleaseReservation` handler | 9c, 9e |
+     | Saga and failure injection | the saga and the Reserve-step failure test | the StoreRealm failure test and the timeout test | 9e |
+     | Azure Bicep | the Container Apps environment and the API | the web and Postgres modules, and fixing a deliberately broken deploy | Azure sprint |
+     | Terraform | an example on a micro instance | the network and VM, and importing the A1 | D4 |
+     | YARP | the gateway and the catalog route | the ritual route (9h) and the core routes (9j) | 9f–9j |
+   - **Deployment track** ([ADR 0014](adr/0014-hosting-and-environments.md), [ADR 0015](adr/0015-public-demo-mode.md), [deploy guide](deploy/README.md)). A public demo runs while the split happens, on a strict $0 infrastructure budget (the domain `realmweavernexus.com` is the only spend). Users keep a stable release while `main` moves on staging.
+     - **D1. First manual deploy** (after 9a): Cloudflare DNS for the domain, an Oracle Always Free VM, Tailscale for admin access, staging and demo compose projects with resource and log limits, and a tested backup restore. Done by hand first, so the automation later is understood.
+     - **D2. Demo mode**: a shared world with a generated player per visitor, server-side blocks on catalog edits and settings, rate and concurrency limits, a pause switch, a nightly reset and a banner.
+     - **Invite period**, then **public launch** once every mandatory safeguard in the deploy guide's launch checklist is done and the load-test gate passes.
+     - **D3. Continuous delivery**: one push-to-`main` pipeline (test, then publish images, then deploy staging, linked by `needs:`), and promotion of the staging image digest to the demo after the maintainer's approval.
+     - **D4. Terraform and recovery** (after the Azure sprint): practised on throwaway micro instances, then the hand-built VM imported with `prevent_destroy`, then a timed rebuild drill.
+     - **Cloud sprints**, each prepared before its trial starts and torn down after: **Azure** on the monolith, between 9e and D4 (30-day free credit); **AWS** on the services stack, after Milestone 9 (free plan).
+   - **UI track** (from the [design review](https://claude.ai/artifact/QQd2RDv1rTt6pXEnJhKLHB)): **UI-1 foundations** after D2 (radius, type, elevation, `--display` and `--link` tokens; the maintainer adds themed rarity and kind tokens) and **UI-2 the realm page layout** before 9f (the map fills the first screen; a two-line header that keeps the full name minus "Map" and the components line; a toolbar row with the area tabs and an Objectives ring).
+   - **Order:** 9a → D1 → D2 → invite period → UI-1 → D3 → public launch → 9b–9e → Azure sprint → D4 → UI-2 → 9f–9j → AWS sprint.
+   - **Out of scope for M9:** Redis, Prometheus and Grafana, Ansible, Kubernetes, full authentication, and paid services.
    - **Player sessions are a separate client.** Logins, parties, a shared ritual view, player-run completion and trading belong to a future session/VTT project that consumes these services. It is the split's first external consumer, and it shouldn't shape the generator's core (ADR 0010).
    - **That client is the Campaign Manager**, its own repo, built after the split. It practises authentication and role-based access (GM and player roles), its own Postgres database and migrations, and calling an external API: campaign maps and realms come from Realm Weaver. Features: campaigns, characters and inventories, NPCs, quest tracking, session notes and encounter history. Optional AI (NPC personalities, session-note summaries, quest hooks) sits behind a feature flag with the user's own key, so the app stays free to run.
 10. **Content tables** (a later phase, which could become its own `content` service): this moves `IContentCatalog` to Postgres, with admin UI pages that work like the Components page.
    - **Codex grows Monsters and Abilities pages** next to Components (the Codex navigation group already exists, with no empty placeholders until these land).
+   - **UI polish from the design review**, alongside 8j's component details card, built on M9's UI-1 tokens: the ritual slots on a drawn thread, the landing hero showing a real map (and its phone order), the Quick Weave roll as an aligned recipe card, and list columns instead of pills with a row actions menu.
    - `AbilityTemplate`: name, **category**, **reach** (self, ally, foe, area, realm), effect text (your own) and minimum tier.
      - Needle abilities become a multi-select of ability ids, grouped by category.
      - Fourteen starting categories: Restoration, Support, Assault, Protection, Survival, Provocation, Control, Traversal, Surveying, Foresight, Hazards, Influence, Lore, Stealth.
@@ -213,7 +266,7 @@ React Router, TanStack Query and **dnd-kit** for drag and drop.
    - `TrapTemplate`, `LootTable` / `ChestTier`.
    - The realm stores resolved references (`eventTemplateId`, `mobTemplateIds`, applied difficulty templates). The Realm page can then show which stat blocks to pull and which templates to apply.
    - The generator version goes up. Older realms keep their stored snapshot.
-11. **Phase 3 (optional)**: Thimbles. Also a configurable max floors, auth (ASP.NET Identity or Keycloak in Docker) and an optional free cloud host.
+11. **Phase 3 (optional)**: Thimbles. Also a configurable max floors and auth (ASP.NET Identity or Keycloak in Docker), which the hosted demo then adopts (Milestone 9 runs it without logins, ADR 0015).
    - **Thimble** is a fifth, optional, *consumed* component.
      - Launch archetypes: Explorer, Hunter, Vanguard, Diplomat and Scholar. Then Delver, Merchant and Guardian. Infiltrator waits for stealth and trap content.
      - Event templates carry archetype tags (many-to-many). A Thimble guarantees one tagged event and boosts tagged templates by about 3×, on its own `Fork("thimble")` stream.
@@ -238,7 +291,7 @@ React Router, TanStack Query and **dnd-kit** for drag and drop.
      - **Generated map names.** A short seeded name from word and syllable tables ("Hollowmere", "The Gnawed Steppe"), with today's component-based name kept as a subtitle. No AI, so it's free and deterministic.
      - **AI agents as callers.** A local MCP server (`tools/RealmWeaver.Mcp`, the official C# MCP SDK over stdio) wraps the pure generator with tools such as `generate_realm`, `export_prompt` and `export_svg`. It runs on the user's machine, so there's no per-call cost. Ships as a `dotnet tool`.
      - **Map edits.** Edit the realm document, not pixels: move or reroll one event, repaint terrain, or lock parts and reroll the rest, then re-render. It stays deterministic (edits stored as a list on the realm). AI image edits (inpainting by tile mask) could come later with a local model or the user's own key.
-     - **Distribution, in tiers.** A browser-only generator (WASM or a static site, nothing to expose). GHCR images plus docker compose for self-hosting (milestone 7). The CLI and MCP server as `dotnet tool`s. An optional hosted demo with auth, rate limits, a private database and a read-only demo mode.
+     - **Distribution, in tiers.** A browser-only generator (WASM or a static site, nothing to expose). GHCR images plus docker compose for self-hosting (milestone 7). The CLI and MCP server as `dotnet tool`s. A hosted demo (from Milestone 9, ADR 0015), later with auth.
 
 Design notes for these ideas live in the Notion pages "Thimbles, Needle Roles and Objectives — Refined" and "Random unfiltered thoughts — Solo/GM Tool and Multiplayer Ideas".
 
@@ -250,9 +303,10 @@ Design notes for these ideas live in the Notion pages "Thimbles, Needle Roles an
 ## Learning-plan coverage
 How the milestones line up with the maintainer's skills plan (a 5-project, 5-phase portfolio plan), so the gaps stay visible:
 - **Done:** procedural map and dungeon generator (plan project 1), deterministic generation, a modular monolith with module-owned data, ACID transactions, `xmin` optimistic concurrency, idempotency keys, xUnit, Testcontainers, Vitest, Playwright, Docker images and CI/CD to GHCR, and liveness and readiness health checks (`/health/live`, `/health/ready`, with `/health` kept as an alias for ready).
-- **Milestone 9:** service extraction, RabbitMQ, transactional outbox and inbox, saga with compensation, OpenTelemetry tracing.
+- **Milestone 9:** service extraction, RabbitMQ, transactional outbox and inbox, saga with compensation, OpenTelemetry tracing and structured logging, an API gateway, and local orchestration with Aspire.
+- **Milestone 9 deployment track:** Linux, SSH and networking on a free VM, continuous delivery with environments and approvals, immutable image promotion, Terraform, backups and recovery, and time-boxed Azure and AWS sprints.
 - **Campaign Manager (plan project 4):** auth and RBAC, API security, an external API integration, optional AI.
-- **Not scheduled yet:** structured logging (small; can come before Milestone 9), Redis caching, Terraform and a free cloud deploy (Phase 3). The plan's tactical combat and tower-defense projects (2 and 3) are covered by the related portfolio ideas above.
+- **Not scheduled yet:** Redis caching. The plan's tactical combat and tower-defense projects (2 and 3) are covered by the related portfolio ideas above.
 
 ## Verification
 - `dotnet test` passes, including the generation invariants and the Testcontainers ritual tests.
