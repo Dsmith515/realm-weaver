@@ -5,6 +5,8 @@
 
 # dotenv files
 .env
+# Server env files hold passwords; only the *.env.example templates are committed.
+deploy/*.env
 
 # User-specific files
 *.rsuser
@@ -264,6 +266,8 @@ Generated_Code/
 # because we have git ;-)
 _UpgradeReport_Files/
 Backup*/
+# ...but not the server backup job.
+!deploy/backup/
 UpgradeLog*.XML
 UpgradeLog*.htm
 ServiceFabricBackup/

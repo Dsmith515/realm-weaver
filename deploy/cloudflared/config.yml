@@ -1,0 +1,16 @@
+# The Cloudflare Tunnel's routes, installed as /etc/cloudflared/config.yml on the VM (ADR 0014).
+# Runbook: docs/deploy/README.md, D1 step 7. Replace <TUNNEL-ID> with the id `cloudflared tunnel create` printed.
+#
+# cloudflared makes an outbound connection to Cloudflare, so the VM needs no open ports. Each hostname is
+# forwarded to a web container on the VM's loopback. Cloudflare Access policies on both hostnames decide
+# who gets through; they live in the Cloudflare dashboard, not here.
+tunnel: <TUNNEL-ID>
+credentials-file: /etc/cloudflared/<TUNNEL-ID>.json
+
+ingress:
+  - hostname: realmweavernexus.com
+    service: http://127.0.0.1:8081   # demo (deploy/compose.demo.yml)
+  - hostname: staging.realmweavernexus.com
+    service: http://127.0.0.1:8082   # staging (deploy/compose.staging.yml)
+  # Anything else, such as a hostname added in DNS but not here, gets a 404 rather than reaching a container.
+  - service: http_status:404

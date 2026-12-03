@@ -1,0 +1,293 @@
+# D1: the first manual deploy
+
+This is the step-by-step runbook for putting Realm Weaver on the Oracle VM by hand, before anything is automated (ADR 0014). Doing it by hand first means you'll understand what D3's pipeline and D4's Terraform do later.
+
+**Who does what.** Creating accounts, entering a card and every click in a cloud console are yours. Each step ends with a **check** that proves it worked. Do them in order: later steps assume earlier checks passed. The Linux and networking concepts are explained in [`docs/learning/linux-ssh-networking.md`](../learning/linux-ssh-networking.md), and the compose files in [`docs/learning/docker-compose.md`](../learning/docker-compose.md).
+
+**The names used below.** Change them if you like, but keep them consistent:
+
+| Thing | Name |
+|---|---|
+| The VM's Tailscale name | `realm-weaver-vm` |
+| The admin user (Oracle's default) | `ubuntu` |
+| The user that runs the containers | `deploy` |
+| Files on the VM | `/srv/realm-weaver/` (`repo/`, `demo/`, `staging/`, `backups/`) |
+| Images | `ghcr.io/dsmith515/realm-weaver-api` and `-web` (GHCR names are lowercase) |
+| Loopback ports | demo web `8081`, staging web `8082` |
+
+> **Before you start:** reread the [cost guardrails](README.md#cost-guardrails). Never click *Upgrade* on Oracle. If a page asks for anything that costs money, stop and check.
+
+## 1. Cloudflare: take over the domain's DNS
+1. Create a free account at `dash.cloudflare.com`. Choose **Add a domain**, enter `realmweavernexus.com`, and pick the **Free** plan.
+2. Review the DNS records Cloudflare imported. Delete the registrar's parking records (usually an `A` record on `@` and a `CNAME` on `www`); the tunnel adds the real ones in step 7.
+3. At your registrar: if DNSSEC is on, turn it off first. Then replace the nameservers with the two Cloudflare showed you.
+4. Under **SSL/TLS → Edge Certificates**, turn on **Always Use HTTPS**.
+
+**Check:** Cloudflare emails you that the domain is active (minutes to a day), and in PowerShell `Resolve-DnsName realmweavernexus.com -Type NS` lists two `*.ns.cloudflare.com` servers.
+
+## 2. Oracle: the account and the VM
+1. Recheck the Always Free terms at `oracle.com/cloud/free` (A1 shape size, storage). Note what you found in ADR 0014's context if it differs.
+2. Sign up. The card is for identity checks only. **Pick the home region carefully:** it can't be changed, and Always Free A1 instances exist only there. A region near you with a good A1 record is best; if creating the VM later fails with *Out of capacity*, try another availability domain in the same region or try again at a quieter hour.
+3. **Billing → Budgets:** create a budget of $1 with an alert to your email at 1%. It's only an alarm (a budget alert is not a spending limit), but it tells you at once if something started costing money.
+4. **Networking → Virtual cloud networks → Start VCN Wizard → Create VCN with Internet Connectivity.** Name it `realm-weaver-vcn`; keep the defaults.
+5. On your PC, make an SSH key for this VM:
+   ```powershell
+   ssh-keygen -t ed25519 -C "realm-weaver-vm" -f $HOME\.ssh\realm-weaver
+   ```
+6. **Compute → Instances → Create instance:**
+   - Name `realm-weaver-vm`.
+   - **Image:** Canonical Ubuntu 24.04. **Shape:** Ampere `VM.Standard.A1.Flex`, with the OCPUs and memory the free allowance allows (2 OCPU and 12 GB at the time of writing). The console marks Always Free shapes with a label; if it doesn't show one, stop.
+   - **Networking:** the public subnet of `realm-weaver-vcn`, with a public IPv4 address. It's needed only until Tailscale works (step 4).
+   - **SSH keys:** paste the contents of `$HOME\.ssh\realm-weaver.pub`.
+   - **Boot volume:** the default size (about 50 GB) is fine; Always Free covers 200 GB in total.
+7. Note the instance's public IP address.
+
+**Check:** the instance shows *Running*, and the shape shows the Always Free label.
+
+## 3. SSH and Linux basics
+1. Log in from your PC:
+   ```powershell
+   ssh -i $HOME\.ssh\realm-weaver ubuntu@<public-ip>
+   ```
+2. Update everything and reboot:
+   ```bash
+   sudo apt update && sudo apt full-upgrade -y && sudo reboot
+   ```
+3. Give `ubuntu` a password. It's used only by Oracle's serial console (**Instance → Console connection**), your way back in if networking breaks; SSH never accepts passwords.
+   ```bash
+   sudo passwd ubuntu
+   ```
+   Keep it in your password manager.
+4. Lock SSH to keys only. Ubuntu's cloud image already does most of this; writing it down makes it explicit:
+   ```bash
+   sudo tee /etc/ssh/sshd_config.d/10-realm-weaver.conf >/dev/null <<'EOF'
+   PasswordAuthentication no
+   KbdInteractiveAuthentication no
+   PermitRootLogin no
+   EOF
+   sudo sshd -t && sudo systemctl reload ssh
+   ```
+   `sshd -t` checks the config before the reload, so a typo can't lock you out. Keep this session open and test a new login in a second window before you close it.
+5. Create the user that runs the containers. It has no password and no sudo:
+   ```bash
+   sudo adduser --disabled-password --gecos "" deploy
+   ```
+6. Install security updates automatically, rebooting at 04:00 UTC when one needs it (the containers restart on their own):
+   ```bash
+   sudo apt install -y unattended-upgrades
+   sudo dpkg-reconfigure -plow unattended-upgrades     # answer Yes
+   sudo tee /etc/apt/apt.conf.d/52realm-weaver-reboot >/dev/null <<'EOF'
+   Unattended-Upgrade::Automatic-Reboot "true";
+   Unattended-Upgrade::Automatic-Reboot-Time "04:00";
+   EOF
+   ```
+
+**Check:** `ssh -o PasswordAuthentication=yes -o PubkeyAuthentication=no ubuntu@<public-ip>` is refused with `Permission denied (publickey)`, and `sudo unattended-upgrade --dry-run --debug` runs without errors.
+
+## 4. Tailscale: a private way in, then close port 22
+1. Install Tailscale on your PC and sign in (the free Personal plan).
+2. In the Tailscale admin console, **Access controls**, replace the policy file with this. It lets your own devices reach the VM, and lets Tailscale SSH log you in as `ubuntu` or `deploy` after a periodic browser check. D3 adds `tag:ci` rules for the deploy job.
+   ```json
+   {
+     "tagOwners": {
+       "tag:server": ["autogroup:admin"]
+     },
+     "grants": [
+       { "src": ["autogroup:member"], "dst": ["*"], "ip": ["*"] }
+     ],
+     "ssh": [
+       {
+         "action": "check",
+         "src": ["autogroup:member"],
+         "dst": ["tag:server"],
+         "users": ["ubuntu", "deploy"]
+       }
+     ]
+   }
+   ```
+3. On the VM, install Tailscale and join it as a tagged server with Tailscale SSH on. Read the install script first if you like (`curl -fsSL https://tailscale.com/install.sh | less`):
+   ```bash
+   curl -fsSL https://tailscale.com/install.sh | sh
+   sudo tailscale up --ssh --advertise-tags=tag:server --hostname=realm-weaver-vm
+   ```
+   Open the URL it prints and approve the device. Tagged devices don't expire, so the VM stays on the tailnet.
+4. From your PC, log in over Tailscale instead of the public IP:
+   ```powershell
+   ssh ubuntu@realm-weaver-vm
+   ssh deploy@realm-weaver-vm
+   ```
+   Both should work (the first time, a browser tab asks you to confirm: that's the `check` action). **Don't continue until they do.**
+5. Close port 22 on the public internet, in both places that open it:
+   - **Oracle's security list:** Networking → `realm-weaver-vcn` → Security → the default security list → delete the ingress rule for TCP port 22 from `0.0.0.0/0`. Leave the ICMP rules.
+   - **The VM's own firewall.** Oracle's Ubuntu image ships iptables rules that allow 22 and reject everything else. Remove only that rule, live and in the saved file:
+     ```bash
+     sudo iptables -D INPUT -p tcp -m state --state NEW -m tcp --dport 22 -j ACCEPT
+     sudo sed -i '/--dport 22 -j ACCEPT/d' /etc/iptables/rules.v4
+     ```
+     Don't use `netfilter-persistent save` or `iptables-restore` here: they would save or wipe the rules Docker and Tailscale add at runtime.
+
+**Check:** `ssh ubuntu@realm-weaver-vm` still works, and the public IP no longer answers on port 22:
+```powershell
+Test-NetConnection <public-ip> -Port 22    # TcpTestSucceeded : False
+```
+If you can't get in at all, use the serial console from step 3.3.
+
+## 5. Docker
+1. Install Docker Engine and the compose plugin from Docker's own repository (the Ubuntu package lags behind):
+   ```bash
+   sudo install -m 0755 -d /etc/apt/keyrings
+   sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+   sudo chmod a+r /etc/apt/keyrings/docker.asc
+   echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" \
+     | sudo tee /etc/apt/sources.list.d/docker.list >/dev/null
+   sudo apt update
+   sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+   ```
+2. Rotate logs by default, as a safety net for any container that doesn't set its own limits:
+   ```bash
+   sudo tee /etc/docker/daemon.json >/dev/null <<'EOF'
+   { "log-driver": "json-file", "log-opts": { "max-size": "10m", "max-file": "3" } }
+   EOF
+   sudo systemctl restart docker
+   ```
+3. Let `deploy` use Docker. Membership of the `docker` group is as powerful as root, which is why `deploy` is a separate user with no password and is reachable only over Tailscale.
+   ```bash
+   sudo usermod -aG docker deploy
+   ```
+4. The images must be pullable without a login. On GitHub, open your profile → **Packages** → `realm-weaver-api` → **Package settings** → **Change visibility** → **Public**, and the same for `realm-weaver-web`. They're built from a public repository and hold no secrets.
+
+**Check:** as `deploy`, an arm64 image pulls and runs:
+```bash
+docker run --rm hello-world
+docker buildx imagetools inspect ghcr.io/dsmith515/realm-weaver-api:edge | grep -A1 'Platform:  linux/arm64'
+```
+The second command needs a main build from after this PR (images were amd64-only before).
+
+## 6. Compose: the demo and staging projects
+1. Make the folders and get the compose files:
+   ```bash
+   sudo mkdir -p /srv/realm-weaver/{demo,staging,backups}
+   sudo chown -R deploy:deploy /srv/realm-weaver
+   sudo -iu deploy
+   git clone https://github.com/Dsmith515/realm-weaver.git /srv/realm-weaver/repo
+   ```
+2. Choose the release. Every push to main is tagged `sha-<short commit>`; use the same one for both images and write down their digests:
+   ```bash
+   docker buildx imagetools inspect ghcr.io/dsmith515/realm-weaver-api:sha-<short> | grep -m1 Digest
+   docker buildx imagetools inspect ghcr.io/dsmith515/realm-weaver-web:sha-<short> | grep -m1 Digest
+   ```
+3. Write the demo's env file. It never goes in Git:
+   ```bash
+   cp /srv/realm-weaver/repo/deploy/demo.env.example /srv/realm-weaver/demo/demo.env
+   chmod 600 /srv/realm-weaver/demo/demo.env
+   openssl rand -hex 24          # the password
+   nano /srv/realm-weaver/demo/demo.env
+   ```
+   Also save the password in your password manager.
+4. Start the demo:
+   ```bash
+   cd /srv/realm-weaver/repo/deploy
+   docker compose -f compose.demo.yml --env-file /srv/realm-weaver/demo/demo.env up -d --wait
+   ```
+5. **Staging is your piece:** write `deploy/compose.staging.yml` from the guide in [`docker-compose.md`](../learning/docker-compose.md#your-piece-the-staging-compose-file), with its own `staging.env` and a different password. Start it the same way.
+
+**Check:**
+```bash
+docker compose -p demo ps                # every service (healthy)
+curl -s http://127.0.0.1:8081/health     # Healthy
+docker stats --no-stream                 # each container well under its limit
+```
+
+## 7. The tunnel and Access
+Set up Access **before** the DNS routes, so the apex is never public, even for a minute.
+1. **Access first.** In the Cloudflare dashboard, open **Zero Trust**. Pick a team name and the **Free** plan (it may ask for a payment method even at $0; that's your call, and the plan itself costs nothing). Then **Access → Applications → Add an application → Self-hosted**, twice:
+   - **Realm Weaver (invite)**: domain `realmweavernexus.com`. A policy *Invited*, action **Allow**, include **Emails**: you and the people you invite.
+   - **Realm Weaver staging**: domain `staging.realmweavernexus.com`. A policy *Maintainer*, action **Allow**, include **Emails**: only you.
+
+   The login method is the built-in one-time PIN by email. Opening the demo to everyone later means deleting the first application's policy; no code changes.
+2. Install `cloudflared` on the VM from Cloudflare's repository (as `ubuntu`):
+   ```bash
+   sudo mkdir -p --mode=0755 /usr/share/keyrings
+   curl -fsSL https://pkg.cloudflare.com/cloudflare-main.gpg | sudo tee /usr/share/keyrings/cloudflare-main.gpg >/dev/null
+   echo 'deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared any main' \
+     | sudo tee /etc/apt/sources.list.d/cloudflared.list >/dev/null
+   sudo apt update && sudo apt install -y cloudflared
+   ```
+3. Create the tunnel. `login` prints a URL: open it on your PC and pick the domain.
+   ```bash
+   cloudflared tunnel login
+   cloudflared tunnel create realm-weaver        # prints the tunnel id
+   sudo mkdir -p /etc/cloudflared
+   sudo cp ~/.cloudflared/<TUNNEL-ID>.json /etc/cloudflared/
+   sudo cp /srv/realm-weaver/repo/deploy/cloudflared/config.yml /etc/cloudflared/config.yml
+   sudo sed -i 's/<TUNNEL-ID>/<the id>/g' /etc/cloudflared/config.yml
+   cloudflared tunnel --config /etc/cloudflared/config.yml ingress validate
+   ```
+4. Route the hostnames to the tunnel (this creates the DNS records) and run it as a service:
+   ```bash
+   cloudflared tunnel route dns realm-weaver realmweavernexus.com
+   cloudflared tunnel route dns realm-weaver staging.realmweavernexus.com
+   sudo cloudflared service install
+   ```
+5. `~/.cloudflared/cert.pem` can create and delete tunnels for the whole account. The running tunnel doesn't need it, so move it off the VM (into your password manager) or delete it: `rm ~/.cloudflared/cert.pem`.
+
+**Check:** in a private browser window, `https://realmweavernexus.com` shows the Cloudflare Access login, and after the emailed PIN, the app. From PowerShell, `curl.exe -sI https://realmweavernexus.com` returns a `302` to `*.cloudflareaccess.com`. `staging.` lets in only your email.
+
+## 8. Backups, and a tested restore
+1. **The bucket.** Oracle console → **Storage → Buckets → Create bucket**: `realm-weaver-backups`, Standard tier, private (the default). Always Free covers 20 GB.
+2. **Age out old dumps.** Lifecycle rules need Object Storage to act for you, so first add an IAM policy (**Identity → Policies → Create**, in the root compartment):
+   ```
+   Allow service objectstorage-<region-id> to manage object-family in tenancy
+   ```
+   (`<region-id>` like `uk-london-1`.) Then on the bucket: **Lifecycle policy rules → Create rule**, action **Delete**, after **14 days**.
+3. **A write-only URL for the VM.** On the bucket: **Pre-authenticated requests → Create**, target **Bucket**, access **Permit object writes**, expiring in a year (put a renewal reminder in your calendar). Copy the URL now: it's shown only once, and ends in `/o/`.
+4. **Install the backup job** (as `ubuntu`):
+   ```bash
+   sudo tee /srv/realm-weaver/backup.env >/dev/null <<'EOF'
+   BACKUP_URL=<the pre-authenticated URL, ending in /o/>
+   EOF
+   sudo chown root:root /srv/realm-weaver/backup.env && sudo chmod 600 /srv/realm-weaver/backup.env
+   sudo install -m 755 /srv/realm-weaver/repo/deploy/backup/realm-weaver-backup.sh /usr/local/bin/
+   sudo cp /srv/realm-weaver/repo/deploy/backup/realm-weaver-backup@.service \
+           /srv/realm-weaver/repo/deploy/backup/realm-weaver-backup@.timer /etc/systemd/system/
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now realm-weaver-backup@demo.timer realm-weaver-backup@staging.timer
+   sudo systemctl start realm-weaver-backup@demo.service       # one run now
+   journalctl -u realm-weaver-backup@demo.service -n 20
+   ```
+5. **Restore the demo's backup into staging,** from the bucket, not the local copy, so the whole path is tested:
+   1. In the console, open the uploaded object (`demo/demo-<time>.dump`) → **Create pre-authenticated request**, **Permit object reads**, expiring in an hour. On the VM: `curl -fo /tmp/restore.dump '<that URL>'`.
+   2. Stop the staging API so nothing writes during the restore, restore, and start it again (use your staging file's names):
+      ```bash
+      cd /srv/realm-weaver/repo/deploy
+      docker compose -f compose.staging.yml --env-file /srv/realm-weaver/staging/staging.env stop api web
+      docker exec -i staging-postgres-1 pg_restore -U realmweaver -d realmweaver --clean --if-exists --no-owner < /tmp/restore.dump
+      docker compose -f compose.staging.yml --env-file /srv/realm-weaver/staging/staging.env start api web
+      rm /tmp/restore.dump
+      ```
+   3. Delete the read URL in the console.
+6. Now and then, copy the latest dumps to your PC: `scp deploy@realm-weaver-vm:/srv/realm-weaver/backups/demo/*.dump .`
+
+**Check:** `systemctl list-timers 'realm-weaver-backup@*'` shows both timers; the bucket has a `demo/` object; and staging shows the demo's realms after the restore.
+
+## Done when
+These are the [launch checklist](README.md#launch-checklist)'s *before the invite period* items:
+- [ ] No public ports. From outside, `Test-NetConnection <public-ip> -Port <p>` fails for 22, 80, 443, 5432 and 8081.
+- [ ] Separate database credentials per environment, kept outside the repo.
+- [ ] Resource limits, reservations (demo), log rotation and health checks on every container.
+- [ ] Access policies on the apex (allow-list) and on staging.
+- [ ] A backup restore tested once.
+
+When they're all ticked, record the date, the region and anything that differed from this runbook at the end of this file, and fix the runbook where it was wrong.
+
+## Updating the demo by hand (until D3)
+```bash
+sudo -iu deploy
+cd /srv/realm-weaver/repo && git pull
+nano /srv/realm-weaver/demo/demo.env          # the new digests
+cd deploy && docker compose -f compose.demo.yml --env-file /srv/realm-weaver/demo/demo.env up -d --wait
+```
+If it doesn't come up healthy, put the previous digests back and run the same command. The data is disposable: if a migration ran, `docker compose -p demo down -v` and start again (AGENTS.md).
+
+## Teardown
+In reverse: `sudo systemctl disable --now cloudflared`, then `cloudflared tunnel login` again (step 7.5 removed the certificate) and `cloudflared tunnel delete realm-weaver`; delete the two Access applications and the DNS records, terminate the instance **and its boot volume**, delete the bucket, the policy and the VCN, and remove the VM from the Tailscale admin console.

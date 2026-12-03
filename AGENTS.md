@@ -17,7 +17,7 @@ This file is the single source of agent instructions for every tool (Codex reads
 - New migration (per module): `dotnet tool restore`, then `dotnet ef migrations add <Name> --context <Module>DbContext --project src/backend/RealmWeaver.Modules.<Module> --startup-project src/backend/RealmWeaver.Api -o Persistence/Migrations`
 - API integration tests use Testcontainers, so Docker must be running for `dotnet test`.
 - Sample realms: `dotnet run --project tools/RealmWeaver.Cli -- --seed 42 --biome forest --size 40x30` (output in `samples/`, which is gitignored)
-- Deploy: the hosted demo and staging are described in `docs/deploy/README.md` (ADR 0014, ADR 0015). Its commands are added there as the deployment track (D1–D4) builds them.
+- Deploy: the hosted demo and staging are described in `docs/deploy/README.md` (ADR 0014, ADR 0015), with the server files in `deploy/` and the D1 runbook in `docs/deploy/d1-first-deploy.md`. Images are multi-arch (amd64 and arm64). Try the demo compose locally with `docker compose -p demo-test -f deploy/compose.demo.yml --env-file <file> up -d --wait` (see `docs/learning/docker-compose.md`).
 
 ## Architecture rules
 - **Modular monolith.** Modules (`RealmWeaver.Modules.*`) talk to each other only through their public contracts (interfaces and DTOs). They never touch another module's entities or tables. This keeps the Milestone 9 microservice split mechanical.
@@ -61,6 +61,7 @@ Everything else in this file applies to every agent. This section says who does 
   7. Codex verifies it, when asked.
 
   The default is one review round. Minor changes skip the cycle.
+- **The verification handoff.** When Claude finishes step 6, it writes a short handoff for Codex in `docs/design/` (for example `ui-1-verification.md`) and links it from the PR. It covers: the branch and commit; what changed, with the pages, components and source files; the review findings it addresses; the tests run and their results; known limitations and any deviation from the approved plan; the areas that most need independent checking; and how to run and test it. It links to the plan and `DESIGN.md` instead of repeating them.
 - **Review reports:**
   - Name the commit or branch reviewed.
   - Label each finding a *defect* (objective) or a *preference* (subjective).
