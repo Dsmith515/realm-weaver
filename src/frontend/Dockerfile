@@ -1,7 +1,9 @@
 # Realm Weaver web app: the Vite build served by nginx, which also proxies /api to the API container.
 # Build from src/frontend:  docker build src/frontend
+# The build stage runs on the build machine's platform: its output (HTML, JS, CSS) is the same for every
+# architecture, so only the nginx stage below differs between the amd64 and arm64 images.
 
-FROM node:24-alpine AS build
+FROM --platform=$BUILDPLATFORM node:24-alpine AS build
 WORKDIR /web
 COPY package.json package-lock.json ./
 RUN npm ci

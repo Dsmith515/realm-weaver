@@ -1,0 +1,12 @@
+# Nightly backup of one environment: systemctl enable --now realm-weaver-backup@demo.timer
+[Unit]
+Description=Nightly Realm Weaver %i database backup
+
+[Timer]
+# 03:15 UTC, with up to 10 minutes of random delay. Persistent runs a missed backup after a reboot.
+OnCalendar=*-*-* 03:15:00 UTC
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

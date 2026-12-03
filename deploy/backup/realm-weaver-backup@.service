@@ -1,0 +1,11 @@
+# One backup run for the environment named after the @ (realm-weaver-backup@demo.service).
+# Install: docs/deploy/README.md, D1 step 8.
+[Unit]
+Description=Back up the Realm Weaver %i database to Object Storage
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/realm-weaver-backup.sh %i

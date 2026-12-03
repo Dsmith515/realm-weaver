@@ -1,0 +1,102 @@
+# The public demo on the Oracle VM (ADR 0014): Postgres, the API and the web app, from released images.
+# Runbook: docs/deploy/d1-first-deploy.md. What each setting is for: docs/learning/docker-compose.md.
+#
+#   docker compose -f compose.demo.yml --env-file /srv/realm-weaver/demo/demo.env up -d
+#
+# The env file lives on the VM, never in the repo. It sets three values (see demo.env.example):
+#   DB_PASSWORD   this environment's own Postgres password
+#   API_IMAGE     ghcr.io/<owner>/realm-weaver-api@sha256:...   (a digest, so a deploy is exact and repeatable)
+#   WEB_IMAGE     ghcr.io/<owner>/realm-weaver-web@sha256:...
+#
+# Nothing here is reachable from the internet. The web app listens on the VM's loopback only, and the
+# host's cloudflared tunnel forwards realmweavernexus.com to it. Postgres and the API aren't published at all.
+name: demo
+
+# Shared settings, merged into each service below with <<: *name.
+x-logging: &logging
+  # Rotate container logs so they can't fill the disk: at most 3 files of 10 MB per container.
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+x-hardening: &hardening
+  # The app containers run as non-root users and need no Linux capabilities, so drop them all
+  # and stop any process from gaining privileges (setuid binaries) later.
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    <<: *logging
+    environment:
+      POSTGRES_DB: realmweaver
+      POSTGRES_USER: realmweaver
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in the env file}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # No ports: only the API reaches it, over this project's own network.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U realmweaver -d realmweaver"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+    # The demo has priority over staging: memory reserved for it, and twice the default CPU weight
+    # when both compete. mem_limit is the hard ceiling; past it the kernel kills the process.
+    mem_limit: 1g
+    mem_reservation: 512m
+    cpus: 0.5
+    cpu_shares: 2048
+    restart: unless-stopped
+
+  api:
+    image: ${API_IMAGE:?set API_IMAGE in the env file}
+    <<: [*logging, *hardening]
+    environment:
+      # Production settings: no /scalar or /openapi. The API migrates and seeds on startup.
+      # The slim image has no libgssapi, so skip GSS encryption (Npgsql would try to load it).
+      ConnectionStrings__RealmWeaver: Host=postgres;Port=5432;Database=realmweaver;Username=realmweaver;Password=${DB_PASSWORD};GSS Encryption Mode=Disable
+      # No OTEL_EXPORTER_OTLP_ENDPOINT: the demo exports no telemetry (ServiceDefaults skips the exporter).
+      OTEL_SERVICE_NAME: api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # The image has bash but no curl or wget, so ask /health/live over bash's built-in /dev/tcp.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health/live HTTP/1.0\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 200 '"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+    mem_limit: 1g
+    mem_reservation: 512m
+    cpus: 1.0
+    cpu_shares: 2048
+    restart: unless-stopped
+
+  web:
+    image: ${WEB_IMAGE:?set WEB_IMAGE in the env file}
+    <<: [*logging, *hardening]
+    ports:
+      # Loopback only, for cloudflared on the host. Staging uses 8082.
+      - "127.0.0.1:8081:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      # Goes through nginx to the API's /health, so it's healthy only once the whole stack answers.
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    mem_limit: 150m
+    mem_reservation: 64m
+    cpus: 0.25
+    cpu_shares: 2048
+    restart: unless-stopped
+
+volumes:
+  pgdata:

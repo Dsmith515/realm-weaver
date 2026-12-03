@@ -1,7 +1,13 @@
 # Realm Weaver API. Build from the repo root:
 #   docker build -f src/backend/RealmWeaver.Api/Dockerfile .
+# Multi-arch (amd64 for CI and PCs, arm64 for the Oracle VM):
+#   docker buildx build --platform linux/amd64,linux/arm64 -f src/backend/RealmWeaver.Api/Dockerfile .
+# The SDK stage always runs on the build machine's own platform and cross-compiles for the target
+# (dotnet publish -a), so an arm64 image builds at native speed instead of under QEMU emulation.
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+# Set by buildx: amd64 or arm64. The .NET SDK accepts both names for -a.
+ARG TARGETARCH
 WORKDIR /repo
 
 # Restore first, from the project files only, so the layer is cached until a dependency changes.
@@ -15,10 +21,10 @@ COPY src/backend/RealmWeaver.Modules.Inventory/RealmWeaver.Modules.Inventory.csp
 COPY src/backend/RealmWeaver.Modules.Realms/RealmWeaver.Modules.Realms.csproj         src/backend/RealmWeaver.Modules.Realms/
 COPY src/backend/RealmWeaver.Modules.Rituals/RealmWeaver.Modules.Rituals.csproj       src/backend/RealmWeaver.Modules.Rituals/
 COPY src/backend/RealmWeaver.ServiceDefaults/RealmWeaver.ServiceDefaults.csproj       src/backend/RealmWeaver.ServiceDefaults/
-RUN dotnet restore src/backend/RealmWeaver.Api/RealmWeaver.Api.csproj
+RUN dotnet restore src/backend/RealmWeaver.Api/RealmWeaver.Api.csproj -a $TARGETARCH
 
 COPY src/backend/ src/backend/
-RUN dotnet publish src/backend/RealmWeaver.Api/RealmWeaver.Api.csproj --no-restore -c Release -o /app /p:UseAppHost=false
+RUN dotnet publish src/backend/RealmWeaver.Api/RealmWeaver.Api.csproj --no-restore -a $TARGETARCH -c Release -o /app /p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app

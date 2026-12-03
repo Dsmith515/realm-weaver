@@ -2,7 +2,7 @@
 
 This is how Realm Weaver is hosted during Milestone 9: a public demo and a private staging environment on one free Oracle VM, on a $0 infrastructure budget. The reasoning lives in [ADR 0014](../adr/0014-hosting-and-environments.md) (hosting and environments) and [ADR 0015](../adr/0015-public-demo-mode.md) (the demo's rules). This guide is the practical side: guardrails, steps and checklists.
 
-> **Status:** planned. The runbook sections are outlines, and each one is filled in by the step that builds it: D1, D2, D3 or D4 in the [roadmap](../roadmap.md).
+> **Status:** D1's runbook is written; D2 to D4 are outlines, each filled in by the step that builds it (see the [roadmap](../roadmap.md)).
 
 ## Cost guardrails
 These hold for every step. Breaking one needs the maintainer's explicit permission and an amendment to ADR 0014.
@@ -57,7 +57,7 @@ The free A1 shape is assumed to be 2 OCPU and 12 GB after Oracle's reported 2026
 
 - Every container has `mem_limit`, `cpus`, log rotation (`json-file`, `max-size: 10m`, `max-file: 3`) and a health check.
 - The demo also has memory reservations and a higher `cpu_shares`.
-- Staging can be stopped at any time with `docker compose -p staging stop`.
+- Staging can be stopped at any time with `staging stop` (the `deploy` user's shortcut for its compose command; see the [D1 runbook](d1-first-deploy.md#6-compose-the-demo-and-staging-projects)).
 - When the services stack is promoted to the demo, staging is stopped for the switch.
 
 ### Load-test gate (k6)
@@ -68,17 +68,17 @@ Run from the maintainer's PC against staging, never against the live demo.
 | Before public launch | 10 virtual users browsing (realms list, realm page, catalog) plus 2 Quick Weaves a minute, for 10 minutes | p95 reads under 500 ms; no 5xx; every container under 80% of its memory limit; extra generations get 429, not errors |
 | Before the services stack reaches the demo | The same, plus rituals | Also: rituals complete within an agreed p95; no dead-lettered messages |
 
-## Runbooks (outlines)
+## Runbooks
 ### D1: the first manual deploy
-These steps are done by hand, deliberately, before anything is automated. Each one is filled in during D1 with the exact commands.
-1. **Cloudflare:** create a free account, add `realmweavernexus.com`, and change the nameservers at the registrar.
-2. **Oracle:** create the account (never upgrade it), choose the home region carefully (it can't be changed later), and create the A1 VM with Ubuntu 24.04 arm64.
-3. **SSH and Linux basics:** key-based login only, a non-root deploy user, unattended upgrades.
-4. **Tailscale:** install it and join the VM, set up tags and grants, switch to Tailscale SSH, then close port 22 in Oracle's security list *and* in the instance's iptables (Oracle's Ubuntu images ship their own iptables rules).
-5. **Docker:** install the engine and compose plugin, and pull the API and web images from GHCR (multi-arch from D1).
-6. **Compose:** the agent writes `deploy/compose.demo.yml`; the maintainer writes `deploy/compose.staging.yml` (limits, logging, health checks). Each project gets its own database and credentials, and environment files are kept outside the repo.
-7. **Tunnel:** create a named tunnel, route `realmweavernexus.com` and `staging.` to the two web containers, and put Access policies on both. That puts the apex in the invite period from the start.
-8. **Backups:** schedule a nightly `pg_dump` to an Object Storage bucket, then test a restore into staging.
+The step-by-step runbook is [`d1-first-deploy.md`](d1-first-deploy.md). It's done by hand, deliberately, before anything is automated:
+1. **Cloudflare:** the domain's DNS moves to Cloudflare.
+2. **Oracle:** the account (never upgraded), the home region, and the A1 VM with Ubuntu 24.04 arm64.
+3. **SSH and Linux basics:** key-based login only, a non-root `deploy` user, unattended upgrades.
+4. **Tailscale:** the VM joins as `tag:server` with Tailscale SSH, then port 22 closes in Oracle's security list *and* the instance's iptables.
+5. **Docker:** the engine and compose plugin, and multi-arch images from GHCR.
+6. **Compose:** the agent's [`deploy/compose.demo.yml`](../../deploy/compose.demo.yml) and the maintainer's `deploy/compose.staging.yml`, each with its own database and an env file kept outside the repo.
+7. **Tunnel:** Access applications first, then a named tunnel ([`deploy/cloudflared/config.yml`](../../deploy/cloudflared/config.yml)) routing the apex and `staging.` to the two web containers. The apex starts in the invite period.
+8. **Backups:** a nightly `pg_dump` per environment to an Object Storage bucket ([`deploy/backup/`](../../deploy/backup/)), and a restore into staging tested once.
 
 ### D2: demo mode
 `DemoMode` as ADR 0015 describes it, plus the nightly reset job and the pause switch. The banner is the maintainer's React piece.
@@ -120,7 +120,7 @@ These steps are done by hand, deliberately, before anything is automated. Each o
 
 ## Recovery checklist
 - **The demo is down:**
-  1. Check `docker compose -p demo ps` and the logs.
+  1. Check `demo ps` and `demo logs --tail 50`.
   2. Stop staging to free resources.
   3. Redeploy the last good digest.
   4. Reset the database if a migration ran.
