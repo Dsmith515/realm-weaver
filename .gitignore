@@ -488,3 +488,9 @@ samples/
 
 # Planning files
 .local/
+
+# Agent tooling: machine-local state and hooks (shared skills in .agents/skills are committed)
+.impeccable/config.local.json
+.codex/hooks.json
+.claude/skills/impeccable/
+.agents/skills/*/scripts/bin/
