@@ -1,0 +1,30 @@
+<Project Sdk="Aspire.AppHost.Sdk/13.6.5">
+
+  <!--
+    Local development in one command: Postgres, the API, the Vite app and the Aspire dashboard.
+      dotnet run (project: src/backend/RealmWeaver.AppHost)
+    docker compose stays for CI, e2e and the release images. See docs/learning/opentelemetry.md.
+  -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <UserSecretsId>realm-weaver-apphost</UserSecretsId>
+    <!--
+      ASPIRE010 says the AppHost runs without the Aspire CLI bundle and uses the orchestrator and dashboard from
+      NuGet instead. That's deliberate: turning the bundle on (AspireUseCliBundle=true) makes every build, CI
+      included, find or download the Aspire CLI, for nothing we use yet. Revisit at the Azure sprint, when
+      `aspire publish` / `aspire deploy` become useful. See docs/learning/opentelemetry.md (trade-offs).
+    -->
+    <NoWarn>$(NoWarn);ASPIRE010</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\RealmWeaver.Api\RealmWeaver.Api.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.JavaScript" Version="13.6.5" />
+    <PackageReference Include="Aspire.Hosting.PostgreSQL" Version="13.6.5" />
+  </ItemGroup>
+
+</Project>

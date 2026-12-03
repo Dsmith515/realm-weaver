@@ -14,7 +14,7 @@ Each technology gets a page here, written in the PR that introduces it. Every pa
 | Docker and Compose | `docker-compose.md` | D1 | The staging compose file (limits, logging, health checks) |
 | Linux, SSH and networking | `linux-ssh-networking.md` | D1 | Setting up the VM by hand |
 | GitHub Actions and delivery | `github-actions.md` | D3 | The `promote-demo` job |
-| OpenTelemetry | `opentelemetry.md` | 9a | A custom span on realm generation, and a "slow ritual" troubleshooting exercise |
+| OpenTelemetry | [`opentelemetry.md`](opentelemetry.md) | 9a | A custom span on realm generation, and a "slow ritual" troubleshooting exercise |
 | Wolverine (outbox and inbox) | `wolverine.md` | 9c | The idempotent `ReleaseReservation` handler |
 | Sagas and failure injection | `sagas.md` | 9e | The StoreRealm failure test and the timeout test |
 | Azure (Container Apps, Bicep, azd) | `azure.md` | Azure sprint | The web and Postgres Bicep modules, and fixing a broken deploy |
@@ -22,4 +22,4 @@ Each technology gets a page here, written in the PR that introduces it. Every pa
 | YARP gateway | `yarp.md` | 9f | The ritual route (9h) and the core routes (9j) |
 | AWS (ECS, IAM, VPC) | `aws.md` | AWS sprint | To be decided at the sprint |
 
-The pages don't exist yet; each one arrives with its PR.
+Pages without a link don't exist yet; each one arrives with its PR.

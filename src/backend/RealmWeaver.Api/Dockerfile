@@ -14,6 +14,7 @@ COPY src/backend/RealmWeaver.Modules.Catalog/RealmWeaver.Modules.Catalog.csproj 
 COPY src/backend/RealmWeaver.Modules.Inventory/RealmWeaver.Modules.Inventory.csproj   src/backend/RealmWeaver.Modules.Inventory/
 COPY src/backend/RealmWeaver.Modules.Realms/RealmWeaver.Modules.Realms.csproj         src/backend/RealmWeaver.Modules.Realms/
 COPY src/backend/RealmWeaver.Modules.Rituals/RealmWeaver.Modules.Rituals.csproj       src/backend/RealmWeaver.Modules.Rituals/
+COPY src/backend/RealmWeaver.ServiceDefaults/RealmWeaver.ServiceDefaults.csproj       src/backend/RealmWeaver.ServiceDefaults/
 RUN dotnet restore src/backend/RealmWeaver.Api/RealmWeaver.Api.csproj
 
 COPY src/backend/ src/backend/

@@ -7,6 +7,7 @@ This file is the single source of agent instructions for every tool (Codex reads
 ## Commands
 - Backend build/test: `dotnet build RealmWeaver.slnx` and `dotnet test RealmWeaver.slnx`
 - Run API: `dotnet run --project src/backend/RealmWeaver.Api` (http://localhost:5080; API reference at /scalar in Development)
+- Run everything locally: `dotnet run --project src/backend/RealmWeaver.AppHost` (Postgres, API, Vite and the Aspire dashboard at http://localhost:15080; its own Postgres volume). Hosts call `AddServiceDefaults()` and `MapDefaultEndpoints()` from `RealmWeaver.ServiceDefaults`; name new `ActivitySource`s and `Meter`s `RealmWeaver.<Area>` and they're exported automatically.
 - Frontend (in `src/frontend`): `npm run dev`, `npm run lint`, `npm test`, `npm run build`
 - E2E (in `src/frontend`): start the full stack, then `npm run e2e` (Playwright, specs in `e2e/`). Tests create their own player instead of relying on seeded data. CI runs them in `e2e.yml`.
 - API contract: after changing an endpoint or DTO, run `UPDATE_OPENAPI=1 dotnet test --filter OpenApiContractTests`, then `npm run api:types` in `src/frontend`, and commit both generated files. CI checks both.
