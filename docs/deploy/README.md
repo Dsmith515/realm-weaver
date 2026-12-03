@@ -57,7 +57,7 @@ The free A1 shape is assumed to be 2 OCPU and 12 GB after Oracle's reported 2026
 
 - Every container has `mem_limit`, `cpus`, log rotation (`json-file`, `max-size: 10m`, `max-file: 3`) and a health check.
 - The demo also has memory reservations and a higher `cpu_shares`.
-- Staging can be stopped at any time with `docker compose -p staging stop`.
+- Staging can be stopped at any time with `staging stop` (the `deploy` user's shortcut for its compose command; see the [D1 runbook](d1-first-deploy.md#6-compose-the-demo-and-staging-projects)).
 - When the services stack is promoted to the demo, staging is stopped for the switch.
 
 ### Load-test gate (k6)
@@ -120,7 +120,7 @@ The step-by-step runbook is [`d1-first-deploy.md`](d1-first-deploy.md). It's don
 
 ## Recovery checklist
 - **The demo is down:**
-  1. Check `docker compose -p demo ps` and the logs.
+  1. Check `demo ps` and `demo logs --tail 50`.
   2. Stop staging to free resources.
   3. Redeploy the last good digest.
   4. Reset the database if a migration ran.

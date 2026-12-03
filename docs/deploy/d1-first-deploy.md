@@ -184,16 +184,25 @@ The second command needs a main build from after this PR (images were amd64-only
    nano /srv/realm-weaver/demo/demo.env
    ```
    Also save the password in your password manager.
-4. Start the demo:
+4. Add two shortcuts for `deploy`, so every compose command names the right file and env file. Without `-f`, Compose looks for a compose file in the current folder and its parents, and in `/srv/realm-weaver/repo/deploy` it would find the repo's development `docker-compose.yml`. Ubuntu's `.bashrc` reads `~/.bash_aliases`:
    ```bash
-   cd /srv/realm-weaver/repo/deploy
-   docker compose -f compose.demo.yml --env-file /srv/realm-weaver/demo/demo.env up -d --wait
+   cat >> ~/.bash_aliases <<'EOF'
+   alias demo='docker compose -f /srv/realm-weaver/repo/deploy/compose.demo.yml --env-file /srv/realm-weaver/demo/demo.env'
+   alias staging='docker compose -f /srv/realm-weaver/repo/deploy/compose.staging.yml --env-file /srv/realm-weaver/staging/staging.env'
+   EOF
+   source ~/.bash_aliases
    ```
-5. **Staging is your piece:** write `deploy/compose.staging.yml` from the guide in [`docker-compose.md`](../learning/docker-compose.md#your-piece-the-staging-compose-file), with its own `staging.env` and a different password. Start it the same way.
+   From now on `demo ps` means the whole `docker compose -f … ps` command, from any folder. Aliases work only in your interactive shell; scripts such as the backup job spell commands out in full.
+5. Start the demo:
+   ```bash
+   demo up -d --wait
+   ```
+6. Write staging's env file the same way (`staging.env.example`, a **different** password) and start it with `staging up -d --wait`.
 
 **Check:**
 ```bash
-docker compose -p demo ps                # every service (healthy)
+demo ps                                  # every service (healthy)
+staging ps                               # the same, plus the dashboard (running)
 curl -s http://127.0.0.1:8081/health     # Healthy
 docker stats --no-stream                 # each container well under its limit
 ```
@@ -255,16 +264,16 @@ Set up Access **before** the DNS routes, so the apex is never public, even for a
    sudo systemctl start realm-weaver-backup@demo.service       # one run now
    journalctl -u realm-weaver-backup@demo.service -n 20
    ```
-5. **Restore the demo's backup into staging,** from the bucket, not the local copy, so the whole path is tested:
+5. **Restore the demo's backup into staging,** from the bucket, not the local copy, so the whole path is tested. As `deploy` (`sudo -iu deploy`), so the shortcuts and Docker work:
    1. In the console, open the uploaded object (`demo/demo-<time>.dump`) → **Create pre-authenticated request**, **Permit object reads**, expiring in an hour. On the VM: `curl -fo /tmp/restore.dump '<that URL>'`.
-   2. Stop the staging API so nothing writes during the restore, restore, and start it again (use your staging file's names):
+   2. Stop the staging API so nothing writes during the restore, restore, and start it again:
       ```bash
-      cd /srv/realm-weaver/repo/deploy
-      docker compose -f compose.staging.yml --env-file /srv/realm-weaver/staging/staging.env stop api web
-      docker exec -i staging-postgres-1 pg_restore -U realmweaver -d realmweaver --clean --if-exists --no-owner < /tmp/restore.dump
-      docker compose -f compose.staging.yml --env-file /srv/realm-weaver/staging/staging.env start api web
+      staging stop api web
+      staging exec -T postgres pg_restore -U realmweaver -d realmweaver --clean --if-exists --no-owner < /tmp/restore.dump
+      staging start api web
       rm /tmp/restore.dump
       ```
+      `exec -T` runs the command in the `postgres` service without a terminal, so the dump can be fed in with `<`.
    3. Delete the read URL in the console.
 6. Now and then, copy the latest dumps to your PC: `scp deploy@realm-weaver-vm:/srv/realm-weaver/backups/demo/*.dump .`
 
@@ -285,9 +294,9 @@ When they're all ticked, record the date, the region and anything that differed 
 sudo -iu deploy
 cd /srv/realm-weaver/repo && git pull
 nano /srv/realm-weaver/demo/demo.env          # the new digests
-cd deploy && docker compose -f compose.demo.yml --env-file /srv/realm-weaver/demo/demo.env up -d --wait
+demo up -d --wait
 ```
-If it doesn't come up healthy, put the previous digests back and run the same command. The data is disposable: if a migration ran, `docker compose -p demo down -v` and start again (AGENTS.md).
+If it doesn't come up healthy, put the previous digests back and run the same command. The data is disposable: if a migration ran, `demo down -v` and start again (AGENTS.md).
 
 ## Teardown
 In reverse: `sudo systemctl disable --now cloudflared`, then `cloudflared tunnel login` again (step 7.5 removed the certificate) and `cloudflared tunnel delete realm-weaver`; delete the two Access applications and the DNS records, terminate the instance **and its boot volume**, delete the bucket, the policy and the VCN, and remove the VM from the Tailscale admin console.

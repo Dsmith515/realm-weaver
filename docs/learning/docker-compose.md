@@ -20,6 +20,7 @@ The server compose files are a second, stricter description of the same app, wri
 - **Nothing public.** Postgres and the API have no `ports:` at all; they talk over the project's own network. The web app publishes on `127.0.0.1:8081` only, where the host's cloudflared picks it up.
 - **Hardening** on the app containers: `cap_drop: [ALL]` (they run as non-root users and need no Linux capabilities) and `no-new-privileges`. Postgres keeps its capabilities, because its entrypoint switches users.
 - **One project per environment.** `name: demo` makes every container, network and volume `demo-*`, so staging's `staging_pgdata` can never be the demo's database.
+- **Always name the file.** Without `-f`, Compose searches the current folder and its parents for a compose file, and on the VM it would find the repo's development `docker-compose.yml`. The runbook gives the `deploy` user two shortcuts, `demo` and `staging`, that always pass `-f` and `--env-file`.
 
 The images themselves are **multi-arch** since D1: the Dockerfiles build on the CI machine's platform (`FROM --platform=$BUILDPLATFORM`) and cross-compile for the target (`dotnet publish -a $TARGETARCH`), so the arm64 image for the Oracle VM builds at full speed instead of under QEMU emulation.
 
@@ -38,7 +39,7 @@ The images themselves are **multi-arch** since D1: the Dockerfiles build on the 
 ## 4. How do you diagnose it when it fails?
 | Symptom | Where to look |
 |---|---|
-| `up --wait` fails or hangs | `docker compose -p demo ps` shows which service is `unhealthy` or restarting; `docker compose -p demo logs --tail 50 <service>` says why. |
+| `up --wait` fails or hangs | `demo ps` shows which service is `unhealthy` or restarting; `demo logs --tail 50 <service>` says why. (`demo` and `staging` are the VM's shortcuts for the full compose command; see the runbook, step 6.) |
 | A container keeps restarting | `docker inspect demo-api-1 --format '{{.State.OOMKilled}}'`: `true` means it hit `mem_limit`. Compare with `docker stats`. |
 | The API is unhealthy | `docker inspect demo-api-1 --format '{{json .State.Health}}'` shows the last health check outputs. A wrong `DB_PASSWORD` shows up in the API's logs as an authentication failure. |
 | The site shows a Cloudflare 502 | The tunnel is up but nothing answers on 8081: `curl -s http://127.0.0.1:8081/health` on the VM. |
@@ -71,6 +72,6 @@ Write `deploy/compose.staging.yml`. It runs **the latest main** for you to try b
 - [ ] `up -d --wait` brings every service to *healthy* (or *running* for the dashboard), and `curl -s http://127.0.0.1:8082/health` says `Healthy`.
 - [ ] Every service has `mem_limit`, `cpus` and log rotation; nothing but the web app publishes a port, and that only on `127.0.0.1`.
 - [ ] Staging's volume is `staging_pgdata`, and its password differs from the demo's.
-- [ ] `docker compose -p staging stop` frees staging's memory (`docker stats`) and the demo keeps answering.
+- [ ] `staging stop` on the VM (or `-p staging-test stop` on your PC) frees staging's memory (`docker stats`) and the demo keeps answering.
 - [ ] A Quick Weave on staging shows up as a trace in the dashboard.
 - [ ] Commit the two files on a branch and ask Claude for a review ("review, don't rewrite").
