@@ -19,19 +19,26 @@ This is the record of Realm Weaver's visual identity and its settled design deci
 
 ## Approved
 - **Seven themes, one token set.** Ink & Ember is the default; the others are arcana, gilded, emerald, abyss, arcane and parchment. Components use only `var(--token)`, never raw colours, so every theme works everywhere.
-- **Type:** Cinzel bold for display headings only (it is all capitals, so short headings only). The system UI font for everything else. No other fonts. *The maintainer is open to another display face; that choice is made in UI-1, when the `--display` token lands.*
+- **Type:** Cinzel bold for display headings only (it is all capitals, so short headings only). The system UI font for everything else. No other fonts. **Cinzel stays the display face** (confirmed 2026-12-03, after the independent review). The one exception to "short headings only" is the realm page heading: Cinzel at about 20–28 px, wrapping to two lines, checked against the longest generated name at 320 px. Lists use the system font.
 - **Brand art stays raster** (painted glow), except a flat SVG favicon (`docs/design/logo.md`).
-- **Realm names:** keep the needle's prefix (for example "Beginner's") and the components line wherever a realm is listed, because names can change and the components identify a realm. Only the trailing "Map" may be dropped, and only in lists.
+- **Realm names:** keep the needle's prefix (for example "Beginner's") and the components line wherever a realm is listed, because names can change and the components identify a realm. Only the trailing "Map" may be dropped, and only in lists and in the realm page header (approved 2026-12-03). The stored name never changes.
 - **GM and Player views** are a preview switch, not security (ADR 0012). The player map has no markers, seed or legend.
 - **Navigation:** the steady side rail and the Codex group (Milestone 8i and 8j; see the roadmap).
 - **The design review's direction is accepted and scheduled** (roadmap, Milestone 9 UI track):
-  - **UI-1 foundations:** radius, type-scale, elevation, `--display` and `--link` tokens. The maintainer adds the themed rarity and kind tokens.
-  - **UI-2 realm page:** the map fills the first screen; a two-line header with the full name (minus "Map") and the components line; a toolbar row with the area tabs and an Objectives ring.
+  - **UI-1 foundations:** radius, type-scale, elevation, `--display` and `--link` tokens; a realm-heading size step; contrast usage rules with a test across the seven themes; and the empty Map slot copy fix (a live bug; ADR 0010). The maintainer adds the themed rarity and kind tokens.
+  - **UI-2 realm page:** the map fills the first screen; a two-line header with the full name (minus "Map") and the components line; a toolbar row with the area tabs on the left and, on the right, **Objectives (n)** and **Placements**. These swap what the side panel shows on desktop (the panel can be hidden), and open a bottom drawer on a phone. Choosing an objective highlights it on the map and opens its form in place: tick who ran it, then **Complete objective** (primary) or **Assign map only** (secondary). There is no progress ring and no lone Complete button in the header, because completion is repeatable (ADR 0010, ADR 0011; approved 2026-12-03, and the panel arrangement may be critiqued again before UI-2). The realm page keeps Reset view and the scale beside zoom, and Export groups this area apart from the whole realm.
   - **Milestone 10 polish:** the ritual stage, a real map in the landing hero (and its phone order), the Quick Weave roll as a recipe card, and list columns with a row actions menu.
 
 ## Proposed, awaiting the maintainer
-The detailed visuals of each item above (exact radius and type scale, the elevation shadows, the link style, how the Objectives ring looks) are proposals in the mockups. They're decided when each PR is built, not before.
+The detailed visuals of each item above (exact radius and type scale, the elevation shadows, the link style, the toolbar's look) are proposals in the mockups. They're decided when each PR is built, not before.
+
+The independent review (Codex, 2026-12-03) and its reconciliation are in the *Revised after the independent review* section of `docs/design/ui-review-2026-12/index.html`. Its three amendments were approved on 2026-12-03 and are folded into *Approved* above.
+
+**Open for UI-2:**
+- **The phone toolbar.** On a phone the realm page also needs Map details and Export, next to the area picker, Objectives and Placements. The mockup tucks Map details and Export under a ⋯ menu as a placeholder. Whether everything fits is settled when UI-2 is built.
+- **The shared side panel.** Objectives and Placements share one side panel, which the maintainer likes. It may be critiqued again before UI-2.
 
 ## Not to reintroduce
-- New fonts, colours outside the token set, new icon sets, or a component library.
+- New fonts or a component library.
+- Colours outside the token set. New colours, or swaps within a palette, can be *proposed*, and so can an icon set. Each must be free, with an open licence, self-hosted and no paid tier, and must have a clear reason. Each proposal comes with a mockup of the change in the app's themes, and the maintainer approves it before it's built.
 - Generic "SaaS" restyling that removes the fantasy character.
