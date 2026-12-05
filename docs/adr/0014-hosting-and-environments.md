@@ -83,7 +83,7 @@ Generation is CPU-bound, so a global concurrency limiter guards it (ADR 0015).
 - State lives in an Object Storage bucket and never in Git.
 
 **Backups and recovery:**
-- A nightly `pg_dump` goes to Object Storage, with a periodic copy on the maintainer's PC.
+- A nightly `pg_dump` goes to object storage with a different provider from the VM (Cloudflare R2; see *Amendments*), with a periodic copy on the maintainer's PC.
 - The recovery-critical assets are the code and the secrets: GitHub environments plus a password manager. Recovery means rebuilding from code.
 - A timed rebuild drill follows D4.
 
@@ -106,3 +106,15 @@ Hosting locally is allowed only inside an isolated Hyper-V VM with its own Docke
 - **A real-world learning path:** manual, then automated, then codified. The same pipeline later deploys a different architecture (the services stack) and, in the sprints, two other clouds.
 - **Paid upgrades stay possible but deliberate:** a managed database, a second VM, a paid broker. Each needs the maintainer's explicit permission and an amendment to this ADR.
 - **Merging `ci.yml` and `release.yml`** changes which checks GitHub branch protection references; update the required checks in the same PR.
+
+## Amendments
+### 2026-12-04: backups move to Cloudflare R2, and two free-tier findings
+Approved by the maintainer during D1.
+
+- **Backups go to Cloudflare R2, not Oracle Object Storage.** A backup at the same provider as the VM is lost with it if that account is suspended, terminated or locked, which is the main scenario backups exist for. R2 keeps them with a different provider, at $0 at our size (the free tier covers 10 GB-months; a nightly dump is under 1 MB). The script talks to any S3-compatible store (`deploy/backup/realm-weaver-backup.sh`), so moving providers later is a change of settings, not code. Oracle's write-only pre-authenticated URL stays supported as an alternative.
+  - **The trade-off:** R2 keys can't be write-only, so the VM's key could delete backups if the VM were compromised. A **7-day bucket lock** prevents deleting or overwriting any dump in its first week, and a **14-day lifecycle rule** ages them out.
+  - **Cost control:** R2 overage is billed rather than capped. At our volume it's far below the free tier; the account's payment method is the same one Zero Trust needs (below).
+- **Cloudflare Zero Trust Free needs a payment method on file,** even at $0, and Cloudflare may bill usage beyond the free limits (50 Access users). The invite list and the maintainer stay far below that; after the public launch the apex has no Access policy, so visitors don't count. The seat count is checked now and then in Zero Trust's account settings.
+- **The Always Free A1 allowance is confirmed** on Oracle's own page (2026-12-03) as 1,500 OCPU hours and 9,000 GB hours a month: 2 OCPUs and 12 GB running all month, as this ADR assumed.
+- **Capacity:** free A1 capacity in `us-chicago-1` (the home region) was unavailable for hours of retries in every availability domain. `deploy/oracle/create-vm-retry.sh` retries from Cloud Shell. The alternatives (Oracle Pay As You Go with quotas, a paid VM elsewhere) were evaluated but not decided; any of them changes this ADR's budget and guardrails and needs its own amendment.
+

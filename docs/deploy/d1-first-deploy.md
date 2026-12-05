@@ -42,6 +42,8 @@ This is the step-by-step runbook for putting Realm Weaver on the Oracle VM by ha
    - **Boot volume:** the default size (about 50 GB) is fine; Always Free covers 200 GB in total.
 7. Note the instance's public IP address.
 
+**If every availability domain says *Out of capacity*** (common for free A1 in busy regions), let a script retry for you: [`deploy/oracle/create-vm-retry.sh`](../../deploy/oracle/create-vm-retry.sh). Upload it and your **public** key (`realm-weaver.pub`) to **Cloud Shell** (the `>_` icon in the console, where the `oci` CLI is already signed in), run `bash create-vm-retry.sh check` to see what it found, then `bash create-vm-retry.sh`. It tries 2/12 and then 1/6 in each AD every minute, stops at the first success or at any unexpected error, and is safe to rerun after Cloud Shell disconnects (about 20 idle minutes). Never upgrade the account to get capacity without the maintainer's decision and an ADR 0014 amendment.
+
 **Check:** the instance shows *Running*, and the shape shows the Always Free label.
 
 ## 3. SSH and Linux basics
@@ -243,41 +245,53 @@ Set up Access **before** the DNS routes, so the apex is never public, even for a
 **Check:** in a private browser window, `https://realmweavernexus.com` shows the Cloudflare Access login, and after the emailed PIN, the app. From PowerShell, `curl.exe -sI https://realmweavernexus.com` returns a `302` to `*.cloudflareaccess.com`. `staging.` lets in only your email.
 
 ## 8. Backups, and a tested restore
-1. **The bucket.** Oracle console → **Storage → Buckets → Create bucket**: `realm-weaver-backups`, Standard tier, private (the default). Always Free covers 20 GB.
-2. **Age out old dumps.** Lifecycle rules need Object Storage to act for you, so first add an IAM policy (**Identity → Policies → Create**, in the root compartment):
-   ```
-   Allow service objectstorage-<region-id> to manage object-family in tenancy
-   ```
-   (`<region-id>` like `uk-london-1`.) Then on the bucket: **Lifecycle policy rules → Create rule**, action **Delete**, after **14 days**.
-3. **A write-only URL for the VM.** On the bucket: **Pre-authenticated requests → Create**, target **Bucket**, access **Permit object writes**, expiring in a year (put a renewal reminder in your calendar). Copy the URL now: it's shown only once, and ends in `/o/`.
-4. **Install the backup job** (as `ubuntu`):
+Backups go to **Cloudflare R2**, a different provider from the VM, so losing the server's cloud account doesn't also lose its backups. The script speaks the S3 protocol, so any S3-compatible store works the same way; an Oracle pre-authenticated URL is the alternative at the end of this step.
+
+1. **The bucket.** Cloudflare dashboard → **R2 Object Storage → Create bucket**: name `realm-weaver-backups`, location **Automatic**, default storage class **Standard**. Buckets are private unless you add a public domain; don't.
+2. **Age out old dumps.** Bucket → **Settings → Object lifecycle rules → Add rule**: name `delete-after-14-days`, applies to **all objects** (no prefix), **delete objects after 14 days**. (Leave the built-in rule for incomplete multipart uploads.)
+3. **Protect recent dumps.** Bucket → **Settings → Bucket lock rules → Add rule**: name `keep-7-days`, all objects, **retain for 7 days**. Nothing, not even the VM's own key, can delete or overwrite a dump in its first week. That matters because R2 keys can't be write-only: if the VM were taken over, the attacker still couldn't wipe the last week of backups.
+4. **A key for the VM.** **R2 Object Storage → Manage API tokens → Create Account API token**: name `realm-weaver-vm-backups`, permission **Object Read & Write**, **apply to specific buckets only:** `realm-weaver-backups`, TTL **forever** (or a year, with a calendar reminder). Copy three values into your password manager now; the secret is shown only once:
+   - **Access Key ID**
+   - **Secret Access Key**
+   - **the S3 endpoint**, `https://<account-id>.r2.cloudflarestorage.com` (shown on the same page)
+5. **Install the backup job** (as `ubuntu`):
    ```bash
    sudo tee /srv/realm-weaver/backup.env >/dev/null <<'EOF'
-   BACKUP_URL=<the pre-authenticated URL, ending in /o/>
+   S3_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com
+   S3_BUCKET=realm-weaver-backups
+   S3_ACCESS_KEY_ID=<access key id>
+   S3_SECRET_ACCESS_KEY=<secret access key>
+   S3_REGION=auto
    EOF
    sudo chown root:root /srv/realm-weaver/backup.env && sudo chmod 600 /srv/realm-weaver/backup.env
    sudo install -m 755 /srv/realm-weaver/repo/deploy/backup/realm-weaver-backup.sh /usr/local/bin/
-   sudo cp /srv/realm-weaver/repo/deploy/backup/realm-weaver-backup@.service \
-           /srv/realm-weaver/repo/deploy/backup/realm-weaver-backup@.timer /etc/systemd/system/
+   sudo cp /srv/realm-weaver/repo/deploy/backup/realm-weaver-backup@.service            /srv/realm-weaver/repo/deploy/backup/realm-weaver-backup@.timer /etc/systemd/system/
    sudo systemctl daemon-reload
    sudo systemctl enable --now realm-weaver-backup@demo.timer realm-weaver-backup@staging.timer
    sudo systemctl start realm-weaver-backup@demo.service       # one run now
    journalctl -u realm-weaver-backup@demo.service -n 20
    ```
-5. **Restore the demo's backup into staging,** from the bucket, not the local copy, so the whole path is tested. As `deploy` (`sudo -iu deploy`), so the shortcuts and Docker work:
-   1. In the console, open the uploaded object (`demo/demo-<time>.dump`) → **Create pre-authenticated request**, **Permit object reads**, expiring in an hour. On the VM: `curl -fo /tmp/restore.dump '<that URL>'`.
-   2. Stop the staging API so nothing writes during the restore, restore, and start it again:
+   The upload runs the AWS CLI in a container (`amazon/aws-cli`), so nothing else is installed on the VM. Edit the file with `sudo nano` rather than `tee` if you'd rather the keys didn't pass through your shell history.
+6. **Restore the demo's backup into staging,** from the bucket, not the local copy, so the whole path is tested (as `ubuntu`, which can read `backup.env`):
+   1. Download the newest demo dump:
+      ```bash
+      sudo bash -c 'set -a; source /srv/realm-weaver/backup.env; set +a
+        s3() { docker run --rm -e AWS_ACCESS_KEY_ID="$S3_ACCESS_KEY_ID" -e AWS_SECRET_ACCESS_KEY="$S3_SECRET_ACCESS_KEY"           -e AWS_DEFAULT_REGION="$S3_REGION" -e AWS_REQUEST_CHECKSUM_CALCULATION=when_required           -e AWS_RESPONSE_CHECKSUM_VALIDATION=when_required amazon/aws-cli:2.43.3 "$@" --endpoint-url "$S3_ENDPOINT"; }
+        key=$(s3 s3 ls --recursive "s3://$S3_BUCKET/demo/" | sort | tail -1 | awk "{print \$4}")
+        echo "Restoring $key"; s3 s3 cp "s3://$S3_BUCKET/$key" - > /tmp/restore.dump'
+      ```
+   2. As `deploy` (`sudo -iu deploy`), stop the staging API so nothing writes during the restore, restore, and start it again:
       ```bash
       staging stop api web
       staging exec -T postgres pg_restore -U realmweaver -d realmweaver --clean --if-exists --no-owner < /tmp/restore.dump
       staging start api web
-      rm /tmp/restore.dump
       ```
-      `exec -T` runs the command in the `postgres` service without a terminal, so the dump can be fed in with `<`.
-   3. Delete the read URL in the console.
-6. Now and then, copy the latest dumps to your PC: `scp deploy@realm-weaver-vm:/srv/realm-weaver/backups/demo/*.dump .`
+      `exec -T` runs the command in the `postgres` service without a terminal, so the dump can be fed in with `<`. Then `sudo rm /tmp/restore.dump`.
+7. Now and then, copy the latest dumps to your PC: `scp deploy@realm-weaver-vm:/srv/realm-weaver/backups/demo/*.dump .`
 
-**Check:** `systemctl list-timers 'realm-weaver-backup@*'` shows both timers; the bucket has a `demo/` object; and staging shows the demo's realms after the restore.
+**The Oracle alternative.** If R2 isn't available, an Oracle bucket works too: a private bucket, a 14-day lifecycle rule (which needs the IAM policy `Allow service objectstorage-<region-id> to manage object-family in tenancy`), and a **pre-authenticated request** with **Permit object writes** on the bucket. Put its URL in `backup.env` as `BACKUP_URL=<URL ending in /o/>` instead of the `S3_` lines. To restore, create a short-lived read URL on the object in the console and `curl -fo /tmp/restore.dump '<URL>'`.
+
+**Check:** `systemctl list-timers 'realm-weaver-backup@*'` shows both timers; the R2 bucket has a `demo/` object; and staging shows the demo's realms after the restore.
 
 ## Done when
 These are the [launch checklist](README.md#launch-checklist)'s *before the invite period* items:
@@ -299,4 +313,4 @@ demo up -d --wait
 If it doesn't come up healthy, put the previous digests back and run the same command. The data is disposable: if a migration ran, `demo down -v` and start again (AGENTS.md).
 
 ## Teardown
-In reverse: `sudo systemctl disable --now cloudflared`, then `cloudflared tunnel login` again (step 7.5 removed the certificate) and `cloudflared tunnel delete realm-weaver`; delete the two Access applications and the DNS records, terminate the instance **and its boot volume**, delete the bucket, the policy and the VCN, and remove the VM from the Tailscale admin console.
+In reverse: `sudo systemctl disable --now cloudflared`, then `cloudflared tunnel login` again (step 7.5 removed the certificate) and `cloudflared tunnel delete realm-weaver`; delete the two Access applications and the DNS records, terminate the instance **and its boot volume**, delete the VCN, delete the R2 bucket and its API token (after the bucket lock's 7 days), and remove the VM from the Tailscale admin console.

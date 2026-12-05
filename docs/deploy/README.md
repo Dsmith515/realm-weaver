@@ -37,6 +37,63 @@ flowchart LR
 
 No ports are open on the VM's public IP. Postgres is never published.
 
+## The pieces and why each one is there
+Every piece exists to make one of three journeys work safely: **a visitor using the demo**, **the maintainer managing the server**, and **new code reaching the server**.
+
+### A visitor opens `realmweavernexus.com`
+
+| Piece | What it is | Why it's needed |
+|---|---|---|
+| **Porkbun** | The registrar: where the name `realmweavernexus.com` is rented, yearly. | Someone has to own the name. Its only remaining job is telling the internet "for this name, ask Cloudflare's nameservers". |
+| **Cloudflare DNS** | The internet's phone-book entry for the name. | Answers "where is `realmweavernexus.com`?" with "come to Cloudflare", which the next three pieces need. |
+| **Cloudflare's edge** | Cloudflare's servers, which the visitor actually connects to. | HTTPS and certificates for free, junk traffic absorbed, and the VM's address never revealed. |
+| **Cloudflare Access** | A login gate in front of a hostname. | The invite list during the invite period, and staging for the maintainer only. Removing the apex rule opens the demo with no code change. |
+| **Cloudflare Tunnel** (`cloudflared` on the VM) | A connection the VM makes *outwards* to Cloudflare; requests come back down it. | The VM never accepts a connection from the internet: no open ports, nothing for scanners to find. |
+| **Oracle Cloud** | The rented computer (the A1 VM), its network (the VCN) and a storage bucket. | Somewhere always on. Always Free is the only free offer big enough for the demo and staging. |
+| **Ubuntu** | The VM's operating system. | Runs everything else; kept patched (unattended upgrades) and locked down (SSH keys only, firewall). |
+| **Docker and Compose** | The app as containers, each with limits. | The images CI tested run unchanged; demo and staging stay separate, each with its own database. |
+| **The containers** | `web` (nginx: the React app, and `/api` passed on), `api` (.NET), `postgres`, and on staging the Aspire dashboard. | Realm Weaver itself. |
+
+```
+browser → Cloudflare DNS ("go to Cloudflare") → Cloudflare edge (HTTPS)
+        → Access ("are you on the list?") → the tunnel → cloudflared on the VM
+        → web (nginx) → api → postgres
+```
+
+### The maintainer manages the server
+
+| Piece | What it is | Why it's needed |
+|---|---|---|
+| **Tailscale** | A private network of only the maintainer's devices (the PC, the VM, later the deploy job). | The tunnel carries visitors' web traffic only. Tailscale is the private door for SSH and the dashboard, so port 22 can be closed to the internet. |
+| **The SSH key** | Proof of identity for SSH. | Only for the first login, before Tailscale works. |
+| **Oracle's serial console** | A keyboard on the VM, through the Oracle website. | The emergency door if networking breaks. That's why `ubuntu` has a password. |
+
+### New code reaches the server
+
+| Piece | What it is | Why it's needed |
+|---|---|---|
+| **GitHub** | The code and the PRs. | Where every change starts. |
+| **GitHub Actions** | CI: the tests, then the image builds. | Only tested code becomes images. |
+| **GHCR** | The registry: a warehouse of built images, amd64 and arm64. | The VM never builds. It pulls an image by its exact digest, so what runs is what CI built. |
+| **A person, then D3's pipeline** | Updating the digests and running `demo up`. | By hand in D1, so it's understood; a GitHub Actions job over Tailscale from D3. |
+
+### Keeping it safe and cheap
+
+| Piece | Why it's needed |
+|---|---|
+| **Cloudflare R2** | Nightly backups live with a different provider from the VM, so losing the server, or its cloud account, doesn't lose them. Any S3-compatible store works; an Oracle bucket is the alternative. |
+| **The budget alert** | An alarm if anything ever starts costing money (not a limit). |
+| **Terraform (D4)** | The Oracle setup written as code, so the VM can be rebuilt from scratch. |
+
+### What each piece saves
+- Without the **tunnel**, ports 80 and 443 would be open on the VM, and HTTPS certificates would be ours to manage.
+- Without **Tailscale**, SSH would stay open to the internet.
+- Without **Access**, there'd be no invite period.
+- Without **GHCR**, the VM would build images itself, slowly, with no guarantee they match what CI tested.
+- Without **Oracle's free tier**, a VM this size costs money every month.
+
+Everything but the domain is on a free tier ([cost guardrails](#cost-guardrails)). Paid upgrades for when the demo becomes a real service (a managed database, a second VM, a paid broker) are named in ADR 0014's consequences; each needs the maintainer's permission and an amendment to that ADR.
+
 ## The four layers
 | Layer | Tool | What it owns | Changed by |
 |---|---|---|---|
@@ -78,7 +135,7 @@ The step-by-step runbook is [`d1-first-deploy.md`](d1-first-deploy.md). It's don
 5. **Docker:** the engine and compose plugin, and multi-arch images from GHCR.
 6. **Compose:** the agent's [`deploy/compose.demo.yml`](../../deploy/compose.demo.yml) and the maintainer's `deploy/compose.staging.yml`, each with its own database and an env file kept outside the repo.
 7. **Tunnel:** Access applications first, then a named tunnel ([`deploy/cloudflared/config.yml`](../../deploy/cloudflared/config.yml)) routing the apex and `staging.` to the two web containers. The apex starts in the invite period.
-8. **Backups:** a nightly `pg_dump` per environment to an Object Storage bucket ([`deploy/backup/`](../../deploy/backup/)), and a restore into staging tested once.
+8. **Backups:** a nightly `pg_dump` per environment to a Cloudflare R2 bucket over the S3 API ([`deploy/backup/`](../../deploy/backup/)), with a 14-day lifecycle rule and a 7-day bucket lock, and a restore into staging tested once.
 
 ### D2: demo mode
 `DemoMode` as ADR 0015 describes it, plus the nightly reset job and the pause switch. The banner is the maintainer's React piece.
