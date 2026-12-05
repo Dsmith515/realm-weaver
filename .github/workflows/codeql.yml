@@ -1,0 +1,43 @@
+name: CodeQL
+
+# Static analysis for security bugs (injection, unsafe deserialization, workflow injection...).
+# Free for public repositories. Findings appear under Security > Code scanning, and a new
+# high-severity alert on a pull request fails its check.
+#   build-mode none: CodeQL reads the source without building it, so this needs no
+#   Postgres, Docker or npm install and stays fast. Analysis is slightly less precise
+#   for C# than a full build; switch csharp to manual if it misses something real.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '30 6 * * 1' # Mondays 06:30 UTC: new queries find old bugs too
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write # upload results to code scanning
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [csharp, javascript-typescript, actions]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:${{ matrix.language }}
