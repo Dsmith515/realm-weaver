@@ -7,7 +7,8 @@ This is how Realm Weaver is hosted during Milestone 9: a public demo and a priva
 ## Cost guardrails
 These hold for every step. Breaking one needs the maintainer's explicit permission and an amendment to ADR 0014.
 - **The domain is the only spend.** `realmweavernexus.com` costs about $13 a year. Check the renewal price at the registrar each year.
-- **Never upgrade a cloud account.** That means Oracle "Upgrade to Pay As You Go", Azure "Upgrade" or removing the spending limit, and AWS "Upgrade plan". On AWS, never join Organizations or set up Control Tower, which upgrades the account automatically.
+- **Never upgrade a cloud account.** That means Azure "Upgrade" or removing the spending limit, and AWS "Upgrade plan". On AWS, never join Organizations or set up Control Tower, which upgrades the account automatically.
+- **The Oracle account is the one exception:** it's on Pay As You Go (ADR 0014, 2026-12-05 amendment), and a quota policy makes anything beyond the Always Free allowance impossible to create. Never edit or delete the quota policy `realm-weaver-free-only` without the maintainer's permission.
 - **A budget alert is not a spending limit.** It only tells you after the money is spent. Set one anyway.
 - **Every cloud resource is defined in code** and has a teardown step below.
 - **Recheck free-tier terms before acting.** Providers change them; see ADR 0014's context for what was checked and when.
@@ -129,7 +130,7 @@ Run from the maintainer's PC against staging, never against the live demo.
 ### D1: the first manual deploy
 The step-by-step runbook is [`d1-first-deploy.md`](d1-first-deploy.md). It's done by hand, deliberately, before anything is automated:
 1. **Cloudflare:** the domain's DNS moves to Cloudflare.
-2. **Oracle:** the account (never upgraded), the home region, and the A1 VM with Ubuntu 24.04 arm64.
+2. **Oracle:** the account (Pay As You Go, under quotas), the home region, and the A1 VM with Ubuntu 24.04 arm64.
 3. **SSH and Linux basics:** key-based login only, a non-root `deploy` user, unattended upgrades.
 4. **Tailscale:** the VM joins as `tag:server` with Tailscale SSH, then port 22 closes in Oracle's security list *and* the instance's iptables.
 5. **Docker:** the engine and compose plugin, and multi-arch images from GHCR.
@@ -182,7 +183,7 @@ The step-by-step runbook is [`d1-first-deploy.md`](d1-first-deploy.md). It's don
   3. Redeploy the last good digest.
   4. Reset the database if a migration ran.
 - **The VM is lost** (reclaimed or broken): rebuild it from Terraform and cloud-init, restore the secrets from GitHub environments and the password manager, run the deploy workflow, and restore the backup if staging data matters (demo data doesn't).
-- **No A1 capacity:** try other availability domains or regions. If none work, revisit ADR 0014. Never upgrade the account.
+- **No A1 capacity:** try other availability domains, and rerun the retry script. If none work, revisit ADR 0014.
 
 ## Cloud sprints
 Both sprints are prepared fully (code, guide, objectives) before the account is created, so the trial clock isn't wasted. Neither hosts the demo.

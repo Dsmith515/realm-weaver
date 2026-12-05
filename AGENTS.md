@@ -35,7 +35,7 @@ This file is the single source of agent instructions for every tool (Codex reads
 
 ## Project direction
 - **GM tool first** (ADR 0010). Realm Weaver is for a GM: quick-weave maps, a component catalog, completing realms and handing out maps. The Ritual and Player pages are a *player preview*. Player-session features (logins, parties, trading, player-run completion) belong to the separate Campaign Manager client planned with Milestone 9. Ask before adding them here.
-- **$0 infrastructure budget** (ADR 0014). The domain is the only spend. Never upgrade a cloud account, remove a spending limit or turn on a paid service without the maintainer's explicit permission, and remember that a budget alert is not a spending limit. Every cloud resource is defined in code and has a teardown step.
+- **$0 infrastructure budget** (ADR 0014). The domain is the only spend. Never upgrade a cloud account (the Oracle account is the approved exception: Pay As You Go under quotas, ADR 0014), never change its quota policy, remove a spending limit or turn on a paid service without the maintainer's explicit permission, and remember that a budget alert is not a spending limit. Every cloud resource is defined in code and has a teardown step.
 - **Local dev data is disposable** while the project is pre-release. When a change would need a backfill or legacy-shape handling, prefer a clean migration plus a DB reset (`docker compose down -v`) and say so in the summary. Still design schemas and contracts so later features don't need big rewrites.
 
 ## Working with the maintainer
