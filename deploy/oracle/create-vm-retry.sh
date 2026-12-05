@@ -6,7 +6,9 @@
 #   bash create-vm-retry.sh check   -> shows what it would use, creates nothing
 #   bash create-vm-retry.sh         -> tries every availability domain in turn until one works (Ctrl+C stops it)
 #
-# Safe to run again after Cloud Shell disconnects: it first checks whether the VM already exists.
+# Safe to run again after Cloud Shell disconnects. Only one copy runs at a time (a lock in $HOME, which every Cloud
+# Shell tab shares, released when the copy holding it ends), and it checks for the VM again before every attempt, so
+# it also stops if you create the VM in the console while it runs.
 set -uo pipefail
 
 NAME=realm-weaver-vm
@@ -23,9 +25,16 @@ echo "Region: ${OCI_REGION:-unknown}"
 [[ -s "$KEY" ]] || { echo "No public key at $KEY. Create it first (see the instructions)."; exit 1; }
 grep -q '^ssh-ed25519 ' "$KEY" || { echo "$KEY doesn't look like an ed25519 public key."; exit 1; }
 
-existing=$(oci compute instance list -c "$C" --display-name "$NAME" \
-  --query "data[?\"lifecycle-state\"!='TERMINATED'] | [0].\"lifecycle-state\"" --raw-output 2>/dev/null)
-if [[ -n "$existing" && "$existing" != "null" ]]; then
+# Prints the state of a VM named $NAME that isn't terminated, or nothing if there is none. Fails if Oracle can't be asked.
+vm_state() {
+  local state
+  state=$(oci compute instance list -c "$C" --all --display-name "$NAME" \
+    --query "data[?\"lifecycle-state\"!='TERMINATED'] | [0].\"lifecycle-state\"" --raw-output 2>/dev/null) || return 1
+  [[ "$state" == "null" ]] || printf '%s' "$state"
+}
+
+existing=$(vm_state) || { echo "Couldn't list the instances, so can't tell whether $NAME exists. Stopping."; exit 1; }
+if [[ -n "$existing" ]]; then
   echo "$NAME already exists (state: $existing). Nothing to do."
   exit 0
 fi
@@ -51,12 +60,26 @@ echo "Sizes:   $SIZES (OCPUs:GB)"
 echo "Key:     $(cut -d' ' -f3- "$KEY")"
 [[ "${1:-}" == "check" ]] && { echo "Check only: nothing created."; exit 0; }
 
+# One copy at a time. Two copies would each pass the check above and could each create a VM: Oracle doesn't require
+# display names to be unique. The lock lasts until this script ends, however it ends.
+exec 9>"$HOME/.create-vm-retry.lock"
+flock -n 9 || { echo "Another copy of this script is already running (in this or another Cloud Shell tab). Stopping."; exit 1; }
+
 attempt=0
 while true; do
   for size in $SIZES; do
     ocpus=${size%%:*}; mem=${size##*:}
     for ad in $ads; do
       attempt=$((attempt + 1))
+      # Check again every time: the VM may have been created in the console since the last attempt.
+      if ! existing=$(vm_state); then
+        echo "$(date +%H:%M:%S) #$attempt couldn't check whether $NAME exists; skipping this attempt"
+        sleep "$WAIT"; continue
+      fi
+      if [[ -n "$existing" ]]; then
+        echo "$(date +%H:%M:%S) $NAME exists now (state: $existing), perhaps created in the console. Stopping."
+        exit 0
+      fi
       # --no-retry: one API call per attempt. Otherwise the CLI retries capacity errors itself, with
       # backoff, which makes one attempt take minutes and can trip Oracle's rate limit.
       out=$(oci compute instance launch --no-retry -c "$C" \
