@@ -185,7 +185,7 @@ If you can't get in at all, use the serial console from step 3.3.
 **Check:** as `deploy`, an arm64 image pulls and runs:
 ```bash
 docker run --rm hello-world
-docker buildx imagetools inspect ghcr.io/dsmith515/realm-weaver-api:edge | grep -A1 'Platform:  linux/arm64'
+docker buildx imagetools inspect ghcr.io/dsmith515/realm-weaver-api:edge | grep 'linux/arm64'
 ```
 The second command needs a main build from after this PR (images were amd64-only before).
 
