@@ -71,6 +71,10 @@ Everything else in this file applies to every agent. This section says who does 
 - **Tools.** Check which tools you actually have before relying on one, and use only those the task needs. Installing a skill, plugin, hook or dependency needs the maintainer's approval. Keep unrelated hooks as they are.
   - Claude uses the frontend-design skill for significant UI work, and Playwright (the project's `@playwright/test`) or a browser to check what it builds.
   - Codex uses the Impeccable critique and audit skills, a browser, Playwright, and Vercel's web-design-guidelines and react-best-practices skills (`.agents/skills/`).
+  - Both use the `realm-weaver-release-readiness` skill before a PR, a deploy or a verification.
+  - Shared skills live in `.agents/skills/`, linked into `.claude/skills/` for Claude. Project skills hold procedures and point to the docs instead of copying them. Skills from `npx skills` are pinned in `skills-lock.json`. Impeccable comes from its own installer, so its committed files and the version in its `SKILL.md` pin it.
+  - Look up library docs (Context7, or Microsoft Learn from the Azure sprint) for an API that's new to the project or changes fast (Wolverine, YARP, Aspire, .NET 10), not for code the repo already uses.
+  - Codex Security is run by hand, once before the invite period. No scan runs automatically.
   - Impeccable's automatic design hook stays off for both agents (`.impeccable/config.json`).
 - **Design guidance has limits.** Intentional fantasy styling stays even when a generic guideline discourages it. Keep reviews to accessibility, usability, consistency, map readability, the GM and player workflows, and reuse of tokens and components.
 - **Save tokens.** Read the relevant files instead of exploring the whole repository. Don't redo the other agent's finished work. Prefer shared components over fixes on each page. Don't spawn subagents or repeat visual iterations without a reason.
