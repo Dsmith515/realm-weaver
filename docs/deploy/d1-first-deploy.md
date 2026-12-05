@@ -34,19 +34,20 @@ This is the step-by-step runbook for putting Realm Weaver on the Oracle VM by ha
    2. Paste the statements below. Within a policy, a later statement overrides an earlier one for the same resource, so each `set` reopens just one thing the `zero` above it closed. A1 and block storage quotas count **per availability domain**, and Compute also has a **regional** A1 quota; both must be set, or the regional one stays at zero and every launch fails with *standard-a1-core-regional-count exceeded*. The regional lines cap A1 at 2/12 across the whole region. Block storage has no regional quota, so before the VM exists each AD gets 66 GB (3 × 66 ≤ 200):
       ```
       zero compute-core quotas in tenancy
-      set compute-core quota standard-a1-core-count to 2 in tenancy
-      set compute-core quota standard-a1-core-regional-count to 2 in tenancy
+      set compute-core quota standard-a1-core-count to 2 in tenancy where request.region = 'us-chicago-1'
+      set compute-core quota standard-a1-core-regional-count to 2 in tenancy where request.region = 'us-chicago-1'
       zero compute-memory quotas in tenancy
-      set compute-memory quota standard-a1-memory-count to 12 in tenancy
-      set compute-memory quota standard-a1-memory-regional-count to 12 in tenancy
+      set compute-memory quota standard-a1-memory-count to 12 in tenancy where request.region = 'us-chicago-1'
+      set compute-memory quota standard-a1-memory-regional-count to 12 in tenancy where request.region = 'us-chicago-1'
       zero block-storage quotas in tenancy
-      set block-storage quota total-storage-gb to 66 in tenancy
+      set block-storage quota total-storage-gb to 66 in tenancy where request.region = 'us-chicago-1'
       zero database quotas in tenancy
       zero load-balancer quotas in tenancy
       zero container-engine quotas in tenancy
       zero object-storage quotas in tenancy
+      set object-storage quota storage-bytes to 1073741824 in tenancy where request.region = 'us-chicago-1'
       ```
-      Object Storage is zeroed because backups go to R2. Block volume backups are zeroed with the rest of `block-storage`.
+      Every allowance is conditioned on `us-chicago-1`, the home region: Always Free covers only the home region, and a Pay As You Go account can subscribe to others, where the same resources would be billed. Object Storage gets 1 GiB (1073741824 bytes), enough for D4's Terraform state (a few KB) and far below the free allowance; backups go to R2. Block volume backups are zeroed with the rest of `block-storage`.
    3. **Create.** It can take up to 10 minutes to apply.
    4. Leave block storage at 66 GB per availability domain once the VM exists: the boot volume (about 47 GB) fits, and the total can never pass the free 200 GB. Pinning 200 GB to the VM's AD with a `where request.ad = ...` condition was tried for the VM's AD (AD-1), and Oracle rejected both `us-chicago-1-ad-1` and `us-chicago-1-ad-2` as AD names (the full name with its tenancy prefix is untested); revisit only if the VM ever needs a larger volume.
    5. **Billing → Budgets →** your $1 budget **→ Budget alert rules → Create budget alert rule:** *Forecast spend*, *Percentage of budget*, 100, your email. (A forecast needs about three days of usage before it can fire.)
