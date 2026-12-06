@@ -297,6 +297,7 @@ Backups go to **Cloudflare R2**, a different provider from the VM, so losing the
    ```
    The upload runs the AWS CLI in a container (`amazon/aws-cli`), so nothing else is installed on the VM. Edit the file with `sudo nano` rather than `tee` if you'd rather the keys didn't pass through your shell history.
 6. **Restore the demo's backup into staging,** from the bucket, not the local copy, so the whole path is tested (as `ubuntu`, which can read `backup.env`):
+   0. **First make the test meaningful:** create a realm or two on the demo with names you'll recognise, then take a fresh backup with `sudo systemctl start realm-weaver-backup@demo.service`. Staging starts with the same seeded content as the demo, so without this a restore that silently did nothing would look identical to one that worked.
    1. Download the newest demo dump:
       ```bash
       sudo bash -c 'set -a; source /srv/realm-weaver/backup.env; set +a
