@@ -239,7 +239,7 @@ Set up Access **before** the DNS routes, so the apex is never public, even for a
    - **Realm Weaver (invite)**: domain `realmweavernexus.com`. A policy *Invited*, action **Allow**, include **Emails**: you and the people you invite.
    - **Realm Weaver staging**: domain `staging.realmweavernexus.com`. A policy *Maintainer*, action **Allow**, include **Emails**: only you.
 
-   The login method is the built-in one-time PIN by email. Opening the demo to everyone later means deleting the first application's policy; no code changes.
+   The login method is the one-time PIN by email. It isn't always on by default: add it under **Settings → Authentication → Login methods → Add new → One-time PIN**, then tick it in each application's **Login methods** (or turn on *Accept all available identity providers*). Without it, the login page offers no way to enter an email. Opening the demo to everyone later means deleting the first application's policy; no code changes.
 2. Install `cloudflared` on the VM from Cloudflare's repository (as `ubuntu`):
    ```bash
    sudo mkdir -p --mode=0755 /usr/share/keyrings
