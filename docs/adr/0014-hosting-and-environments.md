@@ -77,7 +77,7 @@ Generation is CPU-bound, so a global concurrency limiter guards it (ADR 0015).
 **Rollback and data.** Demo and staging data is disposable (AGENTS.md). A rollback redeploys the previous digest, plus a database reset if a migration ran. A major promotion, such as monolith to services, is a fresh install.
 
 **Terraform safety:**
-- Practise on the throwaway AMD micro instances first.
+- Practise on the throwaway AMD micro instances first. (Since the 2026-12-05 amendment, D4 begins by adding them to the quota policy.)
 - Import the hand-built A1 VM with `import` blocks, and give it and its boot volume `prevent_destroy`.
 - CI runs `terraform plan` only. A person applies, after reading the plan. A plan that would destroy anything stops for explicit approval.
 - State lives in an Object Storage bucket and never in Git.
@@ -129,4 +129,5 @@ Approved by the maintainer, who upgraded the account on 2026-12-05 after free A1
   - **Cost Analysis** is checked a day after the VM starts, then monthly.
   - MFA is on for the Oracle account.
 - **Remaining risks the quotas don't cover:** outbound data over the free 10 TB a month (Cloudflare carries most traffic), services without a quota family, and Oracle changing the Always Free terms while the account is chargeable. Terms are rechecked before any account change, as before.
+- **Deferred to D4:** the quota policy allows no other compute shape, so D4's Terraform practice on the two Always Free AMD micro instances, and its recovery drill on a fresh instance, each start with a reviewed change to the policy, approved by the maintainer at that time. The policy stays as tight as possible until then.
 - **Unchanged:** every other cloud account stays unupgraded (Azure, AWS), and any new paid service still needs the maintainer's explicit permission and an amendment.

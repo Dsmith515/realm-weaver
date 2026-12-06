@@ -148,11 +148,11 @@ The step-by-step runbook is [`d1-first-deploy.md`](d1-first-deploy.md). It's don
 - A deploy waits for `/health/ready`. If the check fails, it redeploys the previous digest, plus a database reset if a migration ran.
 
 ### D4: Terraform and recovery
-1. Practise on the two Always Free AMD micro instances: create, change, destroy.
+1. Practise on the two Always Free AMD micro instances: create, change, destroy. **First, with the maintainer's approval,** add an allowance for two `VM.Standard.E2.1.Micro` instances to the quota policy `realm-weaver-free-only` (ADR 0014, 2026-12-05 amendment): look up the exact quota names on Oracle's Compute quotas page, condition them on `request.region = 'us-chicago-1'` like the A1 lines, and confirm them on the Limits page before the first `terraform apply`. Remove the allowance again if the micros aren't kept.
 2. Write the network and VM in Terraform, then **import** the hand-built A1 VM (`import` blocks). The first plan must show no changes. Add `prevent_destroy` to the instance and its boot volume.
 3. State goes in an Object Storage bucket. `*.tfstate` and `.terraform/` never enter Git.
 4. CI runs `terraform plan` only; applies are by hand.
-5. **Recovery drill:** rebuild staging on a fresh instance from code, and record the time it took and what broke.
+5. **Recovery drill:** rebuild staging on a fresh instance from code, and record the time it took and what broke. The A1 allowance is fully used by the VM, so decide before the drill which shape the fresh instance uses and how the quota policy allows it, with the maintainer's approval.
 
 ## Launch checklist
 **Mandatory before the invite period:**
