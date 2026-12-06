@@ -77,7 +77,7 @@ Generation is CPU-bound, so a global concurrency limiter guards it (ADR 0015).
 **Rollback and data.** Demo and staging data is disposable (AGENTS.md). A rollback redeploys the previous digest, plus a database reset if a migration ran. A major promotion, such as monolith to services, is a fresh install.
 
 **Terraform safety:**
-- Practise on the throwaway AMD micro instances first.
+- Practise on the throwaway AMD micro instances first. (Since the 2026-12-05 amendment, D4 begins by adding them to the quota policy.)
 - Import the hand-built A1 VM with `import` blocks, and give it and its boot volume `prevent_destroy`.
 - CI runs `terraform plan` only. A person applies, after reading the plan. A plan that would destroy anything stops for explicit approval.
 - State lives in an Object Storage bucket and never in Git.
@@ -87,14 +87,14 @@ Generation is CPU-bound, so a global concurrency limiter guards it (ADR 0015).
 - The recovery-critical assets are the code and the secrets: GitHub environments plus a password manager. Recovery means rebuilding from code.
 - A timed rebuild drill follows D4.
 
-**Fallback.** If A1 capacity is unavailable, try other availability domains or regions at signup, then revisit this ADR. Never upgrade the account.
+**Fallback.** If A1 capacity is unavailable, try other availability domains or regions at signup, then revisit this ADR. Never upgrade the account. (Superseded for Oracle: see the 2026-12-05 amendment.)
 
 Hosting locally is allowed only inside an isolated Hyper-V VM with its own Docker and no shared folders, with only the web container tunnelled. Never the development machine itself.
 
 **Cloud sprints.** Azure (30 days, on the monolith) and AWS (after Milestone 9, on the services stack) are time-boxed learning exercises. Each is fully prepared before its trial starts, deployed through GitHub OIDC with no stored secrets, and torn down afterwards. The deploy guide lists their objectives, estimated credit, restrictions, teardown and success criteria. Neither hosts the demo.
 
 **Guardrails:**
-- Never upgrade a cloud account.
+- Never upgrade a cloud account. (The Oracle account was upgraded under quotas; see the 2026-12-05 amendment. Every other account stays unupgraded.)
 - A budget alert is not a spending limit.
 - Every cloud resource is defined in code and has a teardown step.
 - On AWS, never touch Organizations or Control Tower.
@@ -118,3 +118,16 @@ Approved by the maintainer during D1.
 - **The Always Free A1 allowance is confirmed** on Oracle's own page (2026-12-03) as 1,500 OCPU hours and 9,000 GB hours a month: 2 OCPUs and 12 GB running all month, as this ADR assumed.
 - **Capacity:** free A1 capacity in `us-chicago-1` (the home region) was unavailable for hours of retries in every availability domain. `deploy/oracle/create-vm-retry.sh` retries from Cloud Shell. The alternatives (Oracle Pay As You Go with quotas, a paid VM elsewhere) were evaluated but not decided; any of them changes this ADR's budget and guardrails and needs its own amendment.
 
+### 2026-12-05: the Oracle account moves to Pay As You Go, under quotas
+Approved by the maintainer, who upgraded the account on 2026-12-05 after free A1 capacity stayed unavailable in every availability domain.
+
+- **Why:** Pay As You Go accounts get A1 capacity far more reliably, and Oracle still doesn't charge for Always Free resources after an upgrade; it bills only usage above the Always Free limits. This keeps the plan unchanged (one arm64 A1 VM with 2 OCPUs and 12 GB) at an expected $0. The alternatives were a paid VM elsewhere (Lightsail, about $12 a month) and more waiting.
+- **What changes:** the property this ADR leaned on, "no charge unless the account is upgraded", no longer holds for Oracle. An upgraded account can't be downgraded. The budget stays $0; what changes is how it's enforced.
+- **The guardrails that replace it:**
+  - **Compartment quotas are the limit.** A tenancy quota policy, `realm-weaver-free-only`, zeroes every compute, block storage, database, load balancer, Kubernetes and Object Storage quota, then allows only, in the home region, the A1 shape at 2 OCPUs and 12 GB (capped both per availability domain and region-wide), and block storage at 66 GB in each of the region's three availability domains (block storage quotas count per AD, and 3 × 66 stays within the free 200 GB). Object Storage gets 1 GiB, for the Terraform state D4 keeps there. Every allowance applies only in `us-chicago-1`, the home region, because Always Free doesn't cover other regions and a Pay As You Go account can subscribe to them. Quotas were confirmed to bind the administrator: a launch was refused while the regional A1 quota was still zero. The exact statements are in the D1 runbook, step 2.
+  - **Budget alerts are the alarm:** the existing $1 budget alerts on actual spend at 1%, and a forecast alert at 100% is added.
+  - **Cost Analysis** is checked a day after the VM starts, then monthly.
+  - MFA is on for the Oracle account.
+- **Remaining risks the quotas don't cover:** outbound data over the free 10 TB a month (Cloudflare carries most traffic), services without a quota family, and Oracle changing the Always Free terms while the account is chargeable. Terms are rechecked before any account change, as before.
+- **Deferred to D4:** the quota policy allows no other compute shape, so D4's Terraform practice on the two Always Free AMD micro instances, and its recovery drill on a fresh instance, each start with a reviewed change to the policy, approved by the maintainer at that time. The policy stays as tight as possible until then.
+- **Unchanged:** every other cloud account stays unupgraded (Azure, AWS), and any new paid service still needs the maintainer's explicit permission and an amendment.

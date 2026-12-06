@@ -15,7 +15,7 @@ This is the step-by-step runbook for putting Realm Weaver on the Oracle VM by ha
 | Images | `ghcr.io/dsmith515/realm-weaver-api` and `-web` (GHCR names are lowercase) |
 | Loopback ports | demo web `8081`, staging web `8082` |
 
-> **Before you start:** reread the [cost guardrails](README.md#cost-guardrails). Never click *Upgrade* on Oracle. If a page asks for anything that costs money, stop and check.
+> **Before you start:** reread the [cost guardrails](README.md#cost-guardrails). The Oracle account is on Pay As You Go under quotas (step 2.4); never change the quota policy without the maintainer. If a page asks for anything that costs money, stop and check.
 
 ## 1. Cloudflare: take over the domain's DNS
 1. Create a free account at `dash.cloudflare.com`. Choose **Add a domain**, enter `realmweavernexus.com`, and pick the **Free** plan.
@@ -29,22 +29,46 @@ This is the step-by-step runbook for putting Realm Weaver on the Oracle VM by ha
 1. Recheck the Always Free terms at `oracle.com/cloud/free` (A1 shape size, storage). Note what you found in ADR 0014's context if it differs.
 2. Sign up. The card is for identity checks only. **Pick the home region carefully:** it can't be changed, and Always Free A1 instances exist only there. A region near you with a good A1 record is best; if creating the VM later fails with *Out of capacity*, try another availability domain in the same region or try again at a quieter hour.
 3. **Billing → Budgets:** create a budget of $1 with an alert to your email at 1%. It's only an alarm (a budget alert is not a spending limit), but it tells you at once if something started costing money.
-4. **Networking → Virtual cloud networks → Start VCN Wizard → Create VCN with Internet Connectivity.** Name it `realm-weaver-vcn`; keep the defaults.
-5. On your PC, make an SSH key for this VM:
+4. **Quotas: make paid usage impossible to create.** The account is on Pay As You Go (ADR 0014, 2026-12-05 amendment), so this is the real limit; the budget is only the alarm.
+   1. **Governance & Administration → Quota policies → Create quota** (or type *Quota policies* in the console search bar). Name `realm-weaver-free-only`, description `Allow only Always Free A1 and storage`, compartment: the **root** (tenancy) compartment.
+   2. Paste the statements below. Within a policy, a later statement overrides an earlier one for the same resource, so each `set` reopens just one thing the `zero` above it closed. A1 and block storage quotas count **per availability domain**, and Compute also has a **regional** A1 quota; both must be set, or the regional one stays at zero and every launch fails with *standard-a1-core-regional-count exceeded*. The regional lines cap A1 at 2/12 across the whole region. Block storage has no regional quota, so before the VM exists each AD gets 66 GB (3 × 66 ≤ 200):
+      ```
+      zero compute-core quotas in tenancy
+      set compute-core quota standard-a1-core-count to 2 in tenancy where request.region = 'us-chicago-1'
+      set compute-core quota standard-a1-core-regional-count to 2 in tenancy where request.region = 'us-chicago-1'
+      zero compute-memory quotas in tenancy
+      set compute-memory quota standard-a1-memory-count to 12 in tenancy where request.region = 'us-chicago-1'
+      set compute-memory quota standard-a1-memory-regional-count to 12 in tenancy where request.region = 'us-chicago-1'
+      zero block-storage quotas in tenancy
+      set block-storage quota total-storage-gb to 66 in tenancy where request.region = 'us-chicago-1'
+      zero database quotas in tenancy
+      zero load-balancer quotas in tenancy
+      zero container-engine quotas in tenancy
+      zero object-storage quotas in tenancy
+      set object-storage quota storage-bytes to 1073741824 in tenancy where request.region = 'us-chicago-1'
+      ```
+      Every allowance is conditioned on `us-chicago-1`, the home region: Always Free covers only the home region, and a Pay As You Go account can subscribe to others, where the same resources would be billed. Object Storage gets 1 GiB (1073741824 bytes), enough for D4's Terraform state (a few KB) and far below the free allowance; backups go to R2. Block volume backups are zeroed with the rest of `block-storage`.
+   3. **Create.** It can take up to 10 minutes to apply.
+   4. Leave block storage at 66 GB per availability domain once the VM exists: the boot volume (about 47 GB) fits, and the total can never pass the free 200 GB. Pinning 200 GB to the VM's AD with a `where request.ad = ...` condition was tried for the VM's AD (AD-1), and Oracle rejected both `us-chicago-1-ad-1` and `us-chicago-1-ad-2` as AD names (the full name with its tenancy prefix is untested); revisit only if the VM ever needs a larger volume.
+   5. **Billing → Budgets →** your $1 budget **→ Budget alert rules → Create budget alert rule:** *Forecast spend*, *Percentage of budget*, 100, your email. (A forecast needs about three days of usage before it can fire.)
+
+   **Check:** **Governance & Administration → Limits, Quotas and Usage**, service *Compute*, each AD in turn: the A1 core and memory rows show 2 and 12 available, and another shape (for example `Standard.E5` cores) shows 0. Block storage shows 66 GB per AD.
+5. **Networking → Virtual cloud networks → Start VCN Wizard → Create VCN with Internet Connectivity.** Name it `realm-weaver-vcn`; keep the defaults.
+6. On your PC, make an SSH key for this VM:
    ```powershell
    ssh-keygen -t ed25519 -C "realm-weaver-vm" -f $HOME\.ssh\realm-weaver
    ```
-6. **Compute → Instances → Create instance:**
+7. **Compute → Instances → Create instance:**
    - Name `realm-weaver-vm`.
    - **Image:** Canonical Ubuntu 24.04. **Shape:** Ampere `VM.Standard.A1.Flex`, with the OCPUs and memory the free allowance allows (2 OCPU and 12 GB at the time of writing). The console marks Always Free shapes with a label; if it doesn't show one, stop.
    - **Networking:** the public subnet of `realm-weaver-vcn`, with a public IPv4 address. It's needed only until Tailscale works (step 4).
    - **SSH keys:** paste the contents of `$HOME\.ssh\realm-weaver.pub`.
    - **Boot volume:** the default size (about 50 GB) is fine; Always Free covers 200 GB in total.
-7. Note the instance's public IP address.
+8. Note the instance's public IP address.
 
-**If every availability domain says *Out of capacity*** (common for free A1 in busy regions), let a script retry for you: [`deploy/oracle/create-vm-retry.sh`](../../deploy/oracle/create-vm-retry.sh). Upload it and your **public** key (`realm-weaver.pub`) to **Cloud Shell** (the `>_` icon in the console, where the `oci` CLI is already signed in), run `bash create-vm-retry.sh check` to see what it found, then `bash create-vm-retry.sh`. It tries 2/12 and then 1/6 in each AD every minute, stops at the first success or at any unexpected error, and is safe to rerun after Cloud Shell disconnects (about 20 idle minutes): only one copy runs at a time, and before every attempt it checks whether the VM exists, so it also stops if you create the VM in the console meanwhile. Never upgrade the account to get capacity without the maintainer's decision and an ADR 0014 amendment.
+**If every availability domain says *Out of capacity*** (common for free A1 in busy regions), let a script retry for you: [`deploy/oracle/create-vm-retry.sh`](../../deploy/oracle/create-vm-retry.sh). Upload it and your **public** key (`realm-weaver.pub`) to **Cloud Shell** (the `>_` icon in the console, where the `oci` CLI is already signed in), run `bash create-vm-retry.sh check` to see what it found, then `bash create-vm-retry.sh`. It tries 2/12 and then 1/6 in each AD every minute, stops at the first success or at any unexpected error, and is safe to rerun after Cloud Shell disconnects (about 20 idle minutes): only one copy runs at a time, and before every attempt it checks whether the VM exists, so it also stops if you create the VM in the console meanwhile. The account is on Pay As You Go, so capacity usually comes sooner; the quotas from step 2.4 keep the script's attempts inside the free allowance.
 
-**Check:** the instance shows *Running*, and the shape shows the Always Free label.
+**Check:** the instance shows *Running*, and the shape shows the *Always Free-eligible* label. A day later, **Billing → Cost Analysis** shows $0.00.
 
 ## 3. SSH and Linux basics
 1. Log in from your PC:
@@ -161,7 +185,7 @@ If you can't get in at all, use the serial console from step 3.3.
 **Check:** as `deploy`, an arm64 image pulls and runs:
 ```bash
 docker run --rm hello-world
-docker buildx imagetools inspect ghcr.io/dsmith515/realm-weaver-api:edge | grep -A1 'Platform:  linux/arm64'
+docker buildx imagetools inspect ghcr.io/dsmith515/realm-weaver-api:edge | grep 'linux/arm64'
 ```
 The second command needs a main build from after this PR (images were amd64-only before).
 
@@ -215,7 +239,7 @@ Set up Access **before** the DNS routes, so the apex is never public, even for a
    - **Realm Weaver (invite)**: domain `realmweavernexus.com`. A policy *Invited*, action **Allow**, include **Emails**: you and the people you invite.
    - **Realm Weaver staging**: domain `staging.realmweavernexus.com`. A policy *Maintainer*, action **Allow**, include **Emails**: only you.
 
-   The login method is the built-in one-time PIN by email. Opening the demo to everyone later means deleting the first application's policy; no code changes.
+   The login method is the one-time PIN by email. It isn't always on by default: add it under **Integrations → Identity providers → Add an identity provider → One-time PIN** (older dashboards: **Settings → Authentication → Login methods**), then tick it in each application's **Login methods** (or turn on *Accept all available identity providers*). Without it, the login page offers no way to enter an email. Opening the demo to everyone later means deleting the first application's policy; no code changes.
 2. Install `cloudflared` on the VM from Cloudflare's repository (as `ubuntu`):
    ```bash
    sudo mkdir -p --mode=0755 /usr/share/keyrings
@@ -273,6 +297,7 @@ Backups go to **Cloudflare R2**, a different provider from the VM, so losing the
    ```
    The upload runs the AWS CLI in a container (`amazon/aws-cli`), so nothing else is installed on the VM. Edit the file with `sudo nano` rather than `tee` if you'd rather the keys didn't pass through your shell history.
 6. **Restore the demo's backup into staging,** from the bucket, not the local copy, so the whole path is tested (as `ubuntu`, which can read `backup.env`):
+   0. **First make the test meaningful:** create a realm or two on the demo with names you'll recognise, then take a fresh backup with `sudo systemctl start realm-weaver-backup@demo.service`. Staging starts with the same seeded content as the demo, so without this a restore that silently did nothing would look identical to one that worked.
    1. Download the newest demo dump:
       ```bash
       sudo bash -c 'set -a; source /srv/realm-weaver/backup.env; set +a
@@ -295,13 +320,24 @@ Backups go to **Cloudflare R2**, a different provider from the VM, so losing the
 
 ## Done when
 These are the [launch checklist](README.md#launch-checklist)'s *before the invite period* items:
-- [ ] No public ports. From outside, `Test-NetConnection <public-ip> -Port <p>` fails for 22, 80, 443, 5432 and 8081.
-- [ ] Separate database credentials per environment, kept outside the repo.
-- [ ] Resource limits, reservations (demo), log rotation and health checks on every container.
-- [ ] Access policies on the apex (allow-list) and on staging.
-- [ ] A backup restore tested once.
+- [x] No public ports. From outside, `Test-NetConnection <public-ip> -Port <p>` fails for 22, 80, 443, 5432 and 8081 (also checked: 8082 and 18888).
+- [x] Separate database credentials per environment, kept outside the repo.
+- [x] Resource limits, reservations (demo), log rotation and health checks on every container.
+- [x] Access policies on the apex (allow-list) and on staging.
+- [x] A backup restore tested once.
 
 When they're all ticked, record the date, the region and anything that differed from this runbook at the end of this file, and fix the runbook where it was wrong.
+
+### D1 results (2026-12-05)
+All five items ticked. Region `us-chicago-1`, VM in AD-1: `VM.Standard.A1.Flex`, 2 OCPU, 12 GB, Ubuntu 24.04.5 (Oracle's image ships the 7.0 HWE kernel). The demo and staging both run release `d566357`.
+
+What differed from the runbook, now fixed above:
+- **Free A1 capacity never came,** so the account moved to Pay As You Go under quotas (ADR 0014, 2026-12-05 amendment; step 2.4).
+- **A1 has a regional quota as well as the per-AD one** (`standard-a1-*-regional-count`). Without it, the launch was refused, which also showed that quotas apply to the administrator.
+- **`where request.ad = 'us-chicago-1-ad-N'` is rejected** as an invalid AD, so block storage stays at 66 GB per AD. `where request.region = 'us-chicago-1'` works.
+- **The arm64 check's `grep` never matched** (it had two spaces where `imagetools` pads with four).
+- **One-time PIN wasn't enabled** in Zero Trust, so the Access page offered no email login (step 7.1). The demo app allows only the PIN; staging also allows the Cloudflare login.
+- **The restore test needs a realm only the demo has,** made before the backup (step 8.6).
 
 ## Updating the demo by hand (until D3)
 ```bash
