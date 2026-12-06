@@ -156,11 +156,11 @@ The step-by-step runbook is [`d1-first-deploy.md`](d1-first-deploy.md). It's don
 
 ## Launch checklist
 **Mandatory before the invite period:**
-- [ ] No public ports. Postgres is unpublished, and port 22 is reachable only over Tailscale (check with `nmap` from outside).
-- [ ] Separate database credentials per environment, kept outside the repo.
-- [ ] Resource limits, reservations, log rotation and health checks on every container.
-- [ ] Access policies on the apex (allow-list) and on staging.
-- [ ] A backup restore tested once.
+- [x] No public ports. Postgres is unpublished, and port 22 is reachable only over Tailscale (check with `nmap` from outside).
+- [x] Separate database credentials per environment, kept outside the repo.
+- [x] Resource limits, reservations, log rotation and health checks on every container.
+- [x] Access policies on the apex (allow-list) and on staging.
+- [x] A backup restore tested once.
 
 **Mandatory before the public launch:**
 - [ ] `DemoMode`: generated visitor names, the per-visitor player filter on `/api/players/{id}` routes, the session player substituted on ritual and preview requests, `POST /api/players` blocked, and catalog and settings writes blocked.

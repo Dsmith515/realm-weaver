@@ -320,13 +320,24 @@ Backups go to **Cloudflare R2**, a different provider from the VM, so losing the
 
 ## Done when
 These are the [launch checklist](README.md#launch-checklist)'s *before the invite period* items:
-- [ ] No public ports. From outside, `Test-NetConnection <public-ip> -Port <p>` fails for 22, 80, 443, 5432 and 8081.
-- [ ] Separate database credentials per environment, kept outside the repo.
-- [ ] Resource limits, reservations (demo), log rotation and health checks on every container.
-- [ ] Access policies on the apex (allow-list) and on staging.
-- [ ] A backup restore tested once.
+- [x] No public ports. From outside, `Test-NetConnection <public-ip> -Port <p>` fails for 22, 80, 443, 5432 and 8081 (also checked: 8082 and 18888).
+- [x] Separate database credentials per environment, kept outside the repo.
+- [x] Resource limits, reservations (demo), log rotation and health checks on every container.
+- [x] Access policies on the apex (allow-list) and on staging.
+- [x] A backup restore tested once.
 
 When they're all ticked, record the date, the region and anything that differed from this runbook at the end of this file, and fix the runbook where it was wrong.
+
+### D1 results (2026-12-05)
+All five items ticked. Region `us-chicago-1`, VM in AD-1: `VM.Standard.A1.Flex`, 2 OCPU, 12 GB, Ubuntu 24.04.5 (Oracle's image ships the 7.0 HWE kernel). The demo and staging both run release `d566357`.
+
+What differed from the runbook, now fixed above:
+- **Free A1 capacity never came,** so the account moved to Pay As You Go under quotas (ADR 0014, 2026-12-05 amendment; step 2.4).
+- **A1 has a regional quota as well as the per-AD one** (`standard-a1-*-regional-count`). Without it, the launch was refused, which also showed that quotas apply to the administrator.
+- **`where request.ad = 'us-chicago-1-ad-N'` is rejected** as an invalid AD, so block storage stays at 66 GB per AD. `where request.region = 'us-chicago-1'` works.
+- **The arm64 check's `grep` never matched** (it had two spaces where `imagetools` pads with four).
+- **One-time PIN wasn't enabled** in Zero Trust, so the Access page offered no email login (step 7.1). The demo app allows only the PIN; staging also allows the Cloudflare login.
+- **The restore test needs a realm only the demo has,** made before the backup (step 8.6).
 
 ## Updating the demo by hand (until D3)
 ```bash
