@@ -1,3 +1,4 @@
+import { useDemoStatus } from '../api/queries'
 import { PlayerSwitcher } from './PlayerSwitcher'
 import { useRole, type Role } from './roleContext'
 
@@ -6,9 +7,13 @@ const options: { role: Role; label: string }[] = [
   { role: 'player', label: 'Player' },
 ]
 
-/** "Viewing as GM | Player". In player view it also shows which player, since the player pages need one. */
+/**
+ * "Viewing as GM | Player". In player view it also shows which player, since the player pages need one; in the public
+ * demo there's nothing to choose, because the visitor is always their own player.
+ */
 export function RoleSwitcher() {
   const { role, setRole } = useRole()
+  const demo = useDemoStatus()
 
   return (
     <div className="role-switcher">
@@ -19,7 +24,7 @@ export function RoleSwitcher() {
           </button>
         ))}
       </div>
-      {role === 'player' && <PlayerSwitcher />}
+      {role === 'player' && !demo.data?.enabled && <PlayerSwitcher />}
     </div>
   )
 }

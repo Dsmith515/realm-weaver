@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using Microsoft.OpenApi;
 
 using RealmWeaver.Api;
+using RealmWeaver.Api.Demo;
 using RealmWeaver.Generation.Model;
 using RealmWeaver.Infrastructure.Health;
 using RealmWeaver.Infrastructure.Http;
@@ -58,6 +59,9 @@ builder.Services.AddInventoryModule();
 builder.Services.AddRealmsModule();
 builder.Services.AddRitualsModule();
 
+// The public demo (ADR 0015): off unless DemoMode:Enabled is set.
+var demo = builder.AddDemoMode();
+
 var app = builder.Build();
 
 // Local-first app: migrate and seed on startup. A release pipeline would run an EF migration bundle instead.
@@ -85,7 +89,10 @@ if (app.Environment.IsDevelopment())
 // /health/live, /health/ready and /health (see ServiceDefaults).
 app.MapDefaultEndpoints();
 
-app.MapGet("/api/info", () => new ApiInfo(
+// Every API endpoint is mapped on this group, so in demo mode each gets the demo rules.
+var api = app.MapApiGroup(demo);
+
+api.MapGet("/api/info", () => new ApiInfo(
         "Realm Weaver",
         typeof(Program).Assembly.GetName().Version?.ToString() ?? "0.0.0",
         new GeneratorInfo(
@@ -99,15 +106,16 @@ app.MapGet("/api/info", () => new ApiInfo(
             GeneratorLimits.MaxDifficulty)))
    .WithName("GetApiInfo");
 
-app.MapCatalogModule();
-app.MapInventoryModule();
-app.MapRealmsModule();
-app.MapRitualsModule();
-app.MapMapDetails();
-app.MapRealmList();
-app.MapPlayerCatalog();
-app.MapRealmRoster();
-app.MapRealmBriefing();
+api.MapCatalogModule();
+api.MapInventoryModule();
+api.MapRealmsModule();
+api.MapRitualsModule();
+api.MapMapDetails();
+api.MapRealmList();
+api.MapPlayerCatalog();
+api.MapRealmRoster();
+api.MapRealmBriefing();
+api.MapDemoStatus();
 
 await app.RunAsync();
 

@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { errorMessage } from '../api/client'
 import { maxAddQuantity } from '../api/limits'
-import { useArchiveComponent, useAssignComponent, useComponents, useMirrorCounts, useSettings, useUpdateSettings, type ComponentFilters, type ComponentSort } from '../api/queries'
+import { useArchiveComponent, useAssignComponent, useComponents, useDemoStatus, useMirrorCounts, useSettings, useUpdateSettings, type ComponentFilters, type ComponentSort } from '../api/queries'
 import type { Component, PlayerCatalogView } from '../api/types'
 import { biomes, componentTypes, label, rarities } from '../api/types'
 import { FilterBar } from '../components/FilterBar'
@@ -29,6 +29,9 @@ const columns: { label: string; sort?: ComponentSort }[] = [
   { label: 'Self-add', sort: 'assignable' },
 ]
 
+/** The public demo keeps the catalog fixed (ADR 0015); the API refuses these changes too. */
+export const demoCatalogReason = 'The demo keeps the catalog fixed, so creating, editing, cloning and archiving components and the player settings are turned off.'
+
 const canClone = (c: Component) => (creatableTypes as readonly string[]).includes(c.type)
 
 /** GM catalog. Hidden in player view (ADR 0012), but there's no access control yet: a TODO for when authentication arrives. */
@@ -38,6 +41,10 @@ export function ComponentsPage() {
   const [assigning, setAssigning] = useState<Component | undefined>()
   const components = useComponents(filters)
   const archive = useArchiveComponent()
+  const isDemo = !!useDemoStatus().data?.enabled
+  const reasonId = useId()
+  // In the demo, each edit control stays visible but disabled and points at the one line that says why.
+  const fixed = isDemo ? { disabled: true, 'aria-describedby': reasonId, title: demoCatalogReason } : {}
 
   const filter = (change: Partial<ComponentFilters>) => setFilters({ ...filters, ...change, page: 1 })
   const result = components.data
@@ -49,13 +56,18 @@ export function ComponentsPage() {
   return (
     <section className="page-fill">
       <h1>Components</h1>
-      <PlayerSettings />
+      {isDemo && (
+        <p id={reasonId} className="muted" role="note">
+          {demoCatalogReason}
+        </p>
+      )}
+      <PlayerSettings fixed={fixed} />
 
       <FilterBar
         active={[filters.type, filters.rarity, filters.biome, filters.includeArchived].filter(Boolean).length}
         search={<input aria-label="Search components" placeholder="Search" value={filters.search ?? ''} onChange={(e) => filter({ search: e.target.value })} />}
         actions={
-          <button type="button" className="button--primary" onClick={() => setEditing({ mode: 'new' })}>
+          <button type="button" className="button--primary" onClick={() => setEditing({ mode: 'new' })} {...fixed}>
             New component
           </button>
         }
@@ -116,6 +128,7 @@ export function ComponentsPage() {
               component={editing.mode === 'edit' ? editing.component : undefined}
               template={editing.mode === 'clone' ? editing.component : undefined}
               onDone={() => setEditing(undefined)}
+              readOnlyReason={isDemo ? demoCatalogReason : undefined}
             />
           )}
         </Modal>
@@ -178,11 +191,11 @@ export function ComponentsPage() {
               <td>{c.isPlayerAssignable ? 'Yes' : 'No'}</td>
               <td>
                 <div className="row-actions">
-                  <button type="button" onClick={() => setEditing({ mode: 'edit', component: c })} aria-label={`Edit ${c.name}`}>
+                  <button type="button" onClick={() => setEditing({ mode: 'edit', component: c })} aria-label={`Edit ${c.name}`} {...fixed}>
                     Edit
                   </button>
                   {canClone(c) && (
-                    <button type="button" onClick={() => setEditing({ mode: 'clone', component: c })} aria-label={`Clone ${c.name}`}>
+                    <button type="button" onClick={() => setEditing({ mode: 'clone', component: c })} aria-label={`Clone ${c.name}`} {...fixed}>
                       Clone
                     </button>
                   )}
@@ -194,6 +207,7 @@ export function ComponentsPage() {
                     className="button--quiet"
                     disabled={c.isArchived || archive.isPending}
                     aria-label={`Archive ${c.name}`}
+                    {...fixed}
                     onClick={() => {
                       if (window.confirm(`Archive ${c.name}? Players keep the ones they own.`)) archive.mutate(c.id)
                     }}
@@ -213,8 +227,11 @@ export function ComponentsPage() {
   )
 }
 
-/** The GM's player settings for the catalog: self-add, and how much of the catalog players can browse. */
-function PlayerSettings() {
+/**
+ * The GM's player settings for the catalog: self-add, and how much of the catalog players can browse. `fixed` turns
+ * them off in the demo.
+ */
+function PlayerSettings({ fixed }: { fixed: { disabled?: boolean; 'aria-describedby'?: string; title?: string } }) {
   const settings = useSettings()
   const update = useUpdateSettings()
   return (
@@ -226,6 +243,7 @@ function PlayerSettings() {
           checked={settings.data?.playersCanSelfAssign ?? false}
           disabled={!settings.data || update.isPending}
           onChange={(e) => update.mutate({ playersCanSelfAssign: e.target.checked })}
+          {...fixed}
         />
         Players can add assignable components to their own inventory
       </label>
@@ -235,6 +253,7 @@ function PlayerSettings() {
           value={settings.data?.playerCatalog ?? 'held'}
           disabled={!settings.data || update.isPending}
           onChange={(e) => update.mutate({ playerCatalog: e.target.value as PlayerCatalogView })}
+          {...fixed}
         >
           <option value="hidden">Nothing (no Components page)</option>
           <option value="held">What they hold or have held</option>

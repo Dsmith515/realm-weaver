@@ -163,7 +163,7 @@ The step-by-step runbook is [`d1-first-deploy.md`](d1-first-deploy.md). It's don
 - [x] A backup restore tested once.
 
 **Mandatory before the public launch:**
-- [ ] `DemoMode`: generated visitor names, the per-visitor player filter on `/api/players/{id}` routes, the session player substituted on ritual and preview requests, `POST /api/players` blocked, and catalog and settings writes blocked.
+- [x] `DemoMode`: generated visitor names, the per-visitor player filter on `/api/players/{id}` routes, the session player substituted on ritual and preview requests, `POST /api/players` blocked, and catalog and settings writes blocked.
 - [ ] Rate limits per session/IP and globally, the generation concurrency limiter, request body limits, and the real client IP read from `CF-Connecting-IP`.
 - [ ] The pause switch tested.
 - [ ] The nightly reset tested end to end.

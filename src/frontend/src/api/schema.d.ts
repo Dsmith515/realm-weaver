@@ -138,6 +138,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/demo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Whether this is the public demo and, if it is, the visitor's player and when the demo next resets. The first call starts the visitor's session (an HttpOnly cookie) and creates their player, with a generated name and the starter kit; later calls return the same player until the reset. While the demo is paused no new player is created. */
+        get: operations["GetDemoStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/components": {
         parameters: {
             query?: never;
@@ -641,6 +658,16 @@ export interface components {
         ComponentType: "needle" | "thread" | "coating" | "map";
         CreatePlayerInput: {
             name: string;
+        };
+        DemoStatus: {
+            enabled: boolean;
+            paused: boolean;
+            /** Format: uuid */
+            playerId: null | string;
+            playerName: null | string;
+            /** Format: date-time */
+            nextResetUtc: null | string;
+            feedbackUrl: null | string;
         };
         DigestEntry: {
             areaName: string;
@@ -1599,6 +1626,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RealmBriefingDto"];
+                };
+            };
+        };
+    };
+    GetDemoStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoStatus"];
                 };
             };
         };

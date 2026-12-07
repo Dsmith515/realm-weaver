@@ -8,6 +8,8 @@ export type Biome = Schemas['Biome']
 export type Element = Schemas['Element']
 export type RealmKind = Schemas['RealmKind']
 export type Player = Schemas['PlayerDto']
+/** The public demo, its visitor's player and its next reset (ADR 0015). `enabled` is false everywhere else. */
+export type DemoStatus = Schemas['DemoStatus']
 export type InventoryItem = Schemas['InventoryItemDto']
 export type Settings = Schemas['CatalogSettingsDto']
 /** How much of the catalog players can browse: hidden, held (what they've ever held) or all. */

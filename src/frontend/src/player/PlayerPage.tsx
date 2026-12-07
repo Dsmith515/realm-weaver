@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { errorMessage } from '../api/client'
-import { useInventory, usePlayers } from '../api/queries'
+import { useInventory, usePlayer } from '../api/queries'
 import { label } from '../api/types'
 import componentsIcon from '../assets/icons/components.svg'
 import { describe } from '../catalog/describe'
@@ -13,8 +13,7 @@ import { SupplyModal } from './SupplyModal'
 
 export function PlayerPage() {
   const { playerId } = usePlayerSelection()
-  const players = usePlayers()
-  const player = players.data?.find((p) => p.id === playerId)
+  const player = usePlayer(playerId).data
   const [suppliesOpen, setSuppliesOpen] = useState(false)
 
   return (

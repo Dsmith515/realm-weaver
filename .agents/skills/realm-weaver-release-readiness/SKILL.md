@@ -30,7 +30,7 @@ A checklist, not a source of rules. The rules live in `AGENTS.md`, `docs/adr/` a
 Stop and ask the maintainer instead of passing a gate by assumption.
 
 - **$0 budget** (ADR 0014, `docs/deploy/README.md#cost-guardrails`). No account upgrade, no removed spending limit, no paid service, no new API cost, no automatic AI review.
-- **Demo mode** (ADR 0015, `docs/deploy/d2-plan.md`). Never trust the client: every rule the UI hides is enforced by the API and has an integration test. `DemoMode` stays off by default, so local development and existing tests don't change.
+- **Demo mode** (ADR 0015, the roadmap's D2 section, `src/backend/RealmWeaver.Api/Demo/`). Never trust the client: every rule the UI hides is enforced by the API and has an integration test. `DemoMode` stays off by default, so local development and existing tests don't change.
 - **The launch checklist** (`docs/deploy/README.md#launch-checklist`). If the change completes an item, tick it in the same PR. If it weakens one already ticked, say so at the top of the PR.
 - **Secrets.** Nothing from `.env`, a filled-in `deploy/*.env` (only the `.env.example` files are committed) or a key file is committed or printed. Check `git diff --cached` before committing.
 - **The maintainer's pieces.** Don't build a piece the roadmap or a learning page assigns to the maintainer (`docs/roadmap.md`, the *Hands-on pairs* table).
