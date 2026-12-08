@@ -22,6 +22,12 @@ The server compose files are a second, stricter description of the same app, wri
 - **One project per environment.** `name: demo` makes every container, network and volume `demo-*`, so staging's `staging_pgdata` can never be the demo's database.
 - **Always name the file.** Without `-f`, Compose searches the current folder and its parents for a compose file, and on the VM it would find the repo's development `docker-compose.yml`. The runbook gives the `deploy` user two shortcuts, `demo` and `staging`, that always pass `-f` and `--env-file`.
 
+**Demo mode (D2c)** added four details worth knowing:
+- **A pinned subnet.** Compose normally picks a free range for a project's network, so its address can change. The API trusts `CF-Connecting-IP` only from its own network (`DemoMode__TrustedProxyNetworks__0`), so the demo's network is fixed at `10.89.81.0/24` under `networks: default: ipam:` (staging: `10.89.82.0/24`). The range is outside Docker's default pools and the Oracle VCN's, so nothing else is handed it. Compose won't change an existing network's subnet in place: it needs `down` then `up`.
+- **A named volume's owner.** A new, empty named volume takes the owner and permissions of the folder it's mounted over in the image, and if the image has no such folder, Docker creates it owned by root. The API runs as `app`, so its Dockerfile makes `/home/app/data-protection-keys` as that user, and the keys volume mounted there is writable.
+- **A shell variable beats the env file.** `DemoMode__Paused: ${DEMO_PAUSED:-false}` reads `DEMO_PAUSED` from `demo.env`, but a value set in the shell wins, so the reset script pauses with `DEMO_PAUSED=true docker compose ... up -d --no-deps api` without editing the file. `--no-deps` recreates only the API.
+- **A graceful stop.** `docker stop` sends SIGTERM, waits `stop_grace_period` (10 s unless set), then kills the process. The API gets 30 s, so ASP.NET can finish the requests in flight; that's the reset's "let in-flight work finish" step.
+
 The images themselves are **multi-arch** since D1: the Dockerfiles build on the CI machine's platform (`FROM --platform=$BUILDPLATFORM`) and cross-compile for the target (`dotnet publish -a $TARGETARCH`), so the arm64 image for the Oracle VM builds at full speed instead of under QEMU emulation.
 
 ## 3. How is it deployed?
@@ -43,6 +49,8 @@ The images themselves are **multi-arch** since D1: the Dockerfiles build on the 
 | A container keeps restarting | `docker inspect demo-api-1 --format '{{.State.OOMKilled}}'`: `true` means it hit `mem_limit`. Compare with `docker stats`. |
 | The API is unhealthy | `docker inspect demo-api-1 --format '{{json .State.Health}}'` shows the last health check outputs. A wrong `DB_PASSWORD` shows up in the API's logs as an authentication failure. |
 | The site shows a Cloudflare 502 | The tunnel is up but nothing answers on 8081: `curl -s http://127.0.0.1:8081/health` on the VM. |
+| Every visitor is signed out after a restart | The keys aren't on the volume: `docker exec demo-api-1 ls -l /home/app/data-protection-keys` should list a `key-*.xml` owned by `app`. The API logs a warning at startup when `DataProtectionKeysPath` isn't set. |
+| `up` says the network "needs to be recreated" | Its subnet changed: `demo down`, then `demo up -d`. |
 | The disk fills up | `docker system df`, then `docker image prune` for old images. Container logs are capped, so they're rarely the cause. |
 
 **Practise one:** set `mem_limit: 200m` on the API in a local test run and start it. Watch `docker compose ps` and find the `OOMKilled` flag. Put it back.
@@ -51,6 +59,7 @@ The images themselves are **multi-arch** since D1: the Dockerfiles build on the 
 - **Compose instead of Kubernetes:** one VM, two small stacks. Kubernetes would cost most of the 12 GB in control plane and teach a different lesson (it's out of scope for M9). Compose has no rolling updates, so a deploy has a few seconds of downtime, which a demo can afford.
 - **Two compose files instead of one with overrides:** demo and staging differ in ports, priority and the dashboard. Separate files are easier to read and to diff than `-f base.yml -f staging.yml`, at the cost of some repetition.
 - **A digest in an env file instead of in the compose file:** the compose file stays the same for every release, and only the env file changes. D3 writes that env file from CI.
+- **Session keys stored unencrypted on the volume:** the API logs "No XML encryptor configured" at startup. Encrypting them needs a certificate or a key vault to manage. The keys only sign a demo session that ends nightly, the volume is readable only from the VM, and the reset deletes it, so plain files are enough here. Real sign-in (Milestone 9) is the point to revisit it.
 - **Postgres in a container instead of a managed database:** free, and its data is disposable. A managed database is the paid upgrade ADR 0014 names.
 
 ## Your piece: the staging compose file

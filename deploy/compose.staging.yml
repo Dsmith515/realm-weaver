@@ -61,6 +61,17 @@ services:
       # Send traces, metrics and logs to the dashboard. If it's down, the API carries on.
       OTEL_EXPORTER_OTLP_ENDPOINT: http://aspire-dashboard:18889
       OTEL_SERVICE_NAME: api
+      # Demo mode, off on staging. To rehearse the demo here, uncomment these lines, the volume mount below and dpkeys at
+      # the end, then `staging up -d` (deploy guide, D2 runbook). Comments in compose.demo.yml say what each one does.
+      # DemoMode__Enabled: "true"
+      # DemoMode__Paused: ${DEMO_PAUSED:-false}
+      # DemoMode__ResetTimeUtc: "09:00"
+      # DemoMode__FeedbackUrl: https://github.com/Dsmith515/realm-weaver/issues/new?template=demo-feedback.yml
+      # DemoMode__DataProtectionKeysPath: /home/app/data-protection-keys
+      # DemoMode__TrustedProxyNetworks__0: 10.89.82.0/24
+    # volumes:
+    #   - dpkeys:/home/app/data-protection-keys
+    stop_grace_period: 30s
     depends_on:
       postgres:
         condition: service_healthy
@@ -116,3 +127,12 @@ services:
 
 volumes:
   pgdata:
+  # dpkeys:
+
+networks:
+  default:
+    # A fixed range, so a demo-mode rehearsal can trust it (see compose.demo.yml, which uses 10.89.81.0/24).
+    # Changing it needs the network recreated: `staging down`, then `staging up -d`.
+    ipam:
+      config:
+        - subnet: 10.89.82.0/24

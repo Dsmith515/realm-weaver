@@ -1,0 +1,14 @@
+# The demo's nightly reset: systemctl enable --now realm-weaver-reset@demo.timer
+# Only the demo gets a timer. Staging's reset is run by hand, for a rehearsal.
+[Unit]
+Description=Nightly Realm Weaver %i reset
+
+[Timer]
+# 09:00 UTC (3 am CST, 4 am CDT), the time the banner publishes (DemoMode__ResetTimeUtc in compose.demo.yml).
+# No random delay and no Persistent=true: a reset missed while the VM was off waits for the next 09:00 rather than
+# wiping the demo at an unannounced time.
+OnCalendar=*-*-* 09:00:00 UTC
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

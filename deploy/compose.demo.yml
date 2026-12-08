@@ -3,10 +3,11 @@
 #
 #   docker compose -f compose.demo.yml --env-file /srv/realm-weaver/demo/demo.env up -d
 #
-# The env file lives on the VM, never in the repo. It sets three values (see demo.env.example):
+# The env file lives on the VM, never in the repo. It sets these values (see demo.env.example):
 #   DB_PASSWORD   this environment's own Postgres password
 #   API_IMAGE     ghcr.io/<owner>/realm-weaver-api@sha256:...   (a digest, so a deploy is exact and repeatable)
 #   WEB_IMAGE     ghcr.io/<owner>/realm-weaver-web@sha256:...
+#   DEMO_PAUSED   optional, the pause switch: true makes every API write a 503 while reads keep working
 #
 # Nothing here is reachable from the internet. The web app listens on the VM's loopback only, and the
 # host's cloudflared tunnel forwards realmweavernexus.com to it. Postgres and the API aren't published at all.
@@ -61,6 +62,24 @@ services:
       ConnectionStrings__RealmWeaver: Host=postgres;Port=5432;Database=realmweaver;Username=realmweaver;Password=${DB_PASSWORD};GSS Encryption Mode=Disable
       # No OTEL_EXPORTER_OTLP_ENDPOINT: the demo exports no telemetry (ServiceDefaults skips the exporter).
       OTEL_SERVICE_NAME: api
+      # Demo mode (ADR 0015): a player per visitor, the catalog read-only, and the limits. Every other DemoMode
+      # setting keeps its default; the deploy guide's D2 table lists them, each overridable here.
+      DemoMode__Enabled: "true"
+      # The pause switch. Set DEMO_PAUSED=true in the env file and run `demo up -d`; the nightly reset sets it for a moment
+      # too. A value in the shell beats the env file, which is how the reset script pauses without editing the file.
+      DemoMode__Paused: ${DEMO_PAUSED:-false}
+      # When sessions end and the banner says the demo resets. Keep it in step with deploy/demo-reset/realm-weaver-reset@.timer.
+      DemoMode__ResetTimeUtc: "09:00"
+      DemoMode__FeedbackUrl: https://github.com/Dsmith515/realm-weaver/issues/new?template=demo-feedback.yml
+      # The keys that sign visitors' session cookies, on a volume, so restarting the API keeps everyone signed in.
+      DemoMode__DataProtectionKeysPath: /home/app/data-protection-keys
+      # Trust CF-Connecting-IP only from this project's network (pinned below), where the web container's nginx is the
+      # API's only caller. Anything else is limited by its socket address, so the header can't be spoofed from outside.
+      DemoMode__TrustedProxyNetworks__0: 10.89.81.0/24
+    volumes:
+      - dpkeys:/home/app/data-protection-keys
+    # Stopping sends SIGTERM and lets requests in flight finish before Docker kills the process (the default is 10 s).
+    stop_grace_period: 30s
     depends_on:
       postgres:
         condition: service_healthy
@@ -100,3 +119,14 @@ services:
 
 volumes:
   pgdata:
+  # Data Protection keys. The nightly reset (down -v) removes it with the database, which is fine: every session ends then.
+  dpkeys:
+
+networks:
+  default:
+    # A fixed range, so DemoMode:TrustedProxyNetworks above can name it. It's outside Docker's default pools
+    # (172.17-31.x and 192.168.x) and the VCN's 10.0.0.0/16, so no other network takes it. Staging uses 10.89.82.0/24.
+    # Changing it needs the network recreated: `demo down`, then `demo up -d`.
+    ipam:
+      config:
+        - subnet: 10.89.81.0/24
