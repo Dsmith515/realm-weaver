@@ -69,4 +69,19 @@ describe('Viewing as GM or Player', () => {
 
     expect(within(viewingAs()).getByRole('button', { name: 'GM' })).toHaveAttribute('aria-pressed', 'true')
   })
+
+  it('in the public demo, player view has no picker and always uses the visitor’s own player', async () => {
+    const visitor = { ...otherPlayer, name: 'Wanderer Amber Fox' }
+    const demo = { enabled: true, paused: false, playerId: visitor.id, playerName: visitor.name, nextResetUtc: '2026-12-08T09:00:00Z', feedbackUrl: null }
+    // The visitor chose p1 before the demo existed; the demo overrides it.
+    localStorage.setItem('realm-weaver.player', player.id)
+    localStorage.setItem('realm-weaver.role', 'player')
+    const api = fakeApi({ ...routes, 'GET /api/demo': demo, 'GET /api/players/:id': visitor })
+    renderApp('/player')
+
+    expect(await screen.findByText('Inventory of Wanderer Amber Fox.')).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Player' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'New player' })).not.toBeInTheDocument()
+    expect(api.calls.filter((c) => c.path.startsWith(`/api/players/${player.id}`))).toEqual([])
+  })
 })

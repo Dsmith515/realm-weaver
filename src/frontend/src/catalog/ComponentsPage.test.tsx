@@ -292,4 +292,34 @@ describe('Components page', () => {
     const needleBody = api.callsTo('PUT', `/api/components/${needle.id}`)[0].body as ComponentInput
     expect(needleBody.needle).toMatchObject({ baseType: "Beginner's Needle", boon: 'trapSense' })
   })
+
+  it('in the public demo, shows the edit controls disabled with the reason, and leaves Assign open', async () => {
+    const demo = { enabled: true, paused: false, playerId: player.id, playerName: player.name, nextResetUtc: '2026-12-08T09:00:00Z', feedbackUrl: null }
+    const api = fakeApi(routes({ 'GET /api/demo': demo }))
+    const user = userEvent.setup()
+    renderApp('/components')
+
+    const reason = await screen.findByRole('note')
+    expect(reason).toHaveTextContent('The demo keeps the catalog fixed')
+    const fixed = [
+      screen.getByRole('button', { name: 'New component' }),
+      screen.getByRole('button', { name: `Edit ${moss.name}` }),
+      screen.getByRole('button', { name: `Clone ${moss.name}` }),
+      screen.getByRole('button', { name: `Archive ${moss.name}` }),
+      screen.getByRole('switch', { name: /Players can add assignable components/ }),
+      screen.getByRole('combobox', { name: 'Players can browse' }),
+    ]
+    for (const control of fixed) {
+      expect(control).toBeDisabled()
+      expect(control).toHaveAccessibleDescription(reason.textContent!)
+    }
+    expect(screen.getByRole('button', { name: `Assign ${moss.name}` })).toBeEnabled()
+
+    // The form can still be read, but not saved.
+    await user.click(screen.getByRole('button', { name: moss.name }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(within(dialog).getByRole('note')).toHaveTextContent('The demo keeps the catalog fixed')
+    expect(api.calls.filter((c) => c.method !== 'GET')).toEqual([])
+  })
 })

@@ -4,7 +4,9 @@ import type { Biome, CompleteRunInput, ComponentInput, Player, QuickWeaveRequest
 
 /** Query keys in one place, so mutations invalidate exactly what they change. */
 export const keys = {
+  demo: ['demo'] as const,
   players: ['players'] as const,
+  player: (id: string) => ['player', id] as const,
   inventory: (playerId: string) => ['inventory', playerId] as const,
   components: (filters: ComponentFilters) => ['components', filters] as const,
   allComponents: ['components'] as const,
@@ -58,6 +60,30 @@ export interface RealmFilter {
   pageSize?: number
 }
 
+/**
+ * Whether this is the public demo, and if so the visitor's player and the next reset. The first request starts the
+ * visitor's session (a cookie) and creates their player. Any failure, a 404 from an older API included, leaves `data`
+ * undefined, so callers check `data?.enabled` and treat everything else as "not a demo". It's refetched when the
+ * window regains focus, so a visitor who comes back after the nightly reset gets a new player.
+ */
+export function useDemoStatus() {
+  return useQuery({
+    queryKey: keys.demo,
+    queryFn: () => unwrap(api.GET('/api/demo')),
+    staleTime: 5 * 60_000,
+    retry: false,
+  })
+}
+
+/** One player, by id. */
+export function usePlayer(id: string | undefined) {
+  return useQuery({
+    queryKey: keys.player(id ?? ''),
+    queryFn: () => unwrap(api.GET('/api/players/{id}', { params: { path: { id: id! } } })),
+    enabled: !!id,
+  })
+}
+
 /** Players by name; with a search, only those whose name contains it (the API does the matching, so this scales). */
 export function usePlayers(search = '') {
   const text = search.trim()
@@ -88,8 +114,9 @@ export function useAttune(playerId: string) {
   })
 }
 
-/** Puts the player the API returned into the cached list, so the page updates without waiting for a refetch. */
+/** Puts the player the API returned into the cache, so the page updates without waiting for a refetch. */
 function replacePlayer(queryClient: QueryClient, player: Player) {
+  queryClient.setQueryData(keys.player(player.id), player)
   queryClient.setQueriesData<Player[]>({ queryKey: keys.players }, (old) => old?.map((p) => (p.id === player.id ? player : p)))
   void queryClient.invalidateQueries({ queryKey: keys.players })
 }

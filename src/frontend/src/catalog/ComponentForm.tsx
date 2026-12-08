@@ -13,10 +13,12 @@ interface ComponentFormProps {
   onDone: () => void
   /** For tests: the randomness behind the Randomize button. */
   rng?: Rng
+  /** Why saving is off (the public demo keeps the catalog fixed). The form can still be read. */
+  readOnlyReason?: string
 }
 
 /** Create or edit a component. Validation is the server's: its field errors are shown next to the fields. */
-export function ComponentForm({ component, template, onDone, rng }: ComponentFormProps) {
+export function ComponentForm({ component, template, onDone, rng, readOnlyReason }: ComponentFormProps) {
   const [input, setInput] = useState<ComponentInput>(() => (component ? toInput(component) : template ? toInput(template) : blank('needle')))
   const [abilities, setAbilities] = useState(() => (input.needle?.abilities ?? []).join(', '))
   const [mobTypes, setMobTypes] = useState(() => (input.coating?.mobTypes ?? []).join(', '))
@@ -247,8 +249,13 @@ export function ComponentForm({ component, template, onDone, rng }: ComponentFor
           The copy keeps the name {original.name}. Consider renaming it so the two are easy to tell apart.
         </p>
       )}
+      {readOnlyReason && (
+        <p className="field__hint" role="note">
+          {readOnlyReason}
+        </p>
+      )}
       <div className="actions">
-        <button type="submit" className="button--primary" disabled={save.isPending || unchangedClone}>
+        <button type="submit" className="button--primary" disabled={save.isPending || unchangedClone || !!readOnlyReason}>
           {component ? 'Save' : template ? 'Create copy' : 'Create'}
         </button>
         <button type="button" className="button--quiet" onClick={onDone}>

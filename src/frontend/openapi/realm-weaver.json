@@ -487,6 +487,27 @@
         }
       }
     },
+    "/api/demo": {
+      "get": {
+        "tags": [
+          "Demo"
+        ],
+        "description": "Whether this is the public demo and, if it is, the visitor\u0027s player and when the demo next resets. The first call starts the visitor\u0027s session (an HttpOnly cookie) and creates their player, with a generated name and the starter kit; later calls return the same player until the reset. While the demo is paused no new player is created.",
+        "operationId": "GetDemoStatus",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/components": {
       "get": {
         "tags": [
@@ -2317,6 +2338,51 @@
         "properties": {
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "DemoStatus": {
+        "required": [
+          "enabled",
+          "paused",
+          "playerId",
+          "playerName",
+          "nextResetUtc",
+          "feedbackUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "playerId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "playerName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nextResetUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "feedbackUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -5053,6 +5119,9 @@
     },
     {
       "name": "Players"
+    },
+    {
+      "name": "Demo"
     },
     {
       "name": "Settings"

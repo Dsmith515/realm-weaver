@@ -45,6 +45,9 @@ public interface IInventoryModule
 {
     Task<PlayerDto?> GetPlayerAsync(Guid playerId, CancellationToken cancellationToken = default);
 
+    /// <summary>Creates a player with the starter kit. The caller has checked the name (at most 60 characters).</summary>
+    Task<PlayerDto> CreatePlayerAsync(string name, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Players by name, a page at a time. <paramref name="search"/> matches any part of the name (case-insensitive,
     /// <c>%</c> and <c>_</c> literal). <paramref name="excludeIds"/> are left out of the page and the count.

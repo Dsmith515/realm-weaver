@@ -69,6 +69,18 @@ public class ApiSmokeTests(RealmWeaverApiFactory factory)
     }
 
     [Fact]
+    public async Task Demo_status_says_off_and_sets_no_cookie_when_demo_mode_is_off()
+    {
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync(new Uri("/api/demo", UriKind.Relative));
+        var status = await response.ReadJsonAsync<Demo.DemoStatus>();
+
+        Assert.Equal(Demo.DemoStatus.Off, status);
+        Assert.False(response.Headers.Contains("Set-Cookie"));
+    }
+
+    [Fact]
     public async Task Malformed_json_body_returns_bad_request_not_server_error()
     {
         using var client = factory.CreateClient();

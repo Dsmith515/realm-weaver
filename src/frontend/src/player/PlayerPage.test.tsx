@@ -10,6 +10,7 @@ function routes(selfAssign: boolean, overrides: Record<string, unknown> = {}) {
   return {
     'GET /api/info': { name: 'Realm Weaver', version: '1.0.0' },
     'GET /api/players': [player],
+    'GET /api/players/:id': player,
     'GET /api/players/:id/inventory': inventory,
     'GET /api/settings': { playersCanSelfAssign: selfAssign },
     'GET /api/components': { items: [moss, wax], page: 1, pageSize: 200, totalCount: 2 },
@@ -231,6 +232,7 @@ describe('Player page', () => {
     const api = fakeApi(
       routes(true, {
         'GET /api/players': () => [current],
+        'GET /api/players/:id': () => current,
         'GET /api/players/:id/inventory': [...inventory, owned(scout)],
         'PUT /api/players/:id/attunement': () => (current = { ...current, attunedNeedleId: scout.id }),
       }),
