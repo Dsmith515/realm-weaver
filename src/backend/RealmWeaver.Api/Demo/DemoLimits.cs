@@ -150,7 +150,8 @@ public static class DemoLimits
 
     private static async Task RefuseWritesWhilePaused(HttpContext http, RequestDelegate next)
     {
-        if (IsWrite(http) && http.Request.Path.StartsWithSegments("/api", StringComparison.Ordinal))
+        // Ignoring case like routing does: /API/gm/weave reaches Quick Weave too, so it must be paused too.
+        if (IsWrite(http) && http.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase))
         {
             http.Response.Headers.RetryAfter = "300";
             await WriteProblemAsync(http, StatusCodes.Status503ServiceUnavailable, PausedTitle, PausedDetail);

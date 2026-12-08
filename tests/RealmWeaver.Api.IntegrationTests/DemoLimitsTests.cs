@@ -181,8 +181,16 @@ public class DemoLimitsTests(DemoApiFactory factory)
         var write = await visitor.PostJsonAsync("/api/gm/weave/preview", new QuickWeaveRequest(BeginnerNeedle));
         var read = await visitor.GetAsync(new Uri("/api/realms", UriKind.Relative));
 
+        // Routing ignores case, so the pause must too.
+        HttpResponseMessage[] mixedCase =
+        [
+            await visitor.PostJsonAsync("/API/gm/weave", new QuickWeaveRequest(BeginnerNeedle)),
+            await visitor.PostJsonAsync("/Api/Gm/Weave/Preview", new QuickWeaveRequest(BeginnerNeedle)),
+        ];
+
         Assert.True(status.Paused);
         Assert.Null(status.PlayerId);
+        Assert.All(mixedCase, r => Assert.Equal(HttpStatusCode.ServiceUnavailable, r.StatusCode));
         Assert.Equal(HttpStatusCode.ServiceUnavailable, write.StatusCode);
         Assert.NotNull(write.Headers.RetryAfter);
         Assert.Equal(DemoLimits.PausedTitle, (await write.ReadJsonAsync<Problem>()).Title);
