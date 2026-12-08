@@ -174,11 +174,14 @@ The limits (D2b) are `DemoMode` settings with these defaults, each changeable on
    staging up -d --wait
    ```
 4. Check it in a private browser window at `staging.realmweavernexus.com`: the realms list loads, `/api/demo` shows `"enabled":true` with a "Wanderer" player, and the catalog's edit controls are disabled.
-5. **Check the client IP.** `docker network inspect staging_default --format '{{(index .IPAM.Config 0).Subnet}}'` prints `10.89.82.0/24`. Then make eleven new visitors from one made-up address, through the web container like a real request:
+5. **Check the client IP.** `docker network inspect staging_default --format '{{(index .IPAM.Config 0).Subnet}}'` prints `10.89.82.0/24`. Then make new visitors through the web container, like real requests, in two runs:
    ```bash
-   docker exec staging-web-1 sh -c 'for i in $(seq 11); do wget -qO- --header "CF-Connecting-IP: 203.0.113.9" http://api:8080/api/demo; echo; done' | grep -o '"playerName":"[^"]*"' | sort | uniq -c
+   # Eleven visitors, each from a different made-up address:
+   docker exec staging-web-1 sh -c 'for i in $(seq 11); do wget -qO- --header "CF-Connecting-IP: 203.0.113.$i" http://api:8080/api/demo; echo; done' | grep -o '"playerId":"[^"]*"' | sort | uniq -c
+   # Eleven visitors from one address:
+   docker exec staging-web-1 sh -c 'for i in $(seq 11); do wget -qO- --header "CF-Connecting-IP: 198.51.100.7" http://api:8080/api/demo; echo; done' | grep -o '"playerId":"[^"]*"' | sort | uniq -c
    ```
-   One name appears twice: past `NewVisitorsPerIpPerHour` (10), the eleventh visitor shared a player, so the API read the address from the header. Eleven different names would mean it didn't: check `TrustedProxyNetworks` against the subnet.
+   The first run must show eleven different player ids, each once (count ids, not names: two players can share a generated name): every address got its own quota, so the API read the address from the header. If the header were ignored, all eleven would count against the web container's own address, and past `NewVisitorsPerIpPerHour` (10) an id would repeat. The second run shows one id twice: the cap works per address. A repeat in the first run means the header isn't trusted: check `TrustedProxyNetworks` against the subnet. (Run it on a fresh or freshly reset staging: the 22 players count towards `MaxPlayers`, 500, and the per-address quotas last an hour.)
 6. **Test the pause switch.** Add `DEMO_PAUSED=true` to `staging.env` and run `staging up -d --wait`. Pages still load, but a Quick Weave gets the maintenance message (a 503). Set it back to `false` and `staging up -d --wait`; the weave works, and you're still the same Wanderer (the keys volume kept your session).
 7. **Test the reset.** Install the script and units, then run the reset once by hand:
    ```bash
