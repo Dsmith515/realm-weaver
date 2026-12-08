@@ -145,7 +145,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Whether this is the public demo and, if it is, the visitor's player and when the demo next resets. The first call starts the visitor's session (an HttpOnly cookie) and creates their player, with a generated name and the starter kit; later calls return the same player until the reset. While the demo is paused no new player is created. */
+        /** @description Whether this is the public demo and, if it is, the visitor's player and when the demo next resets. The first call starts the visitor's session (an HttpOnly cookie) and creates their player, with a generated name and the starter kit; later calls return the same player until the reset. Past the caps on new players (per IP an hour, and in total) a new visitor shares an existing player instead. While the demo is paused no new player is created. */
         get: operations["GetDemoStatus"];
         put?: never;
         post?: never;
@@ -668,6 +668,10 @@ export interface components {
             /** Format: date-time */
             nextResetUtc: null | string;
             feedbackUrl: null | string;
+            /** Format: int32 */
+            maxRealmSize: null | number;
+            /** Format: int32 */
+            maxEventCount: null | number;
         };
         DigestEntry: {
             areaName: string;

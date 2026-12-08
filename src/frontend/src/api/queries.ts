@@ -183,6 +183,21 @@ export function useApiInfo() {
   return useQuery({ queryKey: ['api-info'], queryFn: fetchApiInfo, retry: false, staleTime: Infinity })
 }
 
+/**
+ * The sizes and event counts a realm may ask for: the generator's limits, lowered to the demo's caps in the public
+ * demo (the API refuses anything past them there). Undefined until `/api/info` answers.
+ */
+export function useGeneratorLimits() {
+  const generator = useApiInfo().data?.generator
+  const demo = useDemoStatus().data
+  if (!generator || !demo?.enabled) return generator
+  return {
+    ...generator,
+    maxSize: Math.min(generator.maxSize, demo.maxRealmSize ?? generator.maxSize),
+    maxEvents: Math.min(generator.maxEvents, demo.maxEventCount ?? generator.maxEvents),
+  }
+}
+
 /** Every mob type tag the catalog's coatings use, sorted: lowercase ids, for the Monster type limit. */
 export function useMobTypes() {
   return useQuery({ queryKey: ['mob-types'], queryFn: () => unwrap(api.GET('/api/components/mob-types')), staleTime: 60_000 })

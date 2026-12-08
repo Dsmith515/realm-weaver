@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { errorMessage } from '../api/client'
-import { useApiInfo, useMobTypes, useQuickWeave, useQuickWeavePreview } from '../api/queries'
+import { useGeneratorLimits, useMobTypes, useQuickWeave, useQuickWeavePreview } from '../api/queries'
 import type {
   Biome,
   Component,
@@ -45,7 +45,7 @@ export function QuickWeavePage() {
   // The updater form, so two quick changes each build on the latest state rather than the one from the last render.
   const limit = (change: Partial<QuickWeaveLimits>) => setLimits((current) => ({ ...current, ...change }))
   const pick = (slot: Slot) => (component: Component | undefined) => setPicks((current) => ({ ...current, [slot]: component }))
-  const generator = useApiInfo().data?.generator
+  const generator = useGeneratorLimits()
   const mobTypes = useMobTypes().data ?? []
   const preview = useQuickWeavePreview()
   const weave = useQuickWeave()

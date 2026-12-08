@@ -13,6 +13,7 @@ Each technology gets a page here, written in the PR that introduces it. Every pa
 |---|---|---|---|
 | Docker and Compose | [`docker-compose.md`](docker-compose.md) | D1 | The staging compose file (limits, logging, health checks) |
 | Linux, SSH and networking | [`linux-ssh-networking.md`](linux-ssh-networking.md) | D1 | Setting up the VM by hand |
+| Rate limiting and the real client IP | [`rate-limiting.md`](rate-limiting.md) | D2b | None of its own: D2's piece is the demo banner ([`react-demo-banner.md`](react-demo-banner.md)) |
 | GitHub Actions and delivery | `github-actions.md` | D3 | The `promote-demo` job |
 | OpenTelemetry | [`opentelemetry.md`](opentelemetry.md) | 9a | A custom span on realm generation, and a "slow ritual" troubleshooting exercise |
 | Wolverine (outbox and inbox) | `wolverine.md` | 9c | The idempotent `ReleaseReservation` handler |

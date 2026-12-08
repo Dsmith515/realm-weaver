@@ -2,7 +2,7 @@ import { DndContext, DragOverlay, PointerSensor, useSensor, useSensors, type Dra
 import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { ApiError, errorMessage } from '../api/client'
-import { useApiInfo, useInventory, usePerformRitual, useRandomFill, useRitualPreview } from '../api/queries'
+import { useGeneratorLimits, useInventory, usePerformRitual, useRandomFill, useRitualPreview } from '../api/queries'
 import type { ComponentType, InventoryItem, RitualResult } from '../api/types'
 import { componentTypes, label, ritualSlots } from '../api/types'
 import { usePlayerSelection } from '../player/playerContext'
@@ -36,8 +36,8 @@ export function RitualPage() {
 function Ritual({ playerId }: { playerId: string }) {
   const [choice, setChoice] = useState<SlotChoice>({})
   const [advanced, setAdvanced] = useState<AdvancedOptions>({})
-  // The generator's limits for sizes (in tiles) and events, from the API rather than copied here.
-  const generator = useApiInfo().data?.generator
+  // The limits for sizes (in tiles) and events, from the API rather than copied here (lower in the demo).
+  const generator = useGeneratorLimits()
   const [typeFilter, setTypeFilter] = useState<ComponentType | undefined>()
   const [text, setText] = useState('')
   const [dragging, setDragging] = useState<InventoryItem | undefined>()

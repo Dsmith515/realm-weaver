@@ -141,6 +141,21 @@ The step-by-step runbook is [`d1-first-deploy.md`](d1-first-deploy.md). It's don
 ### D2: demo mode
 `DemoMode` as ADR 0015 describes it, plus the nightly reset job and the pause switch. The banner is the maintainer's React piece.
 
+The limits (D2b) are `DemoMode` settings with these defaults, each changeable on the VM through an environment variable such as `DemoMode__WritesPerMinute`. How they work: [`rate-limiting.md`](../learning/rate-limiting.md).
+
+| Setting | Default | What it limits |
+|---|---|---|
+| `Paused` | `false` | When on, every API write gets 503; reads keep working |
+| `MaxRealmSize`, `MaxEventCount` | 60, 30 | The width, height and events a visitor may ask for (400 past them) |
+| `MaxNotesLength` | 280 | An inventory note, in characters |
+| `MaxRequestBodyBytes` | 16384 | Kestrel's request body limit |
+| `WritesPerVisitorPerMinute` | 30 | Writes per session, or per IP without one (429 past it) |
+| `WritesPerMinute` | 300 | Writes from everyone together |
+| `GenerationConcurrency`, `GenerationQueue` | 2, 4 | Quick Weaves, rituals and previews running at once, and waiting |
+| `NewVisitorsPerIpPerHour` | 10 | New players per IP an hour; past it, new visitors share an existing player |
+| `MaxPlayers` | 500 | Players in total; past it, every new visitor shares an existing player |
+| `TrustedProxyNetworks` | none | The compose network whose `CF-Connecting-IP` is trusted; without it, every visitor shares the web container's address |
+
 ### D3: continuous delivery
 - One push-to-`main` pipeline: tests → multi-arch images and their digests → `deploy-staging`.
 - `promote-demo` deploys the staging digest after the maintainer's approval in the `demo` environment.
@@ -164,7 +179,7 @@ The step-by-step runbook is [`d1-first-deploy.md`](d1-first-deploy.md). It's don
 
 **Mandatory before the public launch:**
 - [x] `DemoMode`: generated visitor names, the per-visitor player filter on `/api/players/{id}` routes, the session player substituted on ritual and preview requests, `POST /api/players` blocked, and catalog and settings writes blocked.
-- [ ] Rate limits per session/IP and globally, the generation concurrency limiter, request body limits, and the real client IP read from `CF-Connecting-IP`.
+- [x] Rate limits per session/IP and globally, the generation concurrency limiter, request body limits, and the real client IP read from `CF-Connecting-IP` (in the API, D2b; D2c sets `TrustedProxyNetworks` in the demo's compose file).
 - [ ] The pause switch tested.
 - [ ] The nightly reset tested end to end.
 - [ ] The banner (temporary data, reset time, no personal information) and the feedback link.

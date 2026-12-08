@@ -47,7 +47,7 @@ A **`DemoMode`** configuration section, off by default and on only in the `demo`
   - a per-session limiter on writes, partitioned by session and falling back to the client IP;
   - a global limiter on writes;
   - a **concurrency limiter on generation** (Quick Weave, rituals, previews), for example 2 at once with a short queue. Beyond that, requests get 429 with `Retry-After`.
-- **The real client IP** comes from `CF-Connecting-IP`, trusted only when the request arrives from the local cloudflared, through `ForwardedHeaders` with known proxies. Without this, every request would look like it came from the tunnel and share one limit.
+- **The real client IP** comes from `CF-Connecting-IP`, trusted only when the request arrives through the web container (cloudflared reaches the API through nginx), through `ForwardedHeaders` with the compose network as its only known network (`DemoMode:TrustedProxyNetworks`; amended in D2b, which found the API's direct peer is nginx, not cloudflared). Without this, every request would look like it came from the tunnel and share one limit.
 - **Bounded polling** once rituals are asynchronous (Milestone 9d): the client backs off and gives up after 60 seconds, and the server sends `Retry-After`.
 
 **Pause switch.** `DemoMode:Paused=true`, set through an environment variable and a restart, makes every write return 503 with a maintenance message, while reads keep working. The second switch is disabling the Cloudflare route.
