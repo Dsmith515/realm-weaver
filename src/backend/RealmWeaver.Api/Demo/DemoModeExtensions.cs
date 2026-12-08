@@ -11,10 +11,18 @@ internal static partial class DemoModeExtensions
         builder.Services.AddOptions<DemoModeOptions>()
             .Bind(section)
             .Validate(o => o.HasValidFeedbackUrl, "DemoMode:FeedbackUrl must be an absolute http or https URL.")
+            .Validate(o => o.HasValidLimits, "DemoMode's caps and limits must be positive (GenerationQueue may be 0).")
+            .Validate(o => o.HasValidTrustedProxyNetworks, "DemoMode:TrustedProxyNetworks must be CIDR ranges, such as 172.30.0.0/24.")
             .ValidateOnStart();
         builder.Services.AddSingleton<DemoSessions>();
+        builder.Services.AddSingleton<DemoVisitors>();
 
         var options = section.Get<DemoModeOptions>() ?? new DemoModeOptions();
+        if (options.LimitsApply)
+        {
+            builder.Services.AddDemoLimits(options);
+        }
+
         var dataProtection = builder.Services.AddDataProtection().SetApplicationName("RealmWeaver");
         if (!string.IsNullOrWhiteSpace(options.DataProtectionKeysPath))
         {
@@ -25,8 +33,8 @@ internal static partial class DemoModeExtensions
     }
 
     /// <summary>
-    /// A group for the API's endpoints. In demo mode every endpoint mapped on it gets <see cref="DemoRules.Filter"/>;
-    /// otherwise the group adds nothing.
+    /// A group for the API's endpoints. In demo mode every endpoint mapped on it gets <see cref="DemoRules.Filter"/> and
+    /// then <see cref="DemoInputCaps.Filter"/>; otherwise the group adds nothing.
     /// </summary>
     public static IEndpointRouteBuilder MapApiGroup(this WebApplication app, DemoModeOptions demo)
     {
@@ -34,6 +42,7 @@ internal static partial class DemoModeExtensions
         if (demo.Enabled)
         {
             api.AddEndpointFilterFactory(DemoRules.Filter);
+            api.AddEndpointFilterFactory(DemoInputCaps.Filter);
             if (string.IsNullOrWhiteSpace(demo.DataProtectionKeysPath))
             {
                 LogNoKeysPath(app.Logger);

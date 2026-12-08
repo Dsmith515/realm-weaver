@@ -492,7 +492,7 @@
         "tags": [
           "Demo"
         ],
-        "description": "Whether this is the public demo and, if it is, the visitor\u0027s player and when the demo next resets. The first call starts the visitor\u0027s session (an HttpOnly cookie) and creates their player, with a generated name and the starter kit; later calls return the same player until the reset. While the demo is paused no new player is created.",
+        "description": "Whether this is the public demo and, if it is, the visitor\u0027s player and when the demo next resets. The first call starts the visitor\u0027s session (an HttpOnly cookie) and creates their player, with a generated name and the starter kit; later calls return the same player until the reset. Past the caps on new players (per IP an hour, and in total) a new visitor shares an existing player instead. While the demo is paused no new player is created.",
         "operationId": "GetDemoStatus",
         "responses": {
           "200": {
@@ -2348,7 +2348,9 @@
           "playerId",
           "playerName",
           "nextResetUtc",
-          "feedbackUrl"
+          "feedbackUrl",
+          "maxRealmSize",
+          "maxEventCount"
         ],
         "type": "object",
         "properties": {
@@ -2383,6 +2385,20 @@
               "null",
               "string"
             ]
+          },
+          "maxRealmSize": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "maxEventCount": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },

@@ -211,6 +211,19 @@ describe('Quick Weave page', () => {
     expect(screen.getByRole('spinbutton', { name: 'Events' })).toHaveAttribute('placeholder', '5–60')
   })
 
+  it('lowers the size limits to the demo’s caps in the public demo', async () => {
+    fakeApi({
+      ...routes([rolled()]),
+      'GET /api/demo': { enabled: true, paused: false, playerId: player.id, playerName: player.name, nextResetUtc: null, feedbackUrl: null, maxRealmSize: 60, maxEventCount: 30 },
+    })
+    renderApp('/weave/quick')
+
+    const width = await screen.findByRole('spinbutton', { name: 'Width (tiles)' })
+    await waitFor(() => expect(width).toHaveAttribute('max', '60'))
+    expect(width).toHaveAttribute('placeholder', '15–60')
+    expect(screen.getByRole('spinbutton', { name: 'Events' })).toHaveAttribute('placeholder', '5–30')
+  })
+
   it('selects and unselects every option in a limit at once', async () => {
     const api = fakeApi(routes([rolled()]))
     const user = userEvent.setup()

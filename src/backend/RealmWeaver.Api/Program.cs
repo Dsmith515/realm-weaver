@@ -73,6 +73,9 @@ if (app.Configuration.GetValue("Database:InitializeOnStartup", defaultValue: tru
 app.UseExceptionHandler();
 app.UseCors();
 
+// Demo mode only: the visitor's real IP, the pause switch and the rate limits (ADR 0015).
+app.UseDemoLimits(demo);
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
