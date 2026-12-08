@@ -31,5 +31,8 @@ WORKDIR /app
 COPY --from=build /app ./
 # The base image runs as the non-root "app" user and listens on 8080.
 USER app
+# Where demo mode keeps its Data Protection keys (deploy/compose.demo.yml mounts a volume here). Made by "app", so a new
+# volume copies that ownership; a folder the image lacks would come up owned by root and the API couldn't write its keys.
+RUN mkdir -p /home/app/data-protection-keys
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "RealmWeaver.Api.dll"]

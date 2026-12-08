@@ -1,0 +1,13 @@
+# One reset of the environment named after the @ (realm-weaver-reset@demo.service). It deletes all of that
+# environment's data. Install: docs/deploy/README.md, "D2: demo mode".
+[Unit]
+Description=Reset the Realm Weaver %i environment to a fresh install
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/realm-weaver-reset.sh %i
+# Pulling an image after a prune, migrating and seeding can take a while; past this, systemd marks the run failed.
+TimeoutStartSec=15min

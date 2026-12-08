@@ -2,7 +2,7 @@
 
 This is how Realm Weaver is hosted during Milestone 9: a public demo and a private staging environment on one free Oracle VM, on a $0 infrastructure budget. The reasoning lives in [ADR 0014](../adr/0014-hosting-and-environments.md) (hosting and environments) and [ADR 0015](../adr/0015-public-demo-mode.md) (the demo's rules). This guide is the practical side: guardrails, steps and checklists.
 
-> **Status:** D1's runbook is written; D2 to D4 are outlines, each filled in by the step that builds it (see the [roadmap](../roadmap.md)).
+> **Status:** the runbooks for D1 and D2 are written; D3 and D4 are outlines, each filled in by the step that builds it (see the [roadmap](../roadmap.md)).
 
 ## Cost guardrails
 These hold for every step. Breaking one needs the maintainer's explicit permission and an amendment to ADR 0014.
@@ -141,6 +141,11 @@ The step-by-step runbook is [`d1-first-deploy.md`](d1-first-deploy.md). It's don
 ### D2: demo mode
 `DemoMode` as ADR 0015 describes it, plus the nightly reset job and the pause switch. The banner is the maintainer's React piece.
 
+What's in the repo (D2c):
+- [`deploy/compose.demo.yml`](../../deploy/compose.demo.yml) turns `DemoMode` on with a Data Protection keys volume, the reset time, the feedback link, and a pinned network (`10.89.81.0/24`) listed in `TrustedProxyNetworks`. [`compose.staging.yml`](../../deploy/compose.staging.yml) has the same lines commented out for a rehearsal, on `10.89.82.0/24`.
+- [`deploy/demo-reset/`](../../deploy/demo-reset/): `realm-weaver-reset.sh <demo|staging>` and its systemd units. The timer resets the demo at **09:00 UTC** (3 am CST, 4 am CDT): it pauses the API, lets requests in flight finish, runs `down --volumes`, then `up -d --wait`. The site is down for about a minute.
+- [`.github/ISSUE_TEMPLATE/demo-feedback.yml`](../../.github/ISSUE_TEMPLATE/demo-feedback.yml), the "Demo feedback" form the banner links to. GitHub only offers it once it's on `main`.
+
 The limits (D2b) are `DemoMode` settings with these defaults, each changeable on the VM through an environment variable such as `DemoMode__WritesPerMinute`. How they work: [`rate-limiting.md`](../learning/rate-limiting.md).
 
 | Setting | Default | What it limits |
@@ -155,6 +160,55 @@ The limits (D2b) are `DemoMode` settings with these defaults, each changeable on
 | `NewVisitorsPerIpPerHour` | 10 | New players per IP an hour; past it, new visitors share an existing player |
 | `MaxPlayers` | 500 | Players in total; past it, every new visitor shares an existing player |
 | `TrustedProxyNetworks` | none | The compose network whose `CF-Connecting-IP` is trusted; without it, every visitor shares the web container's address |
+
+#### Turning demo mode on
+**Before you start:** D2a to D2c are merged and `release.yml` has pushed images from a commit that includes them (D2c's API image creates the keys folder the volume needs). The `demo-feedback` label exists on GitHub (`gh label create demo-feedback`), so the form can apply it. Everything below runs on the VM as `deploy` (`sudo -iu deploy`), except the lines with `sudo`.
+
+**1. Rehearse on staging.** Staging runs the same release with demo mode on for a day, so a mistake costs nothing.
+1. `cd /srv/realm-weaver/repo && git pull`, then put the new digests in `/srv/realm-weaver/staging/staging.env`.
+2. Recreate staging, because its network now has a pinned subnet: `staging down`, then `staging up -d --wait` (no `-v`, so the data stays).
+3. Uncomment the demo-mode lines in `deploy/compose.staging.yml` (the `DemoMode__` settings, the API's `dpkeys` volume and `dpkeys:` at the end), check what changed, and start it:
+   ```bash
+   sed -i -E 's/^(\s*)# (DemoMode__|volumes:|  - dpkeys|dpkeys:)/\1\2/' deploy/compose.staging.yml
+   git diff --stat        # 1 file changed, 9 insertions(+), 9 deletions(-)
+   staging up -d --wait
+   ```
+4. Check it in a private browser window at `staging.realmweavernexus.com`: the realms list loads, `/api/demo` shows `"enabled":true` with a "Wanderer" player, and the catalog's edit controls are disabled.
+5. **Check the client IP.** `docker network inspect staging_default --format '{{(index .IPAM.Config 0).Subnet}}'` prints `10.89.82.0/24`. Then make new visitors through the web container, like real requests, and count the players each run adds:
+   ```bash
+   players() { docker exec staging-postgres-1 psql -U realmweaver -d realmweaver -tAc 'select count(*) from inventory.players'; }
+   before=$(players)
+   docker exec staging-web-1 sh -c 'for i in $(seq 11); do wget -qO /dev/null --header "CF-Connecting-IP: 203.0.113.$i" http://api:8080/api/demo; done'
+   echo "eleven addresses: $(( $(players) - before )) new players"    # must be 11
+   before=$(players)
+   docker exec staging-web-1 sh -c 'for i in $(seq 11); do wget -qO /dev/null --header "CF-Connecting-IP: 198.51.100.7" http://api:8080/api/demo; done'
+   echo "one address: $(( $(players) - before )) new players"         # must be 10
+   ```
+   **11** from eleven addresses means each got its own quota, so the API read the address from the header. If it ignored the header, every request would count against the web container's own address, and past `NewVisitorsPerIpPerHour` (10) the rest would share existing players: 10 or fewer. **10** from one address shows the cap works. Count players, not the ids in the responses: a shared visitor gets a random existing player, which can be anyone. Run it once, on a fresh or freshly reset staging: the per-address quotas last an hour, so a second run within the hour adds fewer, and the 21 players count towards `MaxPlayers` (500).
+6. **Test the pause switch.** Add `DEMO_PAUSED=true` to `staging.env` and run `staging up -d --wait`. Pages still load, but a Quick Weave gets the maintenance message (a 503). Set it back to `false` and `staging up -d --wait`; the weave works, and you're still the same Wanderer (the keys volume kept your session).
+7. **Test the reset.** Install the script and units, then run the reset once by hand:
+   ```bash
+   sudo install -m 755 /srv/realm-weaver/repo/deploy/demo-reset/realm-weaver-reset.sh /usr/local/bin/
+   sudo cp /srv/realm-weaver/repo/deploy/demo-reset/realm-weaver-reset@.service \
+           /srv/realm-weaver/repo/deploy/demo-reset/realm-weaver-reset@.timer /etc/systemd/system/
+   sudo systemctl daemon-reload
+   sudo systemctl start realm-weaver-reset@staging.service     # returns when staging is back up
+   journalctl -u realm-weaver-reset@staging.service -n 20
+   ```
+   The journal ends with `Reset done`. A realm you wove before is gone, and reloading the page makes you a new Wanderer.
+8. Put staging back: `git checkout -- deploy/compose.staging.yml`, then `staging up -d --wait`. (Or keep demo mode on staging a while longer; the reset script works either way.)
+
+**2. Turn it on for the demo.**
+1. Put the same digests in `/srv/realm-weaver/demo/demo.env`, and add `DEMO_PAUSED=false` (see [`demo.env.example`](../../deploy/demo.env.example)).
+2. `demo down`, then `demo up -d --wait` (the network changed). Check `realmweavernexus.com` as in step 1.4.
+3. Start the nightly reset: `sudo systemctl enable --now realm-weaver-reset@demo.timer`. `systemctl list-timers 'realm-weaver-reset@*'` shows the next run at 09:00 UTC.
+4. The morning after, `journalctl -u realm-weaver-reset@demo.service --since today` ends with `Reset done`, and the demo shows none of the day before's realms.
+
+**Day to day:**
+- **Pause the demo** (for maintenance, or if someone is misusing it): `DEMO_PAUSED=true` in `demo.env`, then `demo up -d --wait`. Writes return 503 and reads work. The stronger switch is disabling the apex route in Cloudflare. A paused demo stays paused through the nightly reset.
+- **Reset now:** `sudo systemctl start realm-weaver-reset@demo.service`.
+- **A reset failed** (`systemctl status realm-weaver-reset@demo.service` shows `failed`): `demo ps` and `demo logs --tail 50` say which service didn't come up, as in the [recovery checklist](#recovery-checklist). Running the reset again is always safe: it starts from `down --volumes`.
+- **Changing the reset time:** change `DemoMode__ResetTimeUtc` in `compose.demo.yml` and `OnCalendar` in the timer together, then `demo up -d` and reinstall the timer (`daemon-reload`, `restart` it). The banner shows the compose value.
 
 ### D3: continuous delivery
 - One push-to-`main` pipeline: tests → multi-arch images and their digests → `deploy-staging`.
@@ -179,10 +233,11 @@ The limits (D2b) are `DemoMode` settings with these defaults, each changeable on
 
 **Mandatory before the public launch:**
 - [x] `DemoMode`: generated visitor names, the per-visitor player filter on `/api/players/{id}` routes, the session player substituted on ritual and preview requests, `POST /api/players` blocked, and catalog and settings writes blocked.
-- [x] Rate limits per session/IP and globally, the generation concurrency limiter, request body limits, and the real client IP read from `CF-Connecting-IP` (in the API, D2b; D2c sets `TrustedProxyNetworks` in the demo's compose file).
-- [ ] The pause switch tested.
-- [ ] The nightly reset tested end to end.
-- [ ] The banner (temporary data, reset time, no personal information) and the feedback link.
+- [x] Rate limits per session/IP and globally, the generation concurrency limiter, request body limits, and the real client IP read from `CF-Connecting-IP` (in the API, D2b; `TrustedProxyNetworks` set in the demo's compose file, D2c).
+- [ ] The pause switch tested on the VM ([D2 runbook](#turning-demo-mode-on), step 1.6; tested locally in D2c).
+- [ ] The nightly reset tested end to end on the VM (step 1.7, then the demo's first night; tested locally in D2c).
+- [x] The "Demo feedback" issue form (D2c).
+- [ ] The banner (temporary data, reset time, no personal information) and its feedback link (D2d).
 - [ ] The load-test gate passed.
 - [ ] D3 delivery working: a failing test blocks the deploy, and a bad deploy rolls back.
 
