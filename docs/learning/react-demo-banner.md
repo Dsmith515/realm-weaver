@@ -1,6 +1,6 @@
 # Your piece: the demo banner (D2d)
 
-> **Status:** approved with the D2 plan (2026-12-04; now in the [roadmap](../roadmap.md)). Start once D2a has merged: it adds the `useDemoStatus()` hook and the `GET /api/demo` endpoint this guide uses.
+> **Status:** approved with the D2 plan (2026-12-04; now in the [roadmap](../roadmap.md)). Ready to start: D2a to D2c have merged, so the `useDemoStatus()` hook, `GET /api/demo`, the pause switch and the "Demo feedback" form all exist. Checked against `main` at `faa7aeb` (2026-12-08): the code below passes its tests, lint and the build as written.
 
 You'll build one React component, its styles, its tests, and put it in the app shell. It's small, but it touches everything a React feature does: data from a hook, conditional rendering, formatting for the visitor's locale, CSS with the theme tokens, accessibility, and tests. The guide gives the code with an explanation of each part. Type it rather than paste it, and change what you disagree with: **the look and the copy are yours** (AGENTS.md). What follows is a recommendation with alternatives, not a spec. Try your own ideas freely. Claude and Codex may critique or suggest when they review it, but you decide.
 
@@ -38,20 +38,22 @@ This is a starting point from Claude's design pass. Everything here is a proposa
 - **A dismiss button** that hides it for the rest of the visit. It's an optional stretch at the end of this guide.
 - **A solid seam** instead of the dashed one, if the stitch looks fussy in some themes.
 
-## 2. What you get from D2a
+## 2. What you get from D2a to D2c
 ```ts
 // src/api/queries.ts (built in D2a)
-useDemoStatus()   // a TanStack Query result; data is DemoStatus, or undefined while loading or if the API has no /api/demo
+useDemoStatus()   // a TanStack Query result; data is DemoStatus, or undefined while loading or if the request failed
 
+// The generated type is in src/api/schema.d.ts (components['schemas']['DemoStatus']). The fields this guide uses:
 interface DemoStatus {
-  enabled: boolean          // false everywhere except the hosted demo
-  paused: boolean           // the maintenance switch
-  nextResetUtc: string | null   // e.g. "2026-12-05T09:00:00Z"
-  feedbackUrl: string | null    // the GitHub issue form
-  playerName: string | null     // the visitor's generated player, e.g. "Wanderer Amber Fox" (not needed here)
+  enabled: boolean              // false everywhere except the hosted demo
+  paused: boolean               // the maintenance switch (D2b)
+  nextResetUtc: string | null   // e.g. "2026-12-09T09:00:00+00:00"
+  feedbackUrl: string | null    // the "Demo feedback" issue form (set on the VM in D2c)
+  // Also there, not needed here: playerId and playerName (the visitor's player, e.g. "Wanderer Amber Fox"),
+  // and maxRealmSize and maxEventCount (the demo's size caps, D2b).
 }
 ```
-Read `useDemoStatus` in `src/api/queries.ts` once D2a has merged, to see what it does when the request fails: it treats any failure as "not a demo", which is why the banner can be in every page without breaking the existing tests.
+Read `useDemoStatus` in `src/api/queries.ts`. It has `retry: false`, so a failed request (an older API without `/api/demo`, or a test that doesn't fake it) leaves `data` undefined straight away, and the banner's `!data?.enabled` check treats that as "not a demo". That's why the banner can be on every page without breaking the existing tests.
 
 ## 3. The component
 Create **`src/frontend/src/components/DemoBanner.tsx`**:
@@ -254,13 +256,15 @@ describe('Demo banner', () => {
 1. Run the API with demo mode on, then the web app:
    ```powershell
    $env:DemoMode__Enabled = 'true'
+   # Without this the API sends no feedbackUrl, and "Send feedback" doesn't appear (by design: no link, no button).
+   $env:DemoMode__FeedbackUrl = 'https://github.com/Dsmith515/realm-weaver/issues/new?template=demo-feedback.yml'
    dotnet run --project src/backend/RealmWeaver.Api
    ```
    and `npm run dev` in `src/frontend`; open http://localhost:5173.
 2. **Every theme:** switch through all seven with the theme picker, especially **parchment** (the light one). The text should be easy to read and the seam visible in each.
 3. **A phone:** in the browser's dev tools (F12), the device toolbar at 360 px wide. The link should wrap under the text, and nothing should overflow sideways.
 4. **The keyboard:** reload and press Tab. "Send feedback" should be the first thing focused, with a visible outline.
-5. **Paused:** stop the API, add `$env:DemoMode__Paused = 'true'`, start it again and reload.
+5. **Paused:** stop the API, add `$env:DemoMode__Paused = 'true'`, start it again and reload. Afterwards, `Remove-Item Env:DemoMode__*` (or close the terminal) puts your API back to normal; otherwise demo mode stays on in that terminal.
 
 ## 8. Acceptance criteria
 - [ ] The banner shows in demo mode, with the reset time in the visitor's time zone and the feedback link, and shows nothing outside demo mode.
