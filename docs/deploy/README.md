@@ -136,7 +136,7 @@ The step-by-step runbook is [`d1-first-deploy.md`](d1-first-deploy.md). It's don
 5. **Docker:** the engine and compose plugin, and multi-arch images from GHCR.
 6. **Compose:** the agent's [`deploy/compose.demo.yml`](../../deploy/compose.demo.yml) and the maintainer's `deploy/compose.staging.yml`, each with its own database and an env file kept outside the repo.
 7. **Tunnel:** Access applications first, then a named tunnel ([`deploy/cloudflared/config.yml`](../../deploy/cloudflared/config.yml)) routing the apex and `staging.` to the two web containers. The apex starts in the invite period.
-8. **Backups:** a nightly `pg_dump` per environment to a Cloudflare R2 bucket over the S3 API ([`deploy/backup/`](../../deploy/backup/)), with a 14-day lifecycle rule and a 7-day bucket lock, and a restore into staging tested once.
+8. **Backups:** a nightly `pg_dump` of staging (the demo's too until 2026-12-09; see ADR 0014's amendment) to a Cloudflare R2 bucket over the S3 API ([`deploy/backup/`](../../deploy/backup/)), with a 14-day lifecycle rule and a 7-day bucket lock, and a restore into staging tested once.
 
 ### D2: demo mode
 `DemoMode` as ADR 0015 describes it, plus the nightly reset job and the pause switch. The banner is the maintainer's React piece.
@@ -157,8 +157,8 @@ The limits (D2b) are `DemoMode` settings with these defaults, each changeable on
 | `WritesPerVisitorPerMinute` | 30 | Writes per session, or per IP without one (429 past it) |
 | `WritesPerMinute` | 300 | Writes from everyone together |
 | `GenerationConcurrency`, `GenerationQueue` | 2, 4 | Quick Weaves, rituals and previews running at once, and waiting |
-| `NewVisitorsPerIpPerHour` | 10 | New players per IP an hour; past it, new visitors share an existing player |
-| `MaxPlayers` | 500 | Players in total; past it, every new visitor shares an existing player |
+| `NewVisitorsPerIpPerHour` | 10 | New players per IP an hour; past it, a new visitor gets no player (`full: true`) |
+| `MaxPlayers` | 500 | Players in total; past it, every new visitor gets no player (`full: true`) |
 | `TrustedProxyNetworks` | none | The compose network whose `CF-Connecting-IP` is trusted; without it, every visitor shares the web container's address |
 
 #### Turning demo mode on
@@ -184,7 +184,7 @@ The limits (D2b) are `DemoMode` settings with these defaults, each changeable on
    docker exec staging-web-1 sh -c 'for i in $(seq 11); do wget -qO /dev/null --header "CF-Connecting-IP: 198.51.100.7" http://api:8080/api/demo; done'
    echo "one address: $(( $(players) - before )) new players"         # must be 10
    ```
-   **11** from eleven addresses means each got its own quota, so the API read the address from the header. If it ignored the header, every request would count against the web container's own address, and past `NewVisitorsPerIpPerHour` (10) the rest would share existing players: 10 or fewer. **10** from one address shows the cap works. Count players, not the ids in the responses: a shared visitor gets a random existing player, which can be anyone. Run it once, on a fresh or freshly reset staging: the per-address quotas last an hour, so a second run within the hour adds fewer, and the 21 players count towards `MaxPlayers` (500).
+   **11** from eleven addresses means each got its own quota, so the API read the address from the header. If it ignored the header, every request would count against the web container's own address, and past `NewVisitorsPerIpPerHour` (10) the rest would get no player: 10 or fewer. **10** from one address shows the cap works: the eleventh visitor gets `full: true` and no player. Run it once, on a fresh or freshly reset staging: the per-address quotas last an hour, so a second run within the hour adds fewer, and the 21 players count towards `MaxPlayers` (500).
 6. **Test the pause switch.** Add `DEMO_PAUSED=true` to `staging.env` and run `staging up -d --wait`. Pages still load, but a Quick Weave gets the maintenance message (a 503). Set it back to `false` and `staging up -d --wait`; the weave works, and you're still the same Wanderer (the keys volume kept your session).
 7. **Test the reset.** Install the script and units, then run the reset once by hand:
    ```bash

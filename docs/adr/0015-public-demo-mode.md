@@ -42,7 +42,7 @@ A **`DemoMode`** configuration section, off by default and on only in the `demo`
 **Limits.** These are enforced in the API, never by changing `GeneratorLimits`, which would change generated output and need a version bump under ADR 0002:
 - **Size caps:** realm size and event counts are capped below the generator's own limits, and checked in request validation.
 - **Text:** notes have a short maximum length. Request bodies are small (Kestrel `MaxRequestBodySize`).
-- **Visitor caps:** a limit on new visitors per IP per hour and on visitor players in total. When the total cap is reached, new visitors share a pool of existing ones.
+- **Visitor caps:** a limit on new visitors per IP per hour and on visitor players in total. Past either cap, a new visitor gets no player and no session (`full: true`) until a place frees up or the reset comes. (Amended 2026-12-09: they used to share a random existing player, but a session can read and change its player's notes and items, so sharing handed one visitor's player to a stranger.)
 - **Rate limiting** with ASP.NET Core's built-in rate limiter:
   - a per-session limiter on writes, partitioned by session and falling back to the client IP;
   - a global limiter on writes;

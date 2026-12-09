@@ -29,7 +29,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description GM: gives a component to a player, regardless of the self-assign rules. */
+        /** @description GM: gives a component to a player, regardless of the self-assign rules. Returns a receipt (how many were given), not the player's inventory row: their notes and totals are theirs. */
         post: operations["AssignComponent"];
         delete?: never;
         options?: never;
@@ -145,7 +145,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Whether this is the public demo and, if it is, the visitor's player and when the demo next resets. The first call starts the visitor's session (an HttpOnly cookie) and creates their player, with a generated name and the starter kit; later calls return the same player until the reset. Past the caps on new players (per IP an hour, and in total) a new visitor shares an existing player instead. While the demo is paused no new player is created. */
+        /** @description Whether this is the public demo and, if it is, the visitor's player and when the demo next resets. The first call starts the visitor's session (an HttpOnly cookie) and creates their player, with a generated name and the starter kit; later calls return the same player until the reset. Past the caps on new players (per IP an hour, and in total) a new visitor gets no player and `full: true`; ask again later. While the demo is paused no new player is created. */
         get: operations["GetDemoStatus"];
         put?: never;
         post?: never;
@@ -556,6 +556,14 @@ export interface components {
              */
             quantity: number;
         };
+        AssignReceipt: {
+            /** Format: uuid */
+            playerId: string;
+            /** Format: uuid */
+            componentId: string;
+            /** Format: int32 */
+            given: number;
+        };
         AttunedNeedleDto: {
             /** Format: uuid */
             id: string;
@@ -672,6 +680,8 @@ export interface components {
             maxRealmSize: null | number;
             /** Format: int32 */
             maxEventCount: null | number;
+            /** @default false */
+            full: boolean;
         };
         DigestEntry: {
             areaName: string;
@@ -1423,7 +1433,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["InventoryItemDto"];
+                    "application/json": components["schemas"]["AssignReceipt"];
                 };
             };
             /** @description Bad Request */

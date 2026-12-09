@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Dumps one environment's database and uploads it off the VM (ADR 0014, backups).
-#   realm-weaver-backup.sh demo        (or staging)
+#   realm-weaver-backup.sh staging     (the demo isn't backed up: ADR 0014, 2026-12-09 amendment)
 # Runs nightly from realm-weaver-backup@.timer. Runbook and restore steps: docs/deploy/d1-first-deploy.md, step 8.
 #
 # Where it uploads is set in /srv/realm-weaver/backup.env (chmod 600: it holds credentials). One of:

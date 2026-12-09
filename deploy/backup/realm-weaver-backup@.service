@@ -8,4 +8,6 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
+# Dumps hold the whole database: readable by root alone, whatever the host's default.
+UMask=0077
 ExecStart=/usr/local/bin/realm-weaver-backup.sh %i
