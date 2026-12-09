@@ -83,7 +83,7 @@ Generation is CPU-bound, so a global concurrency limiter guards it (ADR 0015).
 - State lives in an Object Storage bucket and never in Git.
 
 **Backups and recovery:**
-- A nightly `pg_dump` goes to object storage with a different provider from the VM (Cloudflare R2; see *Amendments*), with a periodic copy on the maintainer's PC.
+- A nightly `pg_dump` goes to object storage with a different provider from the VM (Cloudflare R2; see *Amendments*), with a periodic copy on the maintainer's PC. (Staging only since the 2026-12-09 amendment: the demo's data is disposable.)
 - The recovery-critical assets are the code and the secrets: GitHub environments plus a password manager. Recovery means rebuilding from code.
 - A timed rebuild drill follows D4.
 
@@ -131,3 +131,8 @@ Approved by the maintainer, who upgraded the account on 2026-12-05 after free A1
 - **Remaining risks the quotas don't cover:** outbound data over the free 10 TB a month (Cloudflare carries most traffic), services without a quota family, and Oracle changing the Always Free terms while the account is chargeable. Terms are rechecked before any account change, as before.
 - **Deferred to D4:** the quota policy allows no other compute shape, so D4's Terraform practice on the two Always Free AMD micro instances, and its recovery drill on a fresh instance, each start with a reviewed change to the policy, approved by the maintainer at that time. The policy stays as tight as possible until then.
 - **Unchanged:** every other cloud account stays unupgraded (Azure, AWS), and any new paid service still needs the maintainer's explicit permission and an amendment.
+
+### 2026-12-09: the demo is no longer backed up
+- **Only staging is backed up.** The demo's data is wiped every night by design (ADR 0015), and a visitor who wants to keep a map exports it. Backing it up kept visitors' notes for up to 14 days after the reset the banner promises, in R2 and on the VM (a security review finding, RW-06).
+- **The backup path is still tested:** staging's nightly dump goes through the same script, bucket and restore steps. Dumps already in R2 expire under the 14-day lifecycle rule; the 7-day lock means they can't be deleted sooner.
+- **The backup service writes with `UMask=0077`,** so dumps on the VM are readable by root alone (RW-07).

@@ -32,6 +32,12 @@ public sealed record DiscardInput(int Quantity = 1);
 public sealed record AssignComponentInput(Guid PlayerId, int Quantity = 1);
 
 /// <summary>
+/// What a GM hand-out did: how many the player was given (0 when they already held the Needle or Map). Deliberately not
+/// the inventory row, whose notes, total and acquisition time belong to the player alone.
+/// </summary>
+public sealed record AssignReceipt(Guid PlayerId, Guid ComponentId, int Given);
+
+/// <summary>
 /// What a grant did. <see cref="Added"/> is false when the player already held the Needle or Map, so nothing changed.
 /// The database write decides it, so of two requests granting the same map to the same player only one sees true.
 /// </summary>

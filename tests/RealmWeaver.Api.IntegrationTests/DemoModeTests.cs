@@ -149,6 +149,42 @@ public class DemoModeTests(DemoApiFactory factory)
     }
 
     [Fact]
+    public async Task A_hand_out_never_shows_the_recipients_notes_or_holdings()
+    {
+        using var owner = factory.CreateVisitor();
+        var player = (await StatusAsync(owner)).PlayerId!.Value;
+        const string note = "a secret only the owner may read";
+        await owner.PostJsonAsync($"/api/components/{MossgreenThread}/assign", new AssignComponentInput(player, 3));
+        foreach (var item in new[] { BeginnerNeedle, MossgreenThread })
+        {
+            var set = await owner.PutJsonAsync($"/api/players/{player}/inventory/{item}/notes", new InventoryNotesInput(note));
+            Assert.Equal(HttpStatusCode.OK, set.StatusCode);
+        }
+
+        using var other = factory.CreateVisitor();
+        await StatusAsync(other);
+        using var cookieless = factory.CreateVisitor();
+        foreach (var giver in new[] { other, cookieless })
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, (await giver.GetAsync(new Uri($"/api/players/{player}/inventory", UriKind.Relative))).StatusCode);
+
+            foreach (var (item, quantity, given) in new[] { (BeginnerNeedle, 1, 0), (MossgreenThread, 2, 2) })
+            {
+                var response = await giver.PostJsonAsync($"/api/components/{item}/assign", new AssignComponentInput(player, quantity));
+                var raw = await response.Content.ReadAsStringAsync();
+
+                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                Assert.DoesNotContain(note, raw, StringComparison.Ordinal);
+                Assert.DoesNotContain("acquiredAt", raw, StringComparison.Ordinal);
+                Assert.Equal(new AssignReceipt(player, item, given), await response.ReadJsonAsync<AssignReceipt>());
+            }
+        }
+
+        var own = await owner.GetJsonAsync<List<InventoryItemDto>>($"/api/players/{player}/inventory");
+        Assert.All(own.Where(i => i.Component.Id == BeginnerNeedle || i.Component.Id == MossgreenThread), i => Assert.Equal(note, i.Notes));
+    }
+
+    [Fact]
     public async Task Players_come_only_from_sessions()
     {
         using var visitor = factory.CreateVisitor();

@@ -128,19 +128,24 @@ public class DemoLimitsTests(DemoApiFactory factory)
     }
 
     [Fact]
-    public async Task Past_the_hourly_cap_for_an_IP_new_visitors_share_an_existing_player()
+    public async Task Past_the_hourly_cap_for_an_IP_a_new_visitor_gets_no_player_and_no_session()
     {
         using var app = factory.With(("DemoMode:NewVisitorsPerIpPerHour", "1"), ("DemoMode:TrustedProxyNetworks:0", TrustedNetwork));
 
         var first = await StatusAsync(Visitor(app, clientIp: "203.0.113.1"));
         var players = await PlayerCountAsync(app);
-        var second = await StatusAsync(Visitor(app, clientIp: "203.0.113.1"));
+        var response = await Visitor(app, clientIp: "203.0.113.1").GetAsync(new Uri("/api/demo", UriKind.Relative));
+        var second = await response.ReadJsonAsync<DemoStatus>();
         Assert.Equal(players, await PlayerCountAsync(app));
 
         var elsewhere = await StatusAsync(Visitor(app, clientIp: "203.0.113.2"));
         Assert.Equal(players + 1, await PlayerCountAsync(app));
 
-        Assert.NotNull(second.PlayerId);
+        Assert.False(first.Full);
+        Assert.True(second.Full);
+        Assert.Null(second.PlayerId);
+        Assert.False(response.Headers.Contains("Set-Cookie"));
+        Assert.False(elsewhere.Full);
         Assert.NotEqual(first.PlayerId, elsewhere.PlayerId);
     }
 
@@ -158,17 +163,22 @@ public class DemoLimitsTests(DemoApiFactory factory)
     }
 
     [Fact]
-    public async Task Past_the_total_cap_every_new_visitor_shares_an_existing_player()
+    public async Task Past_the_total_cap_a_new_visitor_gets_no_player_and_no_existing_player_is_handed_out()
     {
         using var app = factory.With(("DemoMode:NewVisitorsPerIpPerHour", "100000"));
-        await StatusAsync(DemoApiFactory.CreateVisitor(app)); // at least one player exists
+        using var owner = DemoApiFactory.CreateVisitor(app);
+        var mine = await StatusAsync(owner); // at least one player exists
         var players = await PlayerCountAsync(app);
 
         using var capped = factory.With(("DemoMode:MaxPlayers", players.ToString(System.Globalization.CultureInfo.InvariantCulture)));
-        var status = await StatusAsync(DemoApiFactory.CreateVisitor(capped));
+        using var latecomer = DemoApiFactory.CreateVisitor(capped);
+        var status = await StatusAsync(latecomer);
 
-        Assert.NotNull(status.PlayerId);
+        Assert.True(status.Full);
+        Assert.Null(status.PlayerId);
         Assert.Equal(players, await PlayerCountAsync(capped));
+        var read = await latecomer.GetAsync(new Uri($"/api/players/{mine.PlayerId}/inventory", UriKind.Relative));
+        Assert.Equal(HttpStatusCode.Forbidden, read.StatusCode);
     }
 
     [Fact]

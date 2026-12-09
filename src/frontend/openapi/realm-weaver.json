@@ -30,7 +30,7 @@
         "tags": [
           "Components"
         ],
-        "description": "GM: gives a component to a player, regardless of the self-assign rules.",
+        "description": "GM: gives a component to a player, regardless of the self-assign rules. Returns a receipt (how many were given), not the player\u0027s inventory row: their notes and totals are theirs.",
         "operationId": "AssignComponent",
         "parameters": [
           {
@@ -59,7 +59,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/InventoryItemDto"
+                  "$ref": "#/components/schemas/AssignReceipt"
                 }
               }
             }
@@ -492,7 +492,7 @@
         "tags": [
           "Demo"
         ],
-        "description": "Whether this is the public demo and, if it is, the visitor\u0027s player and when the demo next resets. The first call starts the visitor\u0027s session (an HttpOnly cookie) and creates their player, with a generated name and the starter kit; later calls return the same player until the reset. Past the caps on new players (per IP an hour, and in total) a new visitor shares an existing player instead. While the demo is paused no new player is created.",
+        "description": "Whether this is the public demo and, if it is, the visitor\u0027s player and when the demo next resets. The first call starts the visitor\u0027s session (an HttpOnly cookie) and creates their player, with a generated name and the starter kit; later calls return the same player until the reset. Past the caps on new players (per IP an hour, and in total) a new visitor gets no player and \u0060full: true\u0060; ask again later. While the demo is paused no new player is created.",
         "operationId": "GetDemoStatus",
         "responses": {
           "200": {
@@ -1901,6 +1901,28 @@
           }
         }
       },
+      "AssignReceipt": {
+        "required": [
+          "playerId",
+          "componentId",
+          "given"
+        ],
+        "type": "object",
+        "properties": {
+          "playerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "componentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "given": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "AttunedNeedleDto": {
         "required": [
           "id",
@@ -2399,6 +2421,10 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "full": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

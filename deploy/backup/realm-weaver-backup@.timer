@@ -1,4 +1,5 @@
-# Nightly backup of one environment: systemctl enable --now realm-weaver-backup@demo.timer
+# Nightly backup of one environment: systemctl enable --now realm-weaver-backup@staging.timer
+# Staging only: the demo's data is wiped nightly and isn't backed up (ADR 0014, 2026-12-09 amendment).
 [Unit]
 Description=Nightly Realm Weaver %i database backup
 

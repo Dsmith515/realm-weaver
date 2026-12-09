@@ -269,6 +269,8 @@ Set up Access **before** the DNS routes, so the apex is never public, even for a
 **Check:** in a private browser window, `https://realmweavernexus.com` shows the Cloudflare Access login, and after the emailed PIN, the app. From PowerShell, `curl.exe -sI https://realmweavernexus.com` returns a `302` to `*.cloudflareaccess.com`. `staging.` lets in only your email.
 
 ## 8. Backups, and a tested restore
+> **Since 2026-12-09 only staging is backed up** (ADR 0014 amendment): the demo's data is wiped nightly. On a new VM, enable only `realm-weaver-backup@staging.timer`, and test a restore with a staging dump (make a recognisable realm on staging, back it up, reset staging, then restore). The steps below are as they were run in D1.
+
 Backups go to **Cloudflare R2**, a different provider from the VM, so losing the server's cloud account doesn't also lose its backups. The script speaks the S3 protocol, so any S3-compatible store works the same way; an Oracle pre-authenticated URL is the alternative at the end of this step.
 
 1. **The bucket.** Cloudflare dashboard → **R2 Object Storage → Create bucket**: name `realm-weaver-backups`, location **Automatic**, default storage class **Standard**. Buckets are private unless you add a public domain; don't.
