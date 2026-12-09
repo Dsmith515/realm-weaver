@@ -1,6 +1,6 @@
 # Your piece: the demo banner (D2d)
 
-> **Status:** approved with the D2 plan (2026-12-04; now in the [roadmap](../roadmap.md)). Ready to start: D2a to D2c have merged, so the `useDemoStatus()` hook, `GET /api/demo`, the pause switch and the "Demo feedback" form all exist. Checked against `main` at `faa7aeb` (2026-12-08): the code below passes its tests, lint and the build as written.
+> **Status:** built (2026-12-08), including the section 9 stretch. Approved with the D2 plan (2026-12-04; now in the [roadmap](../roadmap.md)). Before it was built: D2a to D2c have merged, so the `useDemoStatus()` hook, `GET /api/demo`, the pause switch and the "Demo feedback" form all exist. Checked against `main` at `faa7aeb` (2026-12-08): the code below passes its tests, lint and the build as written.
 
 You'll build one React component, its styles, its tests, and put it in the app shell. It's small, but it touches everything a React feature does: data from a hook, conditional rendering, formatting for the visitor's locale, CSS with the theme tokens, accessibility, and tests. The guide gives the code with an explanation of each part. Type it rather than paste it, and change what you disagree with: **the look and the copy are yours** (AGENTS.md). What follows is a recommendation with alternatives, not a spec. Try your own ideas freely. Claude and Codex may critique or suggest when they review it, but you decide.
 

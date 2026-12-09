@@ -759,3 +759,60 @@
     transition: none;
   }
 }
+
+/* The hosted demo's notice (D2, DemoBanner.tsx). Above the app shell, in the header's colours, and it scrolls away with
+   the page. The dashed accent seam is its one decoration: a tacking stitch, for an app about weaving. */
+.demo-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  padding: 0.5rem 1rem;
+  background: var(--bar);
+  border-bottom: 2px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.demo-banner__text {
+  margin: 0;
+}
+
+.demo-banner__label {
+  font-style: italic;
+}
+
+.demo-banner strong,
+.demo-banner time {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.demo-banner__warning {
+  color: var(--bad);
+  font-weight: 600;
+}
+
+.demo-banner__link {
+  color: var(--accent);
+  text-underline-offset: 0.2em;
+  white-space: nowrap;
+  /* A taller hit area on touch screens, without making the strip taller. */
+  padding-block: 0.25rem;
+}
+
+.demo-banner__close {
+  /* Takes the leftover space, so the close button sits at the far right and the link stays beside the sentence. */
+  margin-left: auto;
+}
+
+.demo-banner__link:hover {
+  color: var(--accent-hover);
+}
+
+.demo-banner--paused {
+  background: var(--warn-bg);
+  border-bottom: 2px solid var(--warn);
+  color: var(--text);
+}
