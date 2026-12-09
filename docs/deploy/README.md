@@ -237,7 +237,7 @@ The limits (D2b) are `DemoMode` settings with these defaults, each changeable on
 - [ ] The pause switch tested on the VM ([D2 runbook](#turning-demo-mode-on), step 1.6; tested locally in D2c).
 - [ ] The nightly reset tested end to end on the VM (step 1.7, then the demo's first night; tested locally in D2c).
 - [x] The "Demo feedback" issue form (D2c).
-- [ ] The banner (temporary data, reset time, no personal information) and its feedback link (D2d).
+- [x] The banner (temporary data, reset time, no personal information) and its feedback link (D2d).
 - [ ] The load-test gate passed.
 - [ ] D3 delivery working: a failing test blocks the deploy, and a bad deploy rolls back.
 
