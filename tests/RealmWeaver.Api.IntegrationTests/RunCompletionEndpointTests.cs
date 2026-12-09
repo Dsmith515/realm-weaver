@@ -234,6 +234,47 @@ public class RunCompletionEndpointTests(RealmWeaverApiFactory factory)
     }
 
     [Fact]
+    public async Task Completions_racing_with_the_same_party_in_opposite_orders_all_succeed()
+    {
+        using var client = factory.CreateClient();
+        using var other = factory.CreateClient();
+        var weaver = await CreatePlayerWithAsync(client, MossgreenThread, BeastwardWax);
+        var ritual = await PerformOkAsync(client, SmallField(weaver.Id));
+        var key = (await ObjectivesAsync(client, ritual.RealmId))[0].Key;
+
+        // Each round needs players who don't hold the map yet. Before grants were made in a fixed order, the two
+        // transactions locked the players' rows in opposite orders and Postgres aborted one of them as a deadlock.
+        for (var round = 0; round < 5; round++)
+        {
+            var a = await CreatePlayerWithAsync(client);
+            var b = await CreatePlayerWithAsync(client);
+            var responses = await Task.WhenAll(
+                client.PostJsonAsync($"/api/realms/{ritual.RealmId}/completion", new CompleteRunInput(key, [a.Id, b.Id])),
+                other.PostJsonAsync($"/api/realms/{ritual.RealmId}/completion", new CompleteRunInput(key, [b.Id, a.Id])));
+
+            Assert.All(responses, r => Assert.Equal(HttpStatusCode.OK, r.StatusCode));
+            Assert.Equal(1, (await QuantitiesAsync(client, a.Id))[ritual.MapId]);
+            Assert.Equal(1, (await QuantitiesAsync(client, b.Id))[ritual.MapId]);
+            var results = await Task.WhenAll(responses.Select(r => r.ReadJsonAsync<RunCompletionDto>()));
+            Assert.Equal(2, results.Sum(r => r.MapGivenTo.Count)); // each player received it exactly once
+        }
+    }
+
+    [Fact]
+    public async Task The_map_is_reported_given_in_the_gms_order()
+    {
+        using var client = factory.CreateClient();
+        var weaver = await CreatePlayerWithAsync(client, MossgreenThread, BeastwardWax);
+        var ritual = await PerformOkAsync(client, SmallField(weaver.Id));
+        var players = new[] { weaver, await CreatePlayerWithAsync(client), await CreatePlayerWithAsync(client) };
+        var party = players.Select(p => p.Id).OrderDescending().ToList();
+
+        var done = await CompleteAsync(client, ritual.RealmId, new CompleteRunInput((await ObjectivesAsync(client, ritual.RealmId))[0].Key, party));
+
+        Assert.Equal(party, done.MapGivenTo);
+    }
+
+    [Fact]
     public async Task A_gm_quick_weave_can_be_completed_and_handed_to_players()
     {
         using var client = factory.CreateClient();

@@ -100,13 +100,20 @@ internal sealed class RunCompletionService(
                 {
                     // Grant first, so the completion records only the players this transaction actually gave the map
                     // to. If another completion granted it first, the upsert changes nothing and reports that.
-                    foreach (var playerId in given)
+                    // In id order, so two completions with overlapping parties take the players' rows in the same order
+                    // and can't deadlock (each would otherwise wait for a row the other has locked).
+                    var added = new HashSet<Guid>();
+                    foreach (var playerId in given.Order())
                     {
                         if ((await inventory.GrantAsync(playerId, map!, 1, ct)).Added)
                         {
-                            received.Add(playerId);
+                            added.Add(playerId);
                         }
                     }
+
+                    // Reported in the GM's order, not the locking order.
+                    received.Clear();
+                    received.AddRange(given.Where(added.Contains));
 
                     var players = party.Select(p => new CompletionPlayerDto(p.Id, p.Name, received.Contains(p.Id), needles.GetValueOrDefault(p.Id))).ToList();
                     var completion = await realms.CompleteAsync(realmId, input.ObjectiveKey, players, ct);

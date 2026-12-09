@@ -25,6 +25,12 @@ public static class DemoLimits
         "QuickWeave", "PreviewQuickWeave", "PerformRitual", "PreviewRitual",
     };
 
+    /// <summary>
+    /// The endpoints that render a whole realm in memory. They're reads, but each one costs CPU and the full output's
+    /// memory, so at most <c>ExportConcurrency</c> run at once, in a pool of their own so viewing maps can't hold up weaving.
+    /// </summary>
+    public static IReadOnlySet<string> ExportEndpoints { get; } = new HashSet<string>(StringComparer.Ordinal) { "ExportRealm" };
+
     public const string PausedTitle = "The demo is paused for maintenance.";
     public const string PausedDetail = "You can still look around. Changes are turned off for a few minutes; try again shortly.";
     public const string TooManyTitle = "Too many requests.";
@@ -84,8 +90,8 @@ public static class DemoLimits
     }
 
     /// <summary>
-    /// The demo's limiter, chained: writes per visitor, writes in total, then generation concurrency. Reads pass all
-    /// three. Public for tests.
+    /// The demo's limiter, chained: writes per visitor, writes in total, then generation and export concurrency. Other
+    /// reads pass all three. Public for tests.
     /// </summary>
     public static PartitionedRateLimiter<HttpContext> CreateLimiter(DemoModeOptions demo, DemoSessions sessions)
     {
@@ -99,15 +105,12 @@ public static class DemoLimits
                 ? RateLimitPartition.GetFixedWindowLimiter("writes", _ => PerMinute(demo.WritesPerMinute))
                 : RateLimitPartition.GetNoLimiter(string.Empty));
 
-        var generation = PartitionedRateLimiter.Create<HttpContext, string>(http =>
-            EndpointName(http) is { } name && GenerationEndpoints.Contains(name)
-                ? RateLimitPartition.GetConcurrencyLimiter("generation", _ => new ConcurrencyLimiterOptions
-                {
-                    PermitLimit = demo.GenerationConcurrency,
-                    QueueLimit = demo.GenerationQueue,
-                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
-                })
-                : RateLimitPartition.GetNoLimiter(string.Empty));
+        var generation = PartitionedRateLimiter.Create<HttpContext, string>(http => EndpointName(http) switch
+        {
+            { } name when GenerationEndpoints.Contains(name) => Concurrency("generation", demo.GenerationConcurrency, demo.GenerationQueue),
+            { } name when ExportEndpoints.Contains(name) => Concurrency("export", demo.ExportConcurrency, demo.ExportQueue),
+            _ => RateLimitPartition.GetNoLimiter(string.Empty),
+        });
 
         // Visitor first, so one visitor's flood is turned away before it can fill the generation queue. The middleware
         // tries the chain without waiting and then again with a wait, so a generation that has to queue counts twice
@@ -121,6 +124,14 @@ public static class DemoLimits
 
     /// <summary>The visitor's IP: the socket's, which the forwarded-headers middleware replaces for a trusted proxy.</summary>
     public static string ClientIp(HttpContext http) => http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+    private static RateLimitPartition<string> Concurrency(string key, int permits, int queue) =>
+        RateLimitPartition.GetConcurrencyLimiter(key, _ => new ConcurrencyLimiterOptions
+        {
+            PermitLimit = permits,
+            QueueLimit = queue,
+            QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+        });
 
     private static FixedWindowRateLimiterOptions PerMinute(int permits) => new()
     {

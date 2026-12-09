@@ -36,8 +36,8 @@ internal static class InventoryEndpoints
         // Lives here, not in Catalog: granting is an inventory write, and Catalog must not depend on Inventory.
         app.MapPost("/api/components/{id:guid}/assign", AssignAsync).WithTags("Components").WithName("AssignComponent")
             .WithDescription(
-                "GM: gives a component to a player, regardless of the self-assign rules. Returns a receipt (how many were given), "
-                + "not the player's inventory row: their notes and totals are theirs.");
+                "GM: gives a component to a player, regardless of the self-assign rules. Returns a receipt, not the player's "
+                + "inventory row, and not whether they already held it: their notes and holdings are theirs.");
     }
 
     private static async Task<Results<Ok<IReadOnlyList<PlayerDto>>, ValidationProblem>> ListPlayersAsync(
@@ -195,8 +195,8 @@ internal static class InventoryEndpoints
 
         try
         {
-            var grant = await inventory.GrantAsync(input.PlayerId, component, input.Quantity, cancellationToken);
-            return TypedResults.Ok(new AssignReceipt(input.PlayerId, component.Id, grant.Added ? input.Quantity : 0));
+            await inventory.GrantAsync(input.PlayerId, component, input.Quantity, cancellationToken);
+            return TypedResults.Ok(new AssignReceipt(input.PlayerId, component.Id));
         }
         catch (MapHeldElsewhereException ex)
         {

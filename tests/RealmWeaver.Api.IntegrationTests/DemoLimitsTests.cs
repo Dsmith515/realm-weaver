@@ -84,14 +84,32 @@ public class DemoLimitsTests(DemoApiFactory factory)
             DemoLimits.GenerationEndpoints.Order(StringComparer.Ordinal),
             ["PerformRitual", "PreviewQuickWeave", "PreviewRitual", "QuickWeave"]);
         Assert.Empty(DemoLimits.GenerationEndpoints.Except(DemoRules.ByEndpointName.Keys));
+    }
 
-        static DefaultHttpContext Request(string method, string endpointName)
-        {
-            var http = new DefaultHttpContext();
-            http.Request.Method = method;
-            http.SetEndpoint(new Endpoint(null, new EndpointMetadataCollection(new EndpointNameMetadata(endpointName)), endpointName));
-            return http;
-        }
+    [Fact]
+    public void Exports_run_a_few_at_a_time_in_a_pool_of_their_own()
+    {
+        var demo = new DemoModeOptions { Enabled = true, GenerationConcurrency = 1, GenerationQueue = 0, ExportConcurrency = 1, ExportQueue = 0 };
+        using var limiter = DemoLimits.CreateLimiter(demo, new DemoSessions(new EphemeralDataProtectionProvider()));
+
+        using var rendering = limiter.AttemptAcquire(Request("GET", "ExportRealm"));
+        using var waiting = limiter.AttemptAcquire(Request("GET", "ExportRealm"));
+        using var weave = limiter.AttemptAcquire(Request("POST", "QuickWeave"));
+        using var read = limiter.AttemptAcquire(Request("GET", "GetRealm"));
+
+        Assert.True(rendering.IsAcquired);
+        Assert.False(waiting.IsAcquired);
+        Assert.True(weave.IsAcquired);
+        Assert.True(read.IsAcquired);
+        Assert.Empty(DemoLimits.ExportEndpoints.Except(DemoRules.ByEndpointName.Keys));
+    }
+
+    private static DefaultHttpContext Request(string method, string endpointName)
+    {
+        var http = new DefaultHttpContext();
+        http.Request.Method = method;
+        http.SetEndpoint(new Endpoint(null, new EndpointMetadataCollection(new EndpointNameMetadata(endpointName)), endpointName));
+        return http;
     }
 
     [Fact]

@@ -168,7 +168,7 @@ public class DemoModeTests(DemoApiFactory factory)
         {
             Assert.Equal(HttpStatusCode.Forbidden, (await giver.GetAsync(new Uri($"/api/players/{player}/inventory", UriKind.Relative))).StatusCode);
 
-            foreach (var (item, quantity, given) in new[] { (BeginnerNeedle, 1, 0), (MossgreenThread, 2, 2) })
+            foreach (var (item, quantity) in new[] { (BeginnerNeedle, 1), (MossgreenThread, 2) })
             {
                 var response = await giver.PostJsonAsync($"/api/components/{item}/assign", new AssignComponentInput(player, quantity));
                 var raw = await response.Content.ReadAsStringAsync();
@@ -176,7 +176,8 @@ public class DemoModeTests(DemoApiFactory factory)
                 Assert.Equal(HttpStatusCode.OK, response.StatusCode);
                 Assert.DoesNotContain(note, raw, StringComparison.Ordinal);
                 Assert.DoesNotContain("acquiredAt", raw, StringComparison.Ordinal);
-                Assert.Equal(new AssignReceipt(player, item, given), await response.ReadJsonAsync<AssignReceipt>());
+                Assert.DoesNotContain("given", raw, StringComparison.OrdinalIgnoreCase);
+                Assert.Equal(new AssignReceipt(player, item), await response.ReadJsonAsync<AssignReceipt>());
             }
         }
 

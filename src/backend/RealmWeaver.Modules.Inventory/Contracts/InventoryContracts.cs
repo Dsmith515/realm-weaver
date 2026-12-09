@@ -32,10 +32,10 @@ public sealed record DiscardInput(int Quantity = 1);
 public sealed record AssignComponentInput(Guid PlayerId, int Quantity = 1);
 
 /// <summary>
-/// What a GM hand-out did: how many the player was given (0 when they already held the Needle or Map). Deliberately not
-/// the inventory row, whose notes, total and acquisition time belong to the player alone.
+/// That a GM hand-out was done. Deliberately not the inventory row, whose notes, total and acquisition time belong to the
+/// player alone, nor whether they already held it: a Needle or Map they had is simply theirs, as before.
 /// </summary>
-public sealed record AssignReceipt(Guid PlayerId, Guid ComponentId, int Given);
+public sealed record AssignReceipt(Guid PlayerId, Guid ComponentId);
 
 /// <summary>
 /// What a grant did. <see cref="Added"/> is false when the player already held the Needle or Map, so nothing changed.

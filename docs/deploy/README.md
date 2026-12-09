@@ -157,6 +157,7 @@ The limits (D2b) are `DemoMode` settings with these defaults, each changeable on
 | `WritesPerVisitorPerMinute` | 30 | Writes per session, or per IP without one (429 past it) |
 | `WritesPerMinute` | 300 | Writes from everyone together |
 | `GenerationConcurrency`, `GenerationQueue` | 2, 4 | Quick Weaves, rituals and previews running at once, and waiting |
+| `ExportConcurrency`, `ExportQueue` | 4, 16 | Exports rendering at once, and waiting (the realm page's map is one); a pool separate from generation |
 | `NewVisitorsPerIpPerHour` | 10 | New players per IP an hour; past it, a new visitor gets no player (`full: true`) |
 | `MaxPlayers` | 500 | Players in total; past it, every new visitor gets no player (`full: true`) |
 | `TrustedProxyNetworks` | none | The compose network whose `CF-Connecting-IP` is trusted; without it, every visitor shares the web container's address |
