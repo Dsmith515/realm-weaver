@@ -17,6 +17,9 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "EFCore.NamingConventions"
         update-types: ["version-update:semver-major"]
+      # Held at 13: Aspire 17 obsoletes AddProject<T>() and needs a planned upgrade (#96). Remove this rule with it.
+      - dependency-name: "Aspire.*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
     directory: /src/frontend
     schedule: { interval: weekly }
