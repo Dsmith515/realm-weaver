@@ -228,7 +228,7 @@ Two notes from the turn-on:
 - Step 2.1 needs `git pull` in `/srv/realm-weaver/repo` first, as in step 1.1. Here it changed nothing, because the rehearsal had already pulled the same `deploy/` files.
 - The timer has no `Persistent=true` on purpose: a reset missed while the VM is off waits for the next 09:00 rather than wiping the demo at a time the banner doesn't show.
 
-**First nightly reset (step 2.4):** pending, 2026-12-10 09:00 UTC.
+**First nightly reset (step 2.4):** passed, 2026-12-10 09:00 UTC. The timer started it on time and it finished in 28 seconds (`Reset done`), recreating the database and keys volumes. Afterwards the realms woven the day before were gone and the browser got a new Wanderer.
 
 ### D3: continuous delivery
 - One push-to-`main` pipeline: tests → multi-arch images and their digests → `deploy-staging`.
@@ -255,7 +255,7 @@ Two notes from the turn-on:
 - [x] `DemoMode`: generated visitor names, the per-visitor player filter on `/api/players/{id}` routes, the session player substituted on ritual and preview requests, `POST /api/players` blocked, and catalog and settings writes blocked.
 - [x] Rate limits per session/IP and globally, the generation concurrency limiter, request body limits, and the real client IP read from `CF-Connecting-IP` (in the API, D2b; `TrustedProxyNetworks` set in the demo's compose file, D2c).
 - [x] The pause switch tested on the VM ([D2 runbook](#turning-demo-mode-on), step 1.6, on staging 2026-12-08; [results](#d2-results)).
-- [ ] The nightly reset tested end to end on the VM (step 1.7, then the demo's first night; tested locally in D2c).
+- [x] The nightly reset tested end to end on the VM (step 1.7, then the demo's first night; tested locally in D2c).
 - [x] The "Demo feedback" issue form (D2c).
 - [x] The banner (temporary data, reset time, no personal information) and its feedback link (D2d).
 - [ ] The load-test gate passed.
