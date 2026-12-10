@@ -199,7 +199,7 @@ The limits (D2b) are `DemoMode` settings with these defaults, each changeable on
 8. Put staging back: `git checkout -- deploy/compose.staging.yml`, then `staging up -d --wait`. (Or keep demo mode on staging a while longer; the reset script works either way.)
 
 **2. Turn it on for the demo.**
-1. Put the same digests in `/srv/realm-weaver/demo/demo.env`, and add `DEMO_PAUSED=false` (see [`demo.env.example`](../../deploy/demo.env.example)).
+1. `cd /srv/realm-weaver/repo && git pull`, put the same digests in `/srv/realm-weaver/demo/demo.env`, and add `DEMO_PAUSED=false` (see [`demo.env.example`](../../deploy/demo.env.example)).
 2. `demo down`, then `demo up -d --wait` (the network changed). Check `realmweavernexus.com` as in step 1.4.
 3. Start the nightly reset: `sudo systemctl enable --now realm-weaver-reset@demo.timer`. `systemctl list-timers 'realm-weaver-reset@*'` shows the next run at 09:00 UTC.
 4. The morning after, `journalctl -u realm-weaver-reset@demo.service --since today` ends with `Reset done`, and the demo shows none of the day before's realms.
@@ -209,6 +209,26 @@ The limits (D2b) are `DemoMode` settings with these defaults, each changeable on
 - **Reset now:** `sudo systemctl start realm-weaver-reset@demo.service`.
 - **A reset failed** (`systemctl status realm-weaver-reset@demo.service` shows `failed`): `demo ps` and `demo logs --tail 50` say which service didn't come up, as in the [recovery checklist](#recovery-checklist). Running the reset again is always safe: it starts from `down --volumes`.
 - **Changing the reset time:** change `DemoMode__ResetTimeUtc` in `compose.demo.yml` and `OnCalendar` in the timer together, then `demo up -d` and reinstall the timer (`daemon-reload`, `restart` it). The banner shows the compose value.
+
+#### D2 results
+**Staging rehearsal (2026-12-08), step 1:** every check passed on release `c886472`, and nothing differed from the runbook.
+- The keys volume is owned by `app`, and a reload through Cloudflare kept the same Wanderer.
+- Client IP: eleven addresses added **11** players and one address added **10**.
+- Pause switch: a Quick Weave got the 503 maintenance message while pages loaded. After switching back, the weave worked and the session was kept.
+- Reset by hand: the journal ended with `Reset done`. Realms, sessions and keys were wiped, and demo mode stayed on.
+- Staging was then put back with demo mode off. Its `staging_dpkeys` volume and `DEMO_PAUSED=false` in `staging.env` are left in place on purpose, ready for the next rehearsal.
+
+**The demo (2026-12-09), step 2:** release `0fcd34a`, the first with the banner, with the same `deploy/` files as the rehearsal.
+- The network is `10.89.81.0/24` and the keys folder is owned by `app`.
+- The banner shows the reset time, the privacy warning and the feedback link.
+- A reload keeps the same Wanderer, the catalog's edit controls are disabled, and a Quick Weave works.
+- `realm-weaver-reset@demo.timer` is enabled, with its first run at 2026-12-10 09:00 UTC.
+
+Two notes from the turn-on:
+- Step 2.1 needs `git pull` in `/srv/realm-weaver/repo` first, as in step 1.1. Here it changed nothing, because the rehearsal had already pulled the same `deploy/` files.
+- The timer has no `Persistent=true` on purpose: a reset missed while the VM is off waits for the next 09:00 rather than wiping the demo at a time the banner doesn't show.
+
+**First nightly reset (step 2.4):** passed, 2026-12-10 09:00 UTC. The timer started it on time and it finished in 28 seconds (`Reset done`), recreating the database and keys volumes. Afterwards the realms woven the day before were gone and the browser got a new Wanderer.
 
 ### D3: continuous delivery
 - One push-to-`main` pipeline: tests → multi-arch images and their digests → `deploy-staging`.
@@ -234,8 +254,8 @@ The limits (D2b) are `DemoMode` settings with these defaults, each changeable on
 **Mandatory before the public launch:**
 - [x] `DemoMode`: generated visitor names, the per-visitor player filter on `/api/players/{id}` routes, the session player substituted on ritual and preview requests, `POST /api/players` blocked, and catalog and settings writes blocked.
 - [x] Rate limits per session/IP and globally, the generation concurrency limiter, request body limits, and the real client IP read from `CF-Connecting-IP` (in the API, D2b; `TrustedProxyNetworks` set in the demo's compose file, D2c).
-- [ ] The pause switch tested on the VM ([D2 runbook](#turning-demo-mode-on), step 1.6; tested locally in D2c).
-- [ ] The nightly reset tested end to end on the VM (step 1.7, then the demo's first night; tested locally in D2c).
+- [x] The pause switch tested on the VM ([D2 runbook](#turning-demo-mode-on), step 1.6, on staging 2026-12-08; [results](#d2-results)).
+- [x] The nightly reset tested end to end on the VM (step 1.7, then the demo's first night; tested locally in D2c).
 - [x] The "Demo feedback" issue form (D2c).
 - [x] The banner (temporary data, reset time, no personal information) and its feedback link (D2d).
 - [ ] The load-test gate passed.
