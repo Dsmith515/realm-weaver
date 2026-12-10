@@ -15,6 +15,7 @@ import { useRole } from '../player/roleContext'
 import { MirrorBadge } from './MirrorBadge'
 import { PromptDialog } from './PromptDialog'
 import { RealmBriefing } from './RealmBriefing'
+import { RealmMirrors } from './RealmMirrors'
 import { RealmObjectives } from './RealmObjectives'
 import { RealmMeta, RealmTags } from './RealmTags'
 import { sourceOf } from './realmText'
@@ -173,7 +174,8 @@ function GmRealmPage({ id }: { id: string }) {
       </section>
     )
   }
-  return <RealmView realm={realm.data} />
+  // Keyed, so following a link to another realm (a mirror, or its original) starts that page afresh.
+  return <RealmView key={id} realm={realm.data} />
 }
 
 function RealmView({ realm }: { realm: Realm }) {
@@ -216,11 +218,12 @@ function RealmView({ realm }: { realm: Realm }) {
         </p>
       )}
       {summary.components && <p>{componentsLine(summary)}</p>}
-      <p className="actions">
+      <div className="actions">
         <button type="button" onClick={() => setDetailsOpen(true)}>
           Map details
         </button>
-      </p>
+        {!summary.isMirror && <RealmMirrors original={summary} name={title(summary)} />}
+      </div>
       {detailsOpen && (
         <MapDetailsModal
           mapId={summary.mapComponentId}

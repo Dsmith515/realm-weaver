@@ -1567,6 +1567,40 @@ select:not(:disabled) {
   white-space: nowrap;
 }
 
+/* An original realm's mirrors (RealmMirrors): what was swapped in, then what it replaced, with threat down the right. */
+.mirrors {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mirrors__intro {
+  margin: 0 0 0.75rem;
+}
+
+.mirrors__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.mirrors__row p {
+  margin: 0.15rem 0 0;
+  font-size: var(--fs-sm);
+}
+
+.mirrors__link {
+  font-weight: 600;
+}
+
+.mirrors__threat {
+  flex: none;
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
 /* Wide screens get two columns: the name, tags and components on the left, what the realm is on the right. */
 @media (min-width: 768px) {
   .realm-list .realm-list__item {

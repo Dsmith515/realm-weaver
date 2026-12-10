@@ -54,6 +54,8 @@ export interface RealmFilter {
   q?: string
   kind?: RealmKind
   biome?: Biome
+  /** Only realms woven from this map. */
+  mapId?: string
   mirror?: boolean
   rule?: RealmRule
   page?: number
