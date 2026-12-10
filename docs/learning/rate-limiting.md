@@ -18,6 +18,7 @@ All of it is in `src/backend/RealmWeaver.Api/Demo/`, and every number is a `Demo
    - **Writes per visitor**, a fixed window a minute, partitioned by the session's player (`session:<id>`) or, without a session, by IP (`ip:<address>`). Reads get `GetNoLimiter`.
    - **Writes in total**, one fixed window for everyone.
    - **Generation**, a `ConcurrencyLimiter` (2 at once, a queue of 4) for the endpoints in `DemoLimits.GenerationEndpoints`: Quick Weave, rituals and both previews. It's keyed by endpoint name, like `DemoRules`, so the modules don't know about the demo.
+   - **Exports**, a second `ConcurrencyLimiter` (4 at once, a queue of 16) for `DemoLimits.ExportEndpoints`. An export is a read, but it renders the whole realm in memory, and the realm page's map is one. It has its own pool, so viewing maps can't hold up weaving, or the other way round.
 
    A request that's turned away gets **429** with `Retry-After` (from the fixed window's metadata, or 2 seconds for the concurrency limiter, which has no window) and a ProblemDetails body (`OnRejected`).
 

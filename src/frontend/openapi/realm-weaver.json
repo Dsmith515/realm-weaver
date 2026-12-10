@@ -30,7 +30,7 @@
         "tags": [
           "Components"
         ],
-        "description": "GM: gives a component to a player, regardless of the self-assign rules. Returns a receipt (how many were given), not the player\u0027s inventory row: their notes and totals are theirs.",
+        "description": "GM: gives a component to a player, regardless of the self-assign rules. Returns a receipt, not the player\u0027s inventory row, and not whether they already held it: their notes and holdings are theirs.",
         "operationId": "AssignComponent",
         "parameters": [
           {
@@ -1904,8 +1904,7 @@
       "AssignReceipt": {
         "required": [
           "playerId",
-          "componentId",
-          "given"
+          "componentId"
         ],
         "type": "object",
         "properties": {
@@ -1916,10 +1915,6 @@
           "componentId": {
             "type": "string",
             "format": "uuid"
-          },
-          "given": {
-            "type": "integer",
-            "format": "int32"
           }
         }
       },

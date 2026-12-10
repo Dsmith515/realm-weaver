@@ -56,6 +56,12 @@ public sealed class DemoModeOptions
     /// <summary>Generations that may wait for a free slot. Past this they get 429.</summary>
     public int GenerationQueue { get; set; } = 4;
 
+    /// <summary>Exports (SVG, Markdown, JSON, image prompt) rendered at once. The realm page's map is an export.</summary>
+    public int ExportConcurrency { get; set; } = 4;
+
+    /// <summary>Exports that may wait for a free slot. Past this they get 429.</summary>
+    public int ExportQueue { get; set; } = 16;
+
     // Visitor caps.
 
     /// <summary>New players one IP may start in an hour. Past it, new visitors from there share an existing player.</summary>
@@ -87,6 +93,7 @@ public sealed class DemoModeOptions
     internal bool HasValidLimits =>
         MaxRealmSize > 0 && MaxEventCount > 0 && MaxNotesLength > 0 && MaxRequestBodyBytes > 0
         && WritesPerVisitorPerMinute > 0 && WritesPerMinute > 0 && GenerationConcurrency > 0 && GenerationQueue >= 0
+        && ExportConcurrency > 0 && ExportQueue >= 0
         && NewVisitorsPerIpPerHour > 0 && MaxPlayers > 0;
 
     /// <summary>Demo mode is on and its limits are valid (invalid ones stop the app at startup instead).</summary>

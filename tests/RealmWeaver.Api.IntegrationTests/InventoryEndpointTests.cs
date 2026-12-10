@@ -211,7 +211,6 @@ public class InventoryEndpointTests(RealmWeaverApiFactory factory)
         var tooMany = await client.PostJsonAsync($"/api/components/{boneNeedleId}/assign", new AssignComponentInput(player.Id, 2));
 
         Assert.Equal(HttpStatusCode.OK, again.StatusCode);
-        Assert.Equal(0, (await again.ReadJsonAsync<AssignReceipt>()).Given);
         Assert.Equal(HttpStatusCode.BadRequest, tooMany.StatusCode);
         Assert.Equal(1, QuantityOf(await GetInventoryAsync(client, player.Id), boneNeedleId));
     }

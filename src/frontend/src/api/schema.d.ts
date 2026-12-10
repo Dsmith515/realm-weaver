@@ -29,7 +29,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description GM: gives a component to a player, regardless of the self-assign rules. Returns a receipt (how many were given), not the player's inventory row: their notes and totals are theirs. */
+        /** @description GM: gives a component to a player, regardless of the self-assign rules. Returns a receipt, not the player's inventory row, and not whether they already held it: their notes and holdings are theirs. */
         post: operations["AssignComponent"];
         delete?: never;
         options?: never;
@@ -561,8 +561,6 @@ export interface components {
             playerId: string;
             /** Format: uuid */
             componentId: string;
-            /** Format: int32 */
-            given: number;
         };
         AttunedNeedleDto: {
             /** Format: uuid */
