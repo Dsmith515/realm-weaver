@@ -22,6 +22,13 @@ type Slot = 'needle' | 'thread' | 'coating' | 'map'
 type Picks = Partial<Record<Slot, Component>>
 
 const slots: Slot[] = ['needle', 'thread', 'coating', 'map']
+/** What each component decides about the realm, shown on its fold so a GM knows which one to open. */
+const slotHints: Record<Slot, string> = {
+  needle: 'Sets the difficulty tier and the abilities it grants',
+  thread: 'Sets the biome and element',
+  coating: 'Sets the monsters, realm kind and dungeon floors',
+  map: 'Sets the size, events and settlements',
+}
 const populations: SettlementPopulation[] = ['abandoned', 'sparse', 'modest', 'bustling', 'overcrowded']
 const settlementRules: { value: SettlementRule; text: string; short: string }[] = [
   { value: 'random', text: 'Random (rolled like any event)', short: 'settlements rolled' },
@@ -111,7 +118,7 @@ export function QuickWeavePage() {
             <h2>Advanced options</h2>
           </summary>
           <div className="fold__body">
-            <Fold title="General" note={generalNote(limits)}>
+            <Fold title="General" note={generalNote(limits)} open>
               <p className="muted quick-weave__hint">
                 A slot left random is picked within its limits, and a limit with nothing selected allows anything. Rarity applies to every random
                 slot.
@@ -123,7 +130,7 @@ export function QuickWeavePage() {
               </label>
             </Fold>
 
-            <Fold title="Components" note={componentsNote(picks)}>
+            <Fold title="Components" note={componentsNote(picks)} open>
               <SlotFold slot="needle" picked={picks.needle} onPick={pick('needle')} note={tierNote(limits)}>
                 <div className="advanced__fields">
                   <label>
@@ -222,17 +229,23 @@ export function QuickWeavePage() {
   )
 }
 
-/** A fold inside Advanced options; its title carries a short summary of what's set, so nothing hides behind it. */
-function Fold({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
+/**
+ * A fold inside Advanced options; its title carries a short summary of what's set, so nothing hides behind it. The hint
+ * says what it's for. `open` is how it starts.
+ */
+function Fold({ title, note, hint, open, children }: { title: string; note?: string; hint?: string; open?: boolean; children: ReactNode }) {
   return (
-    <details className="fold">
+    <details className="fold" open={open}>
       <summary>
-        <h3>
-          {title}
-          {/* The separator sits outside the span: an accessible name drops a span's leading space ("General· any"). */}
-          {note && ' · '}
-          {note && <span className="muted fold__note">{note}</span>}
-        </h3>
+        <div>
+          <h3>
+            {title}
+            {/* The separator sits outside the span: an accessible name drops a span's leading space ("General· any"). */}
+            {note && ' · '}
+            {note && <span className="muted fold__note">{note}</span>}
+          </h3>
+          {hint && <p className="muted fold__hint">{hint}</p>}
+        </div>
       </summary>
       <div className="fold__body">{children}</div>
     </details>
@@ -246,7 +259,7 @@ function Fold({ title, note, children }: { title: string; note?: string; childre
 function SlotFold({ slot, picked, onPick, note, children }: { slot: Slot; picked: Component | undefined; onPick: (c: Component | undefined) => void; note: string; children: ReactNode }) {
   return (
     <section aria-label={label(slot)}>
-      <Fold title={label(slot)} note={picked ? `Picked: ${picked.name}` : note}>
+      <Fold title={label(slot)} note={picked ? `Picked: ${picked.name}` : note} hint={slotHints[slot]}>
         <ComponentCombobox
           type={slot}
           label={label(slot)}

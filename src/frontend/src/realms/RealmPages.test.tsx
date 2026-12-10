@@ -252,6 +252,41 @@ describe('Realm pages', () => {
       expect(await screen.findByText(new RegExp(`^Woven by Wanderer · ${new Date(summary.createdAt).toLocaleString().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`))).toBeInTheDocument()
     })
 
+    it('lists an original realm’s mirrors by the components swapped in', async () => {
+      const original: RealmSummary = {
+        ...summary,
+        components: { mapName: 'Forest map', needle: { id: 'n', name: "Beginner's Needle" }, thread: { id: 'moss', name: 'Mossgreen Thread' }, coating: { id: 'c', name: 'Beastward Wax' } },
+      }
+      const api = fakeApi({
+        ...routes(),
+        'GET /api/realms': { items: [mirror], page: 1, pageSize: 100, totalCount: 1, mapFlags: {}, heldMapIds: [] },
+        'GET /api/realms/:id': (call: ApiCall) => ({ ...realm, summary: call.path.endsWith('realm-2') ? mirror : original }),
+      })
+      const user = userEvent.setup()
+      renderApp('/realms/realm-1')
+
+      await user.click(await screen.findByRole('button', { name: 'Mirrors (1)' }))
+      const query = api.callsTo('GET', '/api/realms')[0].query
+      expect([query.get('mapId'), query.get('mirror')]).toEqual(['map-1', 'true'])
+      const dialog = screen.getByRole('dialog', { name: 'Mirrors of Forest map' })
+      expect(within(dialog).getByText('in place of Mossgreen Thread')).toBeInTheDocument()
+
+      // Following one opens that realm, closes the list, and doesn't offer mirrors of a mirror.
+      await user.click(within(dialog).getByRole('link', { name: 'Wheatgold Thread' }))
+      expect(await screen.findByRole('link', { name: 'the original realm' })).toBeInTheDocument()
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^Mirrors/ })).not.toBeInTheDocument()
+    })
+
+    it('shows no Mirrors button on a realm without any', async () => {
+      const api = fakeApi({ ...routes(), 'GET /api/realms': { items: [], page: 1, pageSize: 100, totalCount: 0, mapFlags: {}, heldMapIds: [] } })
+      renderApp('/realms/realm-1')
+
+      await waitFor(() => expect(api.callsTo('GET', '/api/realms')).toHaveLength(1))
+      expect(await screen.findByRole('button', { name: 'Map details' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^Mirrors/ })).not.toBeInTheDocument()
+    })
+
     it('links a mirror’s realm page to the original', async () => {
       fakeApi({ ...routes(), 'GET /api/realms/:id': { ...realm, summary: { ...realm.summary, id: 'realm-2', isMirror: true, originalRealmId: 'realm-1' } } })
       renderApp('/realms/realm-2')

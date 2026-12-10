@@ -4,10 +4,9 @@ import { expectMapDrawn } from './helpers.ts'
 test('a GM rolls a Quick Weave within limits and weaves the realm that was shown', async ({ page }) => {
   await page.goto('/weave/quick')
 
-  // Everything that steers the roll is folded away: open Advanced options, then the folds inside.
+  // Everything that steers the roll is folded away: open Advanced options, then the slot inside.
   const advanced = page.getByRole('region', { name: 'Advanced options' })
   await advanced.getByRole('heading', { name: 'Advanced options' }).click()
-  await advanced.getByRole('heading', { name: /^Components/ }).click()
 
   const thread = page.getByRole('region', { name: 'Thread' })
   await thread.getByRole('heading', { name: /^Thread/ }).click()

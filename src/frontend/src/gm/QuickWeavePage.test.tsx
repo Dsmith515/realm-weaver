@@ -59,6 +59,12 @@ describe('Quick Weave page', () => {
     const advanced = await screen.findByRole('region', { name: 'Advanced options' })
     const details = advanced.querySelector('details')!
     expect(details).not.toHaveAttribute('open')
+    // Inside, General and Components start open; each slot stays folded, with a line saying what it decides.
+    const fold = (name: RegExp) => within(advanced).getByRole('heading', { name }).closest('details')
+    expect(fold(/^General/)).toHaveAttribute('open')
+    expect(fold(/^Components/)).toHaveAttribute('open')
+    for (const slot of [/^Needle/, /^Thread/, /^Coating/, /^Map/]) expect(fold(slot)).not.toHaveAttribute('open')
+    expect(within(advanced).getByText('Sets the biome and element')).toBeInTheDocument()
     // Each fold's title says what's set, so a folded region hides nothing.
     expect(within(advanced).getByRole('heading', { name: 'General · any rarity' })).toBeInTheDocument()
     expect(within(advanced).getByRole('heading', { name: 'Components · all random' })).toBeInTheDocument()

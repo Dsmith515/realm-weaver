@@ -39,7 +39,7 @@ function BriefingView({ briefing, hasPlayer }: { briefing: Briefing; hasPlayer: 
       <p>
         <Link to="/realms">← Realms</Link>
       </p>
-      <h1>
+      <h1 className="realm-heading">
         {b.mapName ?? `${label(b.biome)} ${label(b.kind).toLowerCase()}`}
         {b.isMirror && <MirrorBadge />}
       </h1>

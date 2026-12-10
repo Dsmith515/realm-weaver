@@ -50,6 +50,22 @@ describe('Ritual page', () => {
     expect(screen.getByText('Creates a new map.')).toBeInTheDocument()
   })
 
+  it('promises a new map in the empty Map slot only once the preview says so', async () => {
+    fakeApi(routes())
+    const user = userEvent.setup()
+    renderApp('/weave/ritual')
+
+    // A known recipe would reopen its realm instead, so the slot makes no promise before the recipe is complete.
+    const map = await slotRegion('Map')
+    expect(within(map).getByText('Leave empty to use the recipe.')).toBeInTheDocument()
+    expect(screen.queryByText('Creates a new map.')).not.toBeInTheDocument()
+
+    await pick(user, needle.name)
+    await pick(user, moss.name)
+    await pick(user, wax.name)
+    expect(await within(map).findByText('This recipe weaves a new map')).toBeInTheDocument()
+  })
+
   it('hides used-up consumables from the inventory panel', async () => {
     fakeApi(routes())
     renderApp('/weave/ritual')

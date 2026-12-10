@@ -12,6 +12,8 @@ This is the record of Realm Weaver's visual identity and its settled design deci
 | What | Where |
 |---|---|
 | Colour tokens and the seven themes | `src/frontend/src/index.css` (sources in `docs/design/palettes.json`) |
+| Radius, type, shadow, link and field tokens | the first block in `src/frontend/src/index.css` |
+| Contrast rules | `src/frontend/src/theme/themeContrast.test.ts` (every theme) |
 | Page and navigation styles | `src/frontend/src/pages.css`, `src/frontend/src/nav.css` |
 | Logo, icon and halo | `docs/design/logo.md`, `src/frontend/public/brand/` |
 | Display font | Cinzel bold, bundled in `src/frontend/src/main.tsx` (no font CDN) |

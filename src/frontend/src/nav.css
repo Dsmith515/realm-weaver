@@ -42,13 +42,13 @@
 }
 
 .brand {
-  font-family: Cinzel, serif;
+  font-family: var(--display);
   display: flex;
   align-items: center;
   gap: 0.6rem;
   color: var(--text-strong);
   font-weight: 700;
-  font-size: 1.15rem;
+  font-size: var(--fs-lg);
   letter-spacing: 0.03em;
   text-decoration: none;
 }
@@ -89,7 +89,7 @@
   background: transparent;
   color: var(--text);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--r-card);
 }
 
 .icon-button:hover {
@@ -176,7 +176,7 @@
   background: var(--bar);
   border-top: 1px solid var(--border);
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
 }
 
 .app-footer__credit {
@@ -187,7 +187,7 @@
 .credit__social {
   display: inline-flex;
   padding: 0.35rem;
-  border-radius: 8px;
+  border-radius: var(--r-control);
   color: var(--muted);
 }
 
@@ -206,7 +206,7 @@
   padding: 0.5rem 0.4rem 0;
   border-top: 1px solid var(--border);
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
 }
 
 .app-drawer .credit {
@@ -221,7 +221,7 @@
   bottom: 4rem;
   z-index: 18;
   background: var(--bar);
-  box-shadow: 0 4px 14px rgb(0 0 0 / 0.3);
+  box-shadow: var(--shadow-raised);
   transition: bottom 0.2s ease;
 }
 
@@ -310,7 +310,7 @@
   background: transparent;
   color: var(--text);
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--r-card);
   font: inherit;
   font-weight: 600;
   text-align: left;
@@ -409,9 +409,9 @@
   background: var(--surface-2);
   color: var(--text-strong);
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  box-shadow: 0 6px 16px rgb(0 0 0 / 0.35);
-  font-size: 0.8rem;
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-raised);
+  font-size: var(--fs-sm);
   opacity: 0;
   pointer-events: none;
   transform: translateY(-50%);
@@ -443,14 +443,14 @@
   padding: 10px;
   background: var(--panel);
   border: 1px solid var(--border-strong);
-  border-radius: 14px;
-  box-shadow: 0 16px 40px rgb(0 0 0 / 0.45);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-raised);
 }
 
 .nav-cards__title {
   padding: 4px 8px 2px;
   color: var(--muted);
-  font-size: 0.7rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -464,7 +464,7 @@
   background: var(--surface);
   color: var(--text-2);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--r-card);
   text-decoration: none;
   transition: background-color 0.15s, color 0.15s;
 }
@@ -483,12 +483,12 @@
 
 .nav-card__label {
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
 }
 
 .nav-card__description {
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
   line-height: 1.4;
 }
 
@@ -509,8 +509,8 @@
   min-height: 40px;
   padding: 0 10px;
   color: var(--text-2);
-  border-radius: 8px;
-  font-size: 0.9rem;
+  border-radius: var(--r-control);
+  font-size: var(--fs-sm);
   text-decoration: none;
   white-space: nowrap;
 }
@@ -568,7 +568,7 @@
   border: 0;
   border-radius: 0;
   font: inherit;
-  font-size: 0.72rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
@@ -619,7 +619,7 @@
   background: var(--panel);
   color: var(--text);
   border: 0;
-  box-shadow: 0 16px 40px rgb(0 0 0 / 0.45);
+  box-shadow: var(--shadow-overlay);
 }
 
 .app-sheet::backdrop,
@@ -639,7 +639,8 @@
 .app-sheet__body {
   background: var(--panel);
   border-top: 1px solid var(--border-strong);
-  border-radius: 16px 16px 0 0;
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+  /* --shadow-overlay turned upwards, since the sheet rises from the bottom edge. */
   box-shadow: 0 -12px 40px rgb(0 0 0 / 0.45);
   display: flex;
   flex-direction: column;
@@ -666,7 +667,7 @@
   top: -0.6rem;
   z-index: 1;
   background: var(--panel);
-  border-radius: 16px 16px 0 0;
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -690,7 +691,7 @@
   padding: 0;
   background: transparent;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   cursor: grab;
 }
 
@@ -698,7 +699,7 @@
   width: 40px;
   height: 5px;
   background: var(--border-strong);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
 }
 
 .app-sheet__handle:focus-visible {
@@ -771,7 +772,7 @@
   background: var(--bar);
   border-bottom: 2px dashed color-mix(in srgb, var(--accent) 55%, transparent);
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: var(--fs-sm);
   line-height: 1.45;
 }
 
@@ -796,6 +797,7 @@
 
 .demo-banner__link {
   color: var(--accent);
+  text-decoration: underline;
   text-underline-offset: 0.2em;
   white-space: nowrap;
   /* A taller hit area on touch screens, without making the strip taller. */

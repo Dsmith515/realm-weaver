@@ -1,5 +1,30 @@
 /* Page styles for the ritual, player, realm and components pages. Theme tokens live in index.css. */
 
+/* Headings: page titles and realm names in the display face, the rest in the system font (DESIGN.md). */
+.app-main h1 {
+  font: 700 clamp(var(--fs-xl), 5vw, var(--fs-2xl)) / 1.15 var(--display);
+  margin: 0.25rem 0 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+/* A realm's name can be long, and it's all capitals in Cinzel, so it gets a smaller step (20–28px). */
+.app-main .realm-heading {
+  font-size: clamp(var(--fs-lg), 2.5vw, var(--fs-xl));
+  text-wrap: balance;
+}
+
+.realm-heading .badge {
+  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+}
+
+h2 {
+  font-size: var(--fs-lg);
+}
+
+h3 {
+  font-size: var(--fs-md);
+}
+
 /* Controls */
 button,
 .button,
@@ -17,13 +42,16 @@ button,
   gap: 0.35rem;
   padding: 0.4rem 0.8rem;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--r-control);
   background: var(--surface);
   cursor: pointer;
   text-decoration: none;
 }
 
-button:disabled {
+button:disabled,
+input:disabled,
+select:disabled,
+textarea:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
@@ -53,15 +81,67 @@ input,
 select,
 textarea {
   padding: 0.35rem 0.5rem;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface);
+  /* Brighter and thicker than a card's hairline, so a field reads as usable rather than disabled. */
+  border: 1.5px solid var(--field-border);
+  border-radius: var(--r-control);
+  background-color: var(--surface);
   min-width: 0;
+}
+
+/* A select draws its own arrow, because the browser's can't be coloured: two gradients, each half of a ▾. They use
+   tokens, so the arrow follows the theme and the hover colour. */
+select {
+  --arrow: var(--muted);
+  appearance: none;
+  padding-right: 1.75rem;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--arrow) 50%),
+    linear-gradient(-45deg, transparent 50%, var(--arrow) 50%);
+  background-position:
+    right calc(0.65rem + 5px) top 55%,
+    right 0.65rem top 55%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+
+select:not(:disabled) {
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  select:not(:disabled):hover,
+  .combobox__control:hover .combobox__input {
+    border-color: var(--accent);
+  }
+
+  select:not(:disabled):hover {
+    --arrow: var(--accent);
+  }
+
+  .combobox__control:hover .combobox__toggle {
+    color: var(--accent);
+  }
+}
+
+/* High-contrast mode replaces the page's colours, so it gets the browser's own arrow back. */
+@media (forced-colors: active) {
+  select {
+    appearance: auto;
+    background-image: none;
+  }
 }
 
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* A focused field colours its own border instead of adding a ring around it. The inset line thickens it, so focus
+   doesn't look like hover. The outline is see-through, but high-contrast mode still draws it. */
+:is(input:not([type='checkbox'], [type='radio']), select, textarea):focus-visible {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  outline-color: transparent;
 }
 
 .visually-hidden {
@@ -79,13 +159,13 @@ textarea {
 
 .error-text {
   color: var(--bad);
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
 }
 
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--r-card);
   padding: 1rem;
   margin-bottom: 1rem;
 }
@@ -94,8 +174,8 @@ textarea {
   display: inline-block;
   padding: 0.05rem 0.45rem;
   margin-left: 0.35rem;
-  border-radius: 999px;
-  font-size: 0.75rem;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-xs);
   background: var(--border);
   color: var(--text);
 }
@@ -107,7 +187,7 @@ textarea {
 
 .banner {
   padding: 0.6rem 0.8rem;
-  border-radius: 8px;
+  border-radius: var(--r-card);
   margin: 0.75rem 0;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -181,11 +261,11 @@ textarea {
   width: 1.1rem;
   height: 1.1rem;
   padding: 0;
-  font-size: 0.7rem;
+  font-size: var(--fs-xs);
   line-height: 1;
   margin-left: 0.25rem;
   border: 1.5px solid currentColor;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--bg);
   color: var(--muted);
   font-weight: bold;
@@ -207,7 +287,7 @@ textarea {
   margin: 0;
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   cursor: pointer;
   transition: background-color 0.15s, border-color 0.15s;
 }
@@ -268,7 +348,7 @@ textarea {
   height: 2rem;
   padding: 0;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--r-control);
   background: transparent;
   color: var(--muted);
   transition: background-color 0.15s, color 0.15s;
@@ -287,14 +367,14 @@ textarea {
   padding: 0.5rem;
   min-width: 14rem;
   /* Only Cinzel's bold weight is bundled (main.tsx), so the weight is set to match. */
-  font-family: Cinzel, serif;
+  font-family: var(--display);
   font-weight: 700;
-  font-size: 0.8rem;
+  font-size: var(--fs-sm);
   background: var(--panel);
   color: var(--text);
   border: 1px solid var(--border);
-  border-radius: 10px;
-  box-shadow: 0 12px 32px rgb(0 0 0 / 0.4);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-raised);
 }
 
 .theme-menu fieldset {
@@ -307,7 +387,7 @@ textarea {
 
 .theme-menu legend {
   padding: 0.25rem 0.5rem 0.4rem;
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   color: var(--muted);
 }
 
@@ -316,7 +396,7 @@ textarea {
   align-items: center;
   gap: 0.6rem;
   padding: 0.4rem 0.5rem;
-  border-radius: 6px;
+  border-radius: var(--r-control);
   cursor: pointer;
 }
 
@@ -368,14 +448,14 @@ textarea {
   padding: 3px;
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
 }
 
 .role-switcher__toggle button {
   min-height: 30px;
   padding: 0 0.9rem;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: transparent;
   color: var(--muted);
   font-weight: 600;
@@ -416,7 +496,7 @@ textarea {
   min-height: 130px;
   padding: 0.75rem;
   border: 2px dashed var(--border);
-  border-radius: 12px;
+  border-radius: var(--r-card);
   background: var(--surface);
   transition:
     border-color 120ms,
@@ -425,13 +505,13 @@ textarea {
 
 .slot__title {
   margin: 0 0 0.5rem;
-  font-size: 1rem;
+  font-size: var(--fs-md);
 }
 
 .slot__hint {
   font-weight: 400;
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
 }
 
 .slot__content {
@@ -448,7 +528,7 @@ textarea {
 .slot__meta,
 .slot__empty {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
 }
 
 .slot__clear {
@@ -489,7 +569,7 @@ textarea {
 .advanced__fields label {
   display: flex;
   flex-direction: column;
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   color: var(--muted);
 }
 
@@ -497,9 +577,14 @@ textarea {
   width: 7rem;
 }
 
+/* The label is muted, but a value inside it isn't: grey text in a select reads as disabled. */
+.advanced__fields :is(input, select) {
+  color: var(--text);
+}
+
 /* Small, muted label text for a form field, matching the fields in .advanced__fields. */
 .field-label {
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   color: var(--muted);
 }
 
@@ -512,19 +597,19 @@ textarea {
 .inventory-panel {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--r-card);
   padding: 0.75rem;
   align-self: start;
 }
 
 .inventory-panel h2 {
   margin-top: 0;
-  font-size: 1.1rem;
+  font-size: var(--fs-lg);
 }
 
 .inventory-panel h3 {
   margin: 0.75rem 0 0.35rem;
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
   color: var(--muted);
 }
 
@@ -548,8 +633,8 @@ textarea {
 
 .chip {
   touch-action: none;
-  border-radius: 999px;
-  font-size: 0.85rem;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-sm);
   border-left-width: 4px;
 }
 
@@ -577,7 +662,7 @@ textarea {
 /* The copy that follows the pointer (in dnd-kit's DragOverlay, above the page) and the dimmed chip left behind. */
 .chip--dragging {
   cursor: grabbing;
-  box-shadow: 0 6px 16px rgb(0 0 0 / 0.25);
+  box-shadow: var(--shadow-raised);
 }
 
 .chip--placeholder {
@@ -597,7 +682,7 @@ textarea {
 
 .inventory-groups h2 {
   margin-top: 0;
-  font-size: 1.1rem;
+  font-size: var(--fs-lg);
 }
 
 .item-grid {
@@ -613,14 +698,14 @@ textarea {
   grid-template-columns: 1fr auto;
   gap: 0.15rem 0.5rem;
   padding: 0.5rem;
-  border-radius: 8px;
+  border-radius: var(--r-card);
   border: 1px solid var(--border);
   border-left: 4px solid var(--border);
 }
 
 .item .muted {
   grid-column: 1 / -1;
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
 }
 
 .item__qty {
@@ -633,16 +718,17 @@ textarea {
   border: 0;
   background: none;
   text-align: left;
-  color: var(--accent);
+  color: var(--link);
+  text-underline-offset: 3px;
 }
 
-.item__open:hover strong {
+.item__open:is(:hover, :focus-visible) {
   text-decoration: underline;
 }
 
 .item__notes {
   grid-column: 1 / -1;
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   font-style: italic;
 }
 
@@ -688,7 +774,7 @@ textarea {
   width: 100%;
   border-collapse: collapse;
   background: var(--surface);
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
 }
 
 .table th,
@@ -803,7 +889,7 @@ textarea {
 
 .form fieldset {
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--r-card);
   display: grid;
   gap: 0.6rem;
 }
@@ -826,12 +912,12 @@ textarea {
 }
 
 .field__label > span:first-child {
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   color: var(--muted);
 }
 
 .field__hint {
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   color: var(--muted);
 }
 
@@ -869,7 +955,7 @@ textarea {
 .quick-weave__hint,
 .quick-weave__picked {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
 }
 
 /* A combobox (ComponentCombobox): one box to type a search into, with the matches dropping down under it. */
@@ -905,10 +991,10 @@ textarea {
   height: 1.5rem;
   padding: 0;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--r-control);
   background: transparent;
   color: var(--muted);
-  font-size: 1rem;
+  font-size: var(--fs-md);
   line-height: 1;
 }
 
@@ -938,9 +1024,9 @@ textarea {
   padding: 0.25rem 0;
   list-style: none;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--r-control);
   background: var(--surface);
-  box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
+  box-shadow: var(--shadow-raised);
 }
 
 .combobox__menu[hidden] {
@@ -970,7 +1056,12 @@ textarea {
 
 .combobox__summary {
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--fs-sm);
+}
+
+/* Muted text is too faint on the hover surface in Parchment (themeContrast.test.ts). */
+.combobox__item--active .combobox__summary {
+  color: var(--text-2);
 }
 
 .limit-chips {
@@ -988,12 +1079,12 @@ textarea {
 }
 
 .limit-chips .muted {
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
 }
 
 .limit-chips button {
-  border-radius: 999px;
-  font-size: 0.85rem;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-sm);
   padding: 0.2rem 0.6rem;
 }
 
@@ -1003,7 +1094,7 @@ textarea {
   background: transparent;
   color: var(--accent);
   padding: 0.1rem 0.55rem;
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
   cursor: pointer;
 }
@@ -1039,9 +1130,10 @@ textarea {
   max-height: calc(100vh - 2rem);
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--r-sheet);
   background: var(--surface);
   color: var(--text);
+  box-shadow: var(--shadow-overlay);
 }
 
 /* The header bar: the heading and the ×, solid and fixed at the top while the body below it scrolls. */
@@ -1069,7 +1161,7 @@ textarea {
   height: 2rem;
   padding: 0;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--r-control);
   background: transparent;
   color: var(--muted);
   cursor: pointer;
@@ -1158,17 +1250,17 @@ textarea {
   background: var(--surface-2);
   border-block: 1px solid var(--border);
   color: var(--accent-2-text);
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .supply-group__count {
   padding: 0 0.45rem;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--bg);
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   letter-spacing: 0;
 }
 
@@ -1202,11 +1294,11 @@ textarea {
   margin: 0 0 0.75rem;
   padding: 0.75rem;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--r-card);
   background: var(--bg);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
 }
 
 /* About */
@@ -1267,7 +1359,7 @@ textarea {
   padding: 0.5rem 0.75rem;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
-  border-radius: 12px 12px 0 0;
+  border-radius: var(--r-card) var(--r-card) 0 0;
 }
 
 .placements__toggle {
@@ -1295,7 +1387,7 @@ textarea {
   height: min(70vh, 720px);
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--r-card);
   background: #fbf8f1;
   cursor: grab;
   /* Zoomed out to 65% or less (SvgViewer), a vertical swipe scrolls the page and a sideways one pans the map, so a
@@ -1337,7 +1429,7 @@ textarea {
 .placements {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--r-card);
   padding: 0.75rem;
   max-height: calc(min(70vh, 720px) + 6rem);
   overflow: auto;
@@ -1345,7 +1437,7 @@ textarea {
 
 .placements h2 {
   margin-top: 0;
-  font-size: 1.1rem;
+  font-size: var(--fs-lg);
 }
 
 .placements__list,
@@ -1375,7 +1467,7 @@ textarea {
 
 .realm-list__components {
   margin: 0.2rem 0 0;
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   color: var(--muted);
 }
 
@@ -1407,9 +1499,9 @@ textarea {
   display: inline-block;
   padding: 0.05rem 0.5rem;
   border: 1px solid var(--border-strong);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: var(--fs-xs);
   white-space: nowrap;
 }
 
@@ -1475,6 +1567,40 @@ textarea {
   white-space: nowrap;
 }
 
+/* An original realm's mirrors (RealmMirrors): what was swapped in, then what it replaced, with threat down the right. */
+.mirrors {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mirrors__intro {
+  margin: 0 0 0.75rem;
+}
+
+.mirrors__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.mirrors__row p {
+  margin: 0.15rem 0 0;
+  font-size: var(--fs-sm);
+}
+
+.mirrors__link {
+  font-weight: 600;
+}
+
+.mirrors__threat {
+  flex: none;
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
 /* Wide screens get two columns: the name, tags and components on the left, what the realm is on the right. */
 @media (min-width: 768px) {
   .realm-list .realm-list__item {
@@ -1515,7 +1641,7 @@ textarea {
 
 .realm-tags .map-tag {
   padding: 0.05rem 0.5rem;
-  font-size: 0.72rem;
+  font-size: var(--fs-xs);
 }
 
 .map-tag--mirror {
@@ -1544,7 +1670,7 @@ textarea {
 
 .placements__mobs {
   display: block;
-  font-size: 0.8rem;
+  font-size: var(--fs-sm);
   color: var(--muted);
   padding: 0.15rem 0.5rem 0;
 }
@@ -1553,7 +1679,7 @@ textarea {
   margin: 0.15rem 0 0 0.75rem;
   padding: 0;
   list-style: none;
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   color: var(--muted);
 }
 
@@ -1580,7 +1706,7 @@ textarea {
 
 .objectives h2 {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: var(--fs-lg);
 }
 
 .objectives p {
@@ -1588,7 +1714,7 @@ textarea {
 }
 
 .objectives__mirror {
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
   color: var(--warn);
 }
 
@@ -1696,11 +1822,11 @@ textarea {
   margin: 0 0 0.75rem;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--r-control);
   background: color-mix(in srgb, var(--info) 8%, var(--surface));
   box-shadow: inset 3px 0 0 var(--info);
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   line-height: 1.45;
 }
 
@@ -1724,16 +1850,21 @@ textarea {
 }
 
 .fold > summary h2 {
-  font-size: 1.25rem;
+  font-size: var(--fs-lg);
 }
 
 .fold > summary h3 {
-  font-size: 1.05rem;
+  font-size: var(--fs-md);
 }
 
 .fold__note {
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
   font-weight: 400;
+}
+
+.fold__hint {
+  margin: 0.1rem 0 0;
+  font-size: var(--fs-sm);
 }
 
 .fold__body {
@@ -1759,7 +1890,7 @@ textarea {
   display: grid;
   gap: 0.5rem;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--r-card);
   padding: 0.5rem 0.75rem 0.75rem;
   min-width: 0;
 }
@@ -1792,7 +1923,7 @@ textarea {
 }
 
 .roster__table th:not(:first-child) {
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
 }
 
 .roster__pinned td {
@@ -1803,14 +1934,14 @@ textarea {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
 }
 
 .complete-realm__players {
   display: grid;
   gap: 0.25rem;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--r-card);
   max-width: 32rem;
 }
 
@@ -1852,7 +1983,7 @@ textarea {
   min-height: 0;
   overflow: auto;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--r-card);
 }
 
 /* Short screens (a phone on its side): no room for a list box under the page's top, so the list flows down the page
@@ -1906,7 +2037,7 @@ textarea {
   bottom: 0.75rem;
   z-index: 2;
   background: var(--bar);
-  box-shadow: 0 4px 14px rgb(0 0 0 / 0.3);
+  box-shadow: var(--shadow-raised);
 }
 
 .scroll-region .realm-list {
@@ -1942,7 +2073,7 @@ textarea {
 }
 
 .sort-header__arrow {
-  font-size: 0.7rem;
+  font-size: var(--fs-xs);
   color: var(--muted);
 }
 
@@ -1955,14 +2086,19 @@ th[aria-sort] .sort-header__arrow {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--accent);
+  color: var(--link);
   font: inherit;
   text-align: left;
+  text-underline-offset: 3px;
   cursor: pointer;
 }
 
-.link-button:hover,
-.link-button:focus-visible {
+.link-button:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
+
+/* A link inside a sentence keeps its underline: there, colour alone is too easy to miss. */
+.realm__original a {
   text-decoration: underline;
 }
 
@@ -1989,9 +2125,9 @@ th[aria-sort] .sort-header__arrow {
   position: relative;
   padding: 0.15rem 0.6rem;
   border: 1px solid var(--accent);
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   color: var(--accent);
-  font-size: 0.8rem;
+  font-size: var(--fs-sm);
   font-weight: 600;
   cursor: help;
 }
@@ -2013,11 +2149,11 @@ th[aria-sort] .sort-header__arrow {
   max-width: min(18rem, 80vw);
   padding: 0.45rem 0.6rem;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--r-control);
   background: var(--surface);
   color: var(--text);
   font-weight: 400;
-  box-shadow: 0 4px 14px rgb(0 0 0 / 0.15);
+  box-shadow: var(--shadow-raised);
 }
 
 /* Player search: a search box next to its select, or above a checklist. */
@@ -2062,7 +2198,7 @@ th[aria-sort] .sort-header__arrow {
   margin: 0.15rem 0 0;
   padding-left: 1rem;
   list-style: none;
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
 }
 
 .player-completion h4 {
@@ -2114,7 +2250,7 @@ th[aria-sort] .sort-header__arrow {
 
 .landing__eyebrow {
   margin: 0;
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -2124,7 +2260,7 @@ th[aria-sort] .sort-header__arrow {
 .landing h1,
 .landing h2,
 .landing h3 {
-  font-family: Cinzel, serif;
+  font-family: var(--display);
 }
 
 .landing h1 {
@@ -2136,7 +2272,7 @@ th[aria-sort] .sort-header__arrow {
 
 .landing__premise {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: var(--fs-md);
   line-height: 1.65;
   color: var(--text-2);
 }
@@ -2152,7 +2288,7 @@ th[aria-sort] .sort-header__arrow {
   justify-content: center;
   min-height: 48px;
   padding: 0 1.4rem;
-  border-radius: 12px;
+  border-radius: var(--r-control);
   font-weight: 600;
   transition: background-color 0.15s, box-shadow 0.15s, border-color 0.15s, color 0.15s;
 }
@@ -2177,7 +2313,7 @@ th[aria-sort] .sort-header__arrow {
   align-items: center;
   min-height: 48px;
   padding: 0 0.9rem;
-  border-radius: 12px;
+  border-radius: var(--r-control);
   color: var(--accent-2-text);
   font-weight: 600;
   text-decoration: none;
@@ -2196,7 +2332,7 @@ th[aria-sort] .sort-header__arrow {
 
 .landing__note {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   color: var(--muted);
 }
 
@@ -2209,7 +2345,7 @@ th[aria-sort] .sort-header__arrow {
 
 .landing__steps h2 {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: var(--fs-xl);
 }
 
 .landing__steps ol {
@@ -2228,7 +2364,7 @@ th[aria-sort] .sort-header__arrow {
   gap: 0.6rem;
   padding: 1.25rem;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--r-card);
   background: var(--surface);
 }
 
@@ -2239,7 +2375,7 @@ th[aria-sort] .sort-header__arrow {
 }
 
 .landing__step-no {
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -2248,12 +2384,12 @@ th[aria-sort] .sort-header__arrow {
 
 .landing__steps h3 {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: var(--fs-lg);
 }
 
 .landing__steps p {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
   line-height: 1.55;
   color: var(--text-2);
 }
@@ -2262,7 +2398,7 @@ th[aria-sort] .sort-header__arrow {
   margin: 0;
   padding-top: 1rem;
   border-top: 1px solid var(--border);
-  font-size: 0.8rem;
+  font-size: var(--fs-xs);
   color: var(--muted);
 }
 

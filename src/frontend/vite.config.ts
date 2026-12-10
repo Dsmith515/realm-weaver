@@ -19,6 +19,8 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // Vitest blanks stylesheets unless told otherwise; themeContrast.test.ts reads this one.
+    css: { include: /index\.css/ },
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
   },
