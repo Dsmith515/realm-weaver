@@ -27,6 +27,11 @@ COPY src/backend/ src/backend/
 RUN dotnet publish src/backend/RealmWeaver.Api/RealmWeaver.Api.csproj --no-restore -a $TARGETARCH -c Release -o /app /p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+# Temporary: CVE-2026-136270 (glibc). Ubuntu has the fix (2.39-0ubuntu8.13) but the base image doesn't yet.
+# Remove this step once aspnet:10.0 includes it.
+RUN apt-get update \
+    && apt-get install -y --only-upgrade libc-bin libc6 \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app ./
 # The base image runs as the non-root "app" user and listens on 8080.
