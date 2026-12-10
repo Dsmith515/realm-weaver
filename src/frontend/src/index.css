@@ -14,6 +14,23 @@
   /* Halo around the logo art (docs/design/logo.md): a 16px drop-shadow at this strength. */
   --logo-halo-size: 16px;
   --logo-halo: 15%;
+  /* Shape, type and depth: the same in every theme. Use these rather than raw values. */
+  --r-control: 6px; /* buttons, fields */
+  --r-card: 10px; /* cards, panels, popovers */
+  --r-sheet: 16px; /* modals, sheets */
+  --r-pill: 999px;
+  --fs-xs: 0.75rem; /* secondary captions only */
+  --fs-sm: 0.875rem;
+  --fs-md: 1rem;
+  --fs-lg: 1.25rem;
+  --fs-xl: 1.75rem;
+  --fs-2xl: 2rem; /* page titles */
+  --shadow-raised: 0 6px 16px rgb(0 0 0 / 0.3); /* flyouts, popovers, menus */
+  --shadow-overlay: 0 16px 40px rgb(0 0 0 / 0.45); /* modals, sheets, drawers */
+  --display: Cinzel, 'Times New Roman', serif; /* bold only: the one weight bundled (main.tsx) */
+  /* Roles built on the palette. A palette can set its own value. */
+  --link: var(--accent-2-text);
+  --field-border: var(--faint);
   font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
   color: var(--text);
   background: var(--bg);
@@ -39,7 +56,7 @@
   --on-accent: #1d1303;
   --accent-2: #8b6cf6;
   --accent-2-text: #b9a6ff;
-  --on-accent-2: #ffffff;
+  --on-accent-2: #07081a;
   --info: #4fd4ff;
   --info-hover: #9be6ff;
   --ok: #7cc242;
@@ -180,7 +197,7 @@
   --on-accent: #1a1205;
   --accent-2: #8b6cf6;
   --accent-2-text: #b9a6ff;
-  --on-accent-2: #ffffff;
+  --on-accent-2: #0b0e24;
   --info: #4cc9f0;
   --info-hover: #8ee3fa;
   --ok: #5cc98a;
@@ -226,6 +243,19 @@
 body {
   margin: 0;
   background: var(--bg);
+}
+
+/* Links: the second accent's colour, so they look clickable at rest and amber always means an action. The underline
+   comes on hover and focus, so a list of names stays calm. Visited links look the same. :where() has no specificity,
+   so any class (a button, a nav item) overrides this. */
+:where(a:any-link) {
+  color: var(--link);
+  text-decoration: none;
+  text-underline-offset: 3px;
+}
+
+:where(a:any-link:is(:hover, :focus-visible)) {
+  text-decoration: underline;
 }
 
 /* The app shell (header, rail, drawer) lives in nav.css. */

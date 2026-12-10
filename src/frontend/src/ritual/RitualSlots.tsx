@@ -43,7 +43,7 @@ export function SlotCard({ slot, preview, chosen, mismatched, draggingType, onCl
           {mismatched && <span className="badge badge--warn">Mismatch</span>}
         </div>
       ) : (
-        <p className="slot__empty">{slot === 'map' ? 'A new map will be made' : 'Drag or click an item'}</p>
+        <p className="slot__empty">{slot === 'map' ? emptyMapText(preview) : 'Drag or click an item'}</p>
       )}
       {issue && <p className="error-text">{issue.message}</p>}
       {chosen && (
@@ -53,6 +53,11 @@ export function SlotCard({ slot, preview, chosen, mismatched, draggingType, onCl
       )}
     </section>
   )
+}
+
+/** A known recipe reopens its realm (ADR 0010), so an empty Map slot only promises a new map once the preview says so. */
+function emptyMapText(preview: RitualPreview | undefined): string {
+  return preview?.canPerform && preview.createsNewMap ? 'This recipe weaves a new map' : 'Leave empty to use the recipe.'
 }
 
 interface InventoryChipProps {

@@ -206,7 +206,7 @@ function RealmView({ realm }: { realm: Realm }) {
       <p>
         <Link to="/realms">← Realms</Link>
       </p>
-      <h1>
+      <h1 className="realm-heading">
         {title(summary)}
         {summary.isMirror && <MirrorBadge />}
       </h1>

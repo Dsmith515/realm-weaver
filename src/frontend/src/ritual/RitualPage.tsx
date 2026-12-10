@@ -175,7 +175,7 @@ function Ritual({ playerId }: { playerId: string }) {
             <button type="button" className="button--quiet" onClick={() => update({})}>
               Clear all
             </button>
-            {p && <span className="muted">{p.createsNewMap ? 'Creates a new map.' : p.map?.source === 'knownRecipe' ? 'Reopens a known realm.' : 'Reuses a map you own.'}</span>}
+            {p?.canPerform && <span className="muted">{p.createsNewMap ? 'Creates a new map.' : p.map?.source === 'knownRecipe' ? 'Reopens a known realm.' : 'Reuses a map you own.'}</span>}
           </div>
 
           {perform.isError && (
