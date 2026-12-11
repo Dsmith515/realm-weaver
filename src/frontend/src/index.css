@@ -29,10 +29,9 @@
   --shadow-overlay: 0 16px 40px rgb(0 0 0 / 0.45); /* modals, sheets, drawers */
   --display: Cinzel, 'Times New Roman', serif; /* bold only: the one weight bundled (main.tsx) */
   /* Roles built on the palette. A palette can set its own value. */
-  --link: var(--accent-2-text);
+  --link: var(--text);
+  --link-hover: var(--info-hover);
   --field-border: var(--faint);
-  --realm-name: var(--text);
-  --realm-name-hover: var(--info-hover);
   font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
   color: var(--text);
   background: var(--bg);
@@ -269,9 +268,9 @@ body {
   background: var(--bg);
 }
 
-/* Links: the second accent's colour, so they look clickable at rest and amber always means an action. The underline
-   comes on hover and focus, so a list of names stays calm. Visited links look the same. :where() has no specificity,
-   so any class (a button, a nav item) overrides this. */
+/* Links: ivory (--link) at rest, blue (--link-hover) on hover and focus, with the underline coming on hover. Links
+   inside text are underlined at rest too. Visited links look the same. :where() has no specificity, so any class
+   (a button, a nav item) overrides this. */
 :where(a:any-link) {
   color: var(--link);
   text-decoration: none;
@@ -279,6 +278,11 @@ body {
 }
 
 :where(a:any-link:is(:hover, :focus-visible)) {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+
+:where(p, li, dd, .banner) > :where(a:any-link) {
   text-decoration: underline;
 }
 

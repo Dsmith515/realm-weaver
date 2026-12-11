@@ -723,6 +723,7 @@ select:not(:disabled) {
 }
 
 .item__open:is(:hover, :focus-visible) {
+  color: var(--link-hover);
   text-decoration: underline;
 }
 
@@ -1485,14 +1486,6 @@ select:not(:disabled) {
   gap: 0.35rem 0.6rem;
 }
 
-.realm-list__head a {
-  color: var(--realm-name);
-}
-
-.realm-list__head a:is(:hover, :focus-visible) {
-  color: var(--realm-name-hover);
-}
-
 /* What a realm is (kind, biome, threat, creator): outlined and quiet, so the coloured state tags still stand out. */
 .realm-meta {
   display: flex;
@@ -1573,6 +1566,14 @@ select:not(:disabled) {
   margin-left: 0.6rem;
   color: var(--warn);
   white-space: nowrap;
+}
+
+.realm-list__original {
+  text-decoration: none;
+}
+
+.realm-list__original:is(:hover, :focus-visible) {
+  text-decoration: underline;
 }
 
 /* An original realm's mirrors (RealmMirrors): what was swapped in, then what it replaced, with threat down the right. */
@@ -2102,6 +2103,7 @@ th[aria-sort] .sort-header__arrow {
 }
 
 .link-button:is(:hover, :focus-visible) {
+  color: var(--link-hover);
   text-decoration: underline;
 }
 
