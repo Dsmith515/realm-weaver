@@ -14,6 +14,8 @@ const textPairs: [text: string, backgrounds: string[]][] = [
   ['text', [...surfaces, 'surface-hover']],
   ['text-2', [...surfaces, 'surface-hover']],
   ['link', [...surfaces, 'surface-hover']],
+  ['link-hover', [...surfaces, 'surface-hover']],
+  ['completed', ['surface', 'surface-hover']],
   // Not on surface-hover: a hovered or selected row uses text-2 for its secondary text.
   ['muted', surfaces],
   ['accent-2-text', surfaces],
@@ -24,6 +26,15 @@ const textPairs: [text: string, backgrounds: string[]][] = [
 const edgePairs: [edge: string, backgrounds: string[]][] = [
   ['accent', [...surfaces, 'surface-hover']], // the focus outline
   ['field-border', ['surface']], // a field's edge against its own inside
+  ['rarity-common', ['surface']],
+  ['rarity-uncommon', ['surface']],
+  ['rarity-rare', ['surface']],
+  ['rarity-epic', ['surface']],
+  ['rarity-legendary', ['surface']],
+  ['kind-needle', ['surface']],
+  ['kind-thread', ['surface']],
+  ['kind-coating', ['surface']],
+  ['kind-map', ['surface']],
 ]
 
 describe.each(themes)('the %s theme', (theme) => {

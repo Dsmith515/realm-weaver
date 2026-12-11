@@ -15,6 +15,7 @@ Each technology gets a page here, written in the PR that introduces it. Every pa
 | Linux, SSH and networking | [`linux-ssh-networking.md`](linux-ssh-networking.md) | D1 | Setting up the VM by hand |
 | Rate limiting and the real client IP | [`rate-limiting.md`](rate-limiting.md) | D2b | None of its own: D2's piece is the demo banner ([`react-demo-banner.md`](react-demo-banner.md)) |
 | CSS theme tokens | [`css-theme-tokens.md`](css-theme-tokens.md) | UI-1 | The realm-name, Completed, rarity and kind tokens |
+| React components and props | [`react-rarity-dot.md`](react-rarity-dot.md) | UI-1 | The rarity dot, and kind edges on player cards |
 | CSS layout and the whole-card link | [`css-realm-card.md`](css-realm-card.md) | Realms list | The realm card's CSS |
 | Seeded word lists | [`realm-names.md`](realm-names.md) | Realms list | The realm name lists |
 | GitHub Actions and delivery | `github-actions.md` | D3 | The `promote-demo` job |

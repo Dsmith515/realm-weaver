@@ -639,19 +639,19 @@ select:not(:disabled) {
 }
 
 .chip--needle {
-  border-left-color: #8a8a8a;
+  border-left-color: var(--kind-needle);
 }
 
 .chip--thread {
-  border-left-color: #3f9b5a;
+  border-left-color: var(--kind-thread);
 }
 
 .chip--coating {
-  border-left-color: #b8743a;
+  border-left-color: var(--kind-coating);
 }
 
 .chip--map {
-  border-left-color: #4a78c2;
+  border-left-color: var(--kind-map);
 }
 
 .chip--selected {
@@ -723,6 +723,7 @@ select:not(:disabled) {
 }
 
 .item__open:is(:hover, :focus-visible) {
+  color: var(--link-hover);
   text-decoration: underline;
 }
 
@@ -754,19 +755,19 @@ select:not(:disabled) {
 }
 
 .item--uncommon {
-  border-left-color: #3f9b5a;
+  border-left-color: var(--rarity-uncommon);
 }
 
 .item--rare {
-  border-left-color: #4a78c2;
+  border-left-color: var(--rarity-rare);
 }
 
 .item--epic {
-  border-left-color: #8a4fc2;
+  border-left-color: var(--rarity-epic);
 }
 
 .item--legendary {
-  border-left-color: #d08a1e;
+  border-left-color: var(--rarity-legendary);
 }
 
 /* Tables and filters */
@@ -1567,6 +1568,14 @@ select:not(:disabled) {
   white-space: nowrap;
 }
 
+.realm-list__original {
+  text-decoration: none;
+}
+
+.realm-list__original:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
+
 /* An original realm's mirrors (RealmMirrors): what was swapped in, then what it replaced, with threat down the right. */
 .mirrors {
   margin: 0;
@@ -1650,10 +1659,10 @@ select:not(:disabled) {
   background: var(--warn-bg);
 }
 
-.map-tag--completed {
-  border-color: var(--ok);
-  color: var(--ok);
-  background: var(--ok-bg);
+.realm-tags .map-tag--completed {
+  border: 0.5px solid var(--completed-edge);
+  background: color-mix(in srgb, var(--completed) 10%, var(--surface));
+  color: var(--completed);
 }
 
 .map-tag--held {
@@ -2094,6 +2103,7 @@ th[aria-sort] .sort-header__arrow {
 }
 
 .link-button:is(:hover, :focus-visible) {
+  color: var(--link-hover);
   text-decoration: underline;
 }
 
