@@ -64,6 +64,8 @@
   --ok: #7cc242;
   --bad: #f07272;
   --highlight: #c4a5ff;
+  --completed: #c0ecc4;
+  --completed-edge: #4c6b62;
 }
 
 :where(:root),
@@ -93,6 +95,8 @@
   --ok: #7cc242;
   --bad: #ef6b5b;
   --highlight: #3ee0cc;
+  --completed: #c8ecb8;
+  --completed-edge: #576849;
 }
 
 [data-theme='gilded'] {
@@ -121,6 +125,8 @@
   --ok: #7cc242;
   --bad: #f07272;
   --highlight: #ffd36b;
+  --completed: #bfeec9;
+  --completed-edge: #44706a;
 }
 
 [data-theme='emerald'] {
@@ -149,6 +155,8 @@
   --ok: #b5e35a;
   --bad: #f07272;
   --highlight: #ffd36b;
+  --completed: #def2a6;
+  --completed-edge: #6c8440;
 }
 
 [data-theme='abyss'] {
@@ -177,6 +185,8 @@
   --ok: #8bd450;
   --bad: #f07a6e;
   --highlight: #ff9d6b;
+  --completed: #cdf2a8;
+  --completed-edge: #4d7d55;
 }
 
 [data-theme='arcane'] {
@@ -205,6 +215,8 @@
   --ok: #5cc98a;
   --bad: #f07272;
   --highlight: #ff5cb8;
+  --completed: #b6f0cf;
+  --completed-edge: #4a7678;
 }
 
 [data-theme='parchment'] {
@@ -236,6 +248,8 @@
   --ok: #2f7d4f;
   --bad: #b23a3a;
   --highlight: #e0218a;
+  --completed: #2b6840;
+  --completed-edge: #9dbd9c;
 }
 
 * {
