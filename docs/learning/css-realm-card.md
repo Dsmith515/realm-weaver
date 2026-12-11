@@ -4,7 +4,7 @@
 
 You'll style the new realm cards: two columns, a quieter layout, and a card that opens its realm wherever you click. It's all CSS, in `src/frontend/src/pages.css`. **The look is yours:** type what's here, see it work, then change what you like. The plan is in [`realms-list-plan.md`](../design/realms-list-plan.md).
 
-Do [`css-theme-tokens.md`](css-theme-tokens.md) first: this uses `--realm-name` from it.
+Do [`css-theme-tokens.md`](css-theme-tokens.md) first: this uses `--link` and `--link-hover` from it.
 
 ## What you're building
 ```
@@ -118,7 +118,7 @@ Get the branch: `git switch main`, `git pull`, then `git switch realms-list`. Ru
 }
 
 .realm-card__name {
-  color: var(--realm-name);
+  color: var(--link);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -128,6 +128,11 @@ Get the branch: `git switch main`, `git pull`, then `git switch realms-list`. Ru
   color: var(--warn);
   font-size: var(--fs-sm);
   white-space: nowrap;
+  text-decoration: none;
+}
+
+.realm-card__original:is(:hover, :focus-visible) {
+  text-decoration: underline;
 }
 
 .realm-card__components {
@@ -146,8 +151,6 @@ Get the branch: `git switch main`, `git pull`, then `git switch realms-list`. Ru
 }
 ```
 Parchment gets its own biome colour because the pale ones (tundra's ice blue) are too faint on cream.
-
-Two rules from the tokens piece are now unused, because the name has its own class: delete `.realm-list__head a` and `.realm-list__head a:is(…)`. (That's also why we didn't keep them: they'd turn *Original realm* ivory too.)
 
 *Check:* try all seven themes, Parchment especially.
 
@@ -185,11 +188,11 @@ That layer covers everything, so the original's link and the tags are lifted abo
 ```css
 .realm-card:has(.realm-card__name:is(:hover, :focus-visible)) {
   background: var(--surface-hover);
-  border-color: var(--realm-name-hover);
+  border-color: var(--link-hover);
 }
 
 .realm-card__name:is(:hover, :focus-visible) {
-  color: var(--realm-name-hover);
+  color: var(--link-hover);
 }
 
 .realm-card:has(.realm-card__name:is(:hover, :focus-visible)) :is(.realm-card__components, .realm-card__facts) {
@@ -223,7 +226,7 @@ Easy things to try: `26rem` (when it becomes one column), the card's `padding`, 
 ## If something's wrong
 - **Clicking opens the same realm wherever you click:** `.realm-card` is missing `position: relative`, so the invisible layer covers the whole page.
 - **Original realm opens the mirror instead:** it's under the layer. Check the `z-index` rule in step 4.
-- **Nothing changes on hover:** check that `--realm-name-hover` exists. A misspelt token fails silently.
+- **Nothing changes on hover:** check that `--link-hover` exists. A misspelt token fails silently.
 
 ## Trade-offs
 Text on the card is hard to select, because the invisible layer is in the way, and clicking a tag does nothing. In return the target is the whole card, and the HTML stays simple for screen readers: one link per place you can go.

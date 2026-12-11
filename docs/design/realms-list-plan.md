@@ -5,7 +5,7 @@
 ## What was decided
 | Part | Decision |
 |---|---|
-| Realm names | Ivory, and blue on hover and keyboard focus, from tokens the themes already have. Realm names only: other links keep `--link`. |
+| Realm names | Ivory, and blue on hover and keyboard focus. Since 2026-12-11 that's every link's style (`--link` and `--link-hover`; [DESIGN.md](../../DESIGN.md), *Links*), not only realm names. |
 | Card | Two columns on a wide screen. Top line: biome and kind. Then the name, the components, a thin rule, and threat and who wove it. |
 | Clicking | The whole card opens the realm. No arrow. |
 | Tags | **Completed** upper right, in green. The rest lower right. |
