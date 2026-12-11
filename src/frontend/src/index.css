@@ -31,6 +31,8 @@
   /* Roles built on the palette. A palette can set its own value. */
   --link: var(--accent-2-text);
   --field-border: var(--faint);
+  --realm-name: var(--text);
+  --realm-name-hover: var(--info-hover);
   font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
   color: var(--text);
   background: var(--bg);

@@ -14,6 +14,8 @@ const textPairs: [text: string, backgrounds: string[]][] = [
   ['text', [...surfaces, 'surface-hover']],
   ['text-2', [...surfaces, 'surface-hover']],
   ['link', [...surfaces, 'surface-hover']],
+  ['realm-name', ['surface', 'surface-hover']],
+  ['realm-name-hover', ['surface', 'surface-hover']],
   // Not on surface-hover: a hovered or selected row uses text-2 for its secondary text.
   ['muted', surfaces],
   ['accent-2-text', surfaces],

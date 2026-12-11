@@ -1485,6 +1485,14 @@ select:not(:disabled) {
   gap: 0.35rem 0.6rem;
 }
 
+.realm-list__head a {
+  color: var(--realm-name);
+}
+
+.realm-list__head a:is(:hover, :focus-visible) {
+  color: var(--realm-name-hover);
+}
+
 /* What a realm is (kind, biome, threat, creator): outlined and quiet, so the coloured state tags still stand out. */
 .realm-meta {
   display: flex;
