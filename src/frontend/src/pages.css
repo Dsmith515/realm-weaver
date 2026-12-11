@@ -639,19 +639,19 @@ select:not(:disabled) {
 }
 
 .chip--needle {
-  border-left-color: #8a8a8a;
+  border-left-color: var(--kind-needle);
 }
 
 .chip--thread {
-  border-left-color: #3f9b5a;
+  border-left-color: var(--kind-thread);
 }
 
 .chip--coating {
-  border-left-color: #b8743a;
+  border-left-color: var(--kind-coating);
 }
 
 .chip--map {
-  border-left-color: #4a78c2;
+  border-left-color: var(--kind-map);
 }
 
 .chip--selected {
@@ -754,19 +754,19 @@ select:not(:disabled) {
 }
 
 .item--uncommon {
-  border-left-color: #3f9b5a;
+  border-left-color: var(--rarity-uncommon);
 }
 
 .item--rare {
-  border-left-color: #4a78c2;
+  border-left-color: var(--rarity-rare);
 }
 
 .item--epic {
-  border-left-color: #8a4fc2;
+  border-left-color: var(--rarity-epic);
 }
 
 .item--legendary {
-  border-left-color: #d08a1e;
+  border-left-color: var(--rarity-legendary);
 }
 
 /* Tables and filters */

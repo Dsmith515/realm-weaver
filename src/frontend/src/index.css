@@ -97,6 +97,14 @@
   --highlight: #3ee0cc;
   --completed: #c8ecb8;
   --completed-edge: #576849;
+  --rarity-uncommon: #3f9b5a;
+  --rarity-rare: #4a78c2;
+  --rarity-epic: #8a4fc2;
+  --rarity-legendary: #d08a1e;
+  --kind-needle: #8a8a8a;
+  --kind-thread: #3f9b5a;
+  --kind-coating: #b8743a;
+  --kind-map: #4a78c2;
 }
 
 [data-theme='gilded'] {
