@@ -26,6 +26,15 @@ const textPairs: [text: string, backgrounds: string[]][] = [
 const edgePairs: [edge: string, backgrounds: string[]][] = [
   ['accent', [...surfaces, 'surface-hover']], // the focus outline
   ['field-border', ['surface']], // a field's edge against its own inside
+  ['rarity-common', ['surface']],
+  ['rarity-uncommon', ['surface']],
+  ['rarity-rare', ['surface']],
+  ['rarity-epic', ['surface']],
+  ['rarity-legendary', ['surface']],
+  ['kind-needle', ['surface']],
+  ['kind-thread', ['surface']],
+  ['kind-coating', ['surface']],
+  ['kind-map', ['surface']],
 ]
 
 describe.each(themes)('the %s theme', (theme) => {

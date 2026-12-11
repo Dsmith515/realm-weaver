@@ -32,6 +32,7 @@
   --link: var(--text);
   --link-hover: var(--info-hover);
   --field-border: var(--faint);
+  --rarity-common: var(--muted);
   font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
   color: var(--text);
   background: var(--bg);
@@ -65,6 +66,16 @@
   --highlight: #c4a5ff;
   --completed: #c0ecc4;
   --completed-edge: #4c6b62;
+  --rarity-uncommon: #63b86c;
+  --rarity-rare: #628fe0;
+  --rarity-epic: #ad7ae6;
+  --rarity-legendary: #e6b64b;
+  --kind-needle: #a4b8d2;
+  --kind-thread: #5bc5b9;
+  --kind-coating: #ce895d;
+  --kind-map: #d6c2a4;
+  /* Thimbles are a future component */
+  /* --kind-thimble: #d38eaf; */
 }
 
 :where(:root),
@@ -98,12 +109,14 @@
   --completed-edge: #576849;
   --rarity-uncommon: #3f9b5a;
   --rarity-rare: #4a78c2;
-  --rarity-epic: #8a4fc2;
-  --rarity-legendary: #d08a1e;
-  --kind-needle: #8a8a8a;
-  --kind-thread: #3f9b5a;
-  --kind-coating: #b8743a;
-  --kind-map: #4a78c2;
+  --rarity-epic: #a36cdb;
+  --rarity-legendary: #da9e14;
+  --kind-needle: #9eafc0;
+  --kind-thread: #48b5a4;
+  --kind-coating: #c47c52;
+  --kind-map: #d0b995;
+  /* Thimbles are a future component */
+  /* --kind-thimble: #c8799b; */
 }
 
 [data-theme='gilded'] {
@@ -134,6 +147,16 @@
   --highlight: #ffd36b;
   --completed: #bfeec9;
   --completed-edge: #44706a;
+  --rarity-uncommon: #5fb879;
+  --rarity-rare: #6397e9;
+  --rarity-epic: #ae80e0;
+  --rarity-legendary: #e6b64b;
+  --kind-needle: #a7bdd3;
+  --kind-thread: #52bdb0;
+  --kind-coating: #c98a63;
+  --kind-map: #d6c2a0;
+  /* Thimbles are a future component */
+  /* --kind-thimble: #c989a4; */
 }
 
 [data-theme='emerald'] {
@@ -164,6 +187,16 @@
   --highlight: #ffd36b;
   --completed: #def2a6;
   --completed-edge: #6c8440;
+  --rarity-uncommon: #65bd75;
+  --rarity-rare: #6495d3;
+  --rarity-epic: #b183da;
+  --rarity-legendary: #e0b04b;
+  --kind-needle: #a6b6b8;
+  --kind-thread: #58c2b0;
+  --kind-coating: #c98658;
+  --kind-map: #cbb895;
+  /* Thimbles are a future component */
+  /* --kind-thimble: #cb829c; */
 }
 
 [data-theme='abyss'] {
@@ -194,6 +227,16 @@
   --highlight: #ff9d6b;
   --completed: #cdf2a8;
   --completed-edge: #4d7d55;
+  --rarity-uncommon: #66bd74;
+  --rarity-rare: #6499e3;
+  --rarity-epic: #b387e2;
+  --rarity-legendary: #e5b04c;
+  --kind-needle: #a3b7cb;
+  --kind-thread: #58ccbd;
+  --kind-coating: #d18b60;
+  --kind-map: #d0c0a0;
+  /* Thimbles are a future component */
+  /* --kind-thimble: #d68ba7; */
 }
 
 [data-theme='arcane'] {
@@ -224,6 +267,16 @@
   --highlight: #ff5cb8;
   --completed: #b6f0cf;
   --completed-edge: #4a7678;
+  --rarity-uncommon: #62bd80;
+  --rarity-rare: #6593e9;
+  --rarity-epic: #ad7de8;
+  --rarity-legendary: #eab44c;
+  --kind-needle: #aabbd4;
+  --kind-thread: #62c6b8;
+  --kind-coating: #d28a63;
+  --kind-map: #d5bfa0;
+  /* Thimbles are a future component */
+  /* --kind-thimble: #db85b4; */
 }
 
 [data-theme='parchment'] {
@@ -257,6 +310,16 @@
   --highlight: #e0218a;
   --completed: #2b6840;
   --completed-edge: #9dbd9c;
+  --rarity-uncommon: #327d48;
+  --rarity-rare: #3867ad;
+  --rarity-epic: #7847aa;
+  --rarity-legendary: #9b6909;
+  --kind-needle: #536b80;
+  --kind-thread: #217d73;
+  --kind-coating: #a35b35;
+  --kind-map: #7f694b;
+  /* Thimbles are a future component */
+  /* --kind-thimble: #a54870; */
 }
 
 * {
