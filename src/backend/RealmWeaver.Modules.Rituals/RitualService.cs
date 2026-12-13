@@ -9,6 +9,7 @@ using Npgsql;
 
 using RealmWeaver.Generation;
 using RealmWeaver.Generation.Model;
+using RealmWeaver.Generation.Naming;
 using RealmWeaver.Infrastructure.Persistence;
 using RealmWeaver.Modules.Catalog.Contracts;
 using RealmWeaver.Modules.Inventory.Contracts;
@@ -244,7 +245,10 @@ internal sealed class RitualService(
         needle.Needle?.BaseType,
         request.Settlements);
 
-    /// <summary>"Beginner's Reedwoven Beastward Wax Swamp Field and Dungeon Map": the components without their type word.</summary>
+    /// <summary>
+    /// "Beginner's Reedwoven Beastward Wax Swamp Field and Dungeon Map": the components without their type word. Used for a
+    /// new map only while its biome has no name words yet (<see cref="RealmNamer"/>).
+    /// </summary>
     internal static string MapNameFor(ComponentDto needle, ComponentDto thread, ComponentDto coating, Biome biome, RealmKind kind)
     {
         var kindWords = kind switch
@@ -266,7 +270,10 @@ internal sealed class RitualService(
         }
     }
 
-    /// <summary>A new Map component for a realm just generated. <paramref name="playerId"/> is null for a GM's Quick Weave.</summary>
+    /// <summary>
+    /// A new Map component for a realm just generated, named by <see cref="RealmNamer"/> from the realm's seed and recipe.
+    /// <paramref name="playerId"/> is null for a GM's Quick Weave.
+    /// </summary>
     internal static NewMap NewMapFor(Guid id, RealmDocument document, ComponentDto needle, ComponentDto thread, ComponentDto coating, Guid? playerId)
     {
         var first = document.Areas[0];
@@ -274,7 +281,8 @@ internal sealed class RitualService(
 
         return new NewMap(
             id,
-            MapNameFor(needle, thread, coating, document.Request.Biome, document.Request.Kind),
+            RealmNamer.NameFor(document.Seed, document.Request.Biome, document.Request.Kind, document.Request.MobTags)
+                ?? MapNameFor(needle, thread, coating, document.Request.Biome, document.Request.Kind),
             $"Opened with {needle.Name}, {thread.Name} and {coating.Name}. Seed tag {seedTag}.",
             new MapDetails(
                 document.Seed,
