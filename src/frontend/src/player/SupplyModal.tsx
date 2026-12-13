@@ -2,6 +2,7 @@ import { errorMessage } from '../api/client'
 import { useComponents, useInventory, useSettings } from '../api/queries'
 import { componentTypes, label } from '../api/types'
 import componentsIcon from '../assets/icons/components.svg'
+import { KindIcon } from '../components/KindIcon'
 import { Modal } from '../components/Modal'
 import { NavIcon } from '../nav/NavMenu'
 import { SelfAddRow } from './SelfAddRow'
@@ -47,7 +48,7 @@ export function SupplyModal({ playerId, onClose }: SupplyModalProps) {
         <section key={group.type} aria-label={`${label(group.type)}s`} className="supply-group">
           {/* Sticks to the top of the modal body while you scroll through this group (pages.css). */}
           <h3 className="supply-group__head">
-            {label(group.type)}s <span className="supply-group__count">{group.components.length}</span>
+            <KindIcon kind={group.type} /> {label(group.type)}s <span className="supply-group__count">{group.components.length}</span>
           </h3>
           {group.components.map((component) => (
             <SelfAddRow key={component.id} playerId={playerId} component={component} owned={ownedById.get(component.id) ?? 0} enabled={enabled} />

@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { errorMessage } from '../api/client'
 import { useDiscard, useSaveNotes, useSettings } from '../api/queries'
 import type { InventoryItem } from '../api/types'
-import { label } from '../api/types'
 import { describe } from '../catalog/describe'
+import { KindLabel } from '../components/KindLabel'
 import { Modal } from '../components/Modal'
 import { RarityDot } from '../components/RarityDot'
 import { MapDetailsView } from '../maps/MapDetailsView'
@@ -24,7 +24,7 @@ export function ItemModal({ playerId, item, onClose }: ItemModalProps) {
   return (
     <Modal title={component.name} onClose={onClose}>
       <p className="muted">
-        {label(component.type)} · <RarityDot rarity={component.rarity} />
+        <KindLabel kind={component.type} /> · <RarityDot rarity={component.rarity} />
         {component.type !== 'map' && ` · ${describe(component)}`}
       </p>
       {component.description && <p>{component.description}</p>}
