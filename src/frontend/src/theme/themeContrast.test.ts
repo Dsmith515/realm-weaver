@@ -35,6 +35,7 @@ const edgePairs: [edge: string, backgrounds: string[]][] = [
   ['kind-thread', ['surface']],
   ['kind-coating', ['surface']],
   ['kind-map', ['surface']],
+  ['kind-thimble', ['surface']],
 ]
 
 describe.each(themes)('the %s theme', (theme) => {

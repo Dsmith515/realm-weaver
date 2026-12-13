@@ -4,6 +4,7 @@ import { useInventory, usePlayer } from '../api/queries'
 import { label } from '../api/types'
 import componentsIcon from '../assets/icons/components.svg'
 import { describe } from '../catalog/describe'
+import { KindIcon } from '../components/KindIcon'
 import { RarityDot } from '../components/RarityDot'
 import { NavIcon } from '../nav/NavMenu'
 import { groupByType } from '../ritual/slots'
@@ -48,7 +49,7 @@ function Inventory({ playerId }: { playerId: string }) {
       {groupByType(inventory.data).map((group) => (
         <section key={group.type} aria-label={`${label(group.type)}s`} className="card">
           <h2>
-            {label(group.type)}s <span className="muted">({group.items.reduce((n, i) => n + i.quantity, 0)})</span>
+            <KindIcon kind={group.type} size={22} /> {label(group.type)}s <span className="muted">({group.items.reduce((n, i) => n + i.quantity, 0)})</span>
           </h2>
           {group.items.length === 0 ? (
             <p className="muted">None yet.</p>

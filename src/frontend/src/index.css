@@ -74,8 +74,7 @@
   --kind-thread: #5bc5b9;
   --kind-coating: #ce895d;
   --kind-map: #d6c2a4;
-  /* Thimbles are a future component */
-  /* --kind-thimble: #d38eaf; */
+  --kind-thimble: #d38eaf;
 }
 
 :where(:root),
@@ -115,8 +114,7 @@
   --kind-thread: #48b5a4;
   --kind-coating: #c47c52;
   --kind-map: #d0b995;
-  /* Thimbles are a future component */
-  /* --kind-thimble: #c8799b; */
+  --kind-thimble: #c8799b;
 }
 
 [data-theme='gilded'] {
@@ -155,8 +153,7 @@
   --kind-thread: #52bdb0;
   --kind-coating: #c98a63;
   --kind-map: #d6c2a0;
-  /* Thimbles are a future component */
-  /* --kind-thimble: #c989a4; */
+  --kind-thimble: #c989a4;
 }
 
 [data-theme='emerald'] {
@@ -195,8 +192,7 @@
   --kind-thread: #58c2b0;
   --kind-coating: #c98658;
   --kind-map: #cbb895;
-  /* Thimbles are a future component */
-  /* --kind-thimble: #cb829c; */
+  --kind-thimble: #cb829c;
 }
 
 [data-theme='abyss'] {
@@ -235,8 +231,7 @@
   --kind-thread: #58ccbd;
   --kind-coating: #d18b60;
   --kind-map: #d0c0a0;
-  /* Thimbles are a future component */
-  /* --kind-thimble: #d68ba7; */
+  --kind-thimble: #d68ba7;
 }
 
 [data-theme='arcane'] {
@@ -275,8 +270,7 @@
   --kind-thread: #62c6b8;
   --kind-coating: #d28a63;
   --kind-map: #d5bfa0;
-  /* Thimbles are a future component */
-  /* --kind-thimble: #db85b4; */
+  --kind-thimble: #db85b4;
 }
 
 [data-theme='parchment'] {
@@ -318,8 +312,7 @@
   --kind-thread: #217d73;
   --kind-coating: #a35b35;
   --kind-map: #7f694b;
-  /* Thimbles are a future component */
-  /* --kind-thimble: #a54870; */
+  --kind-thimble: #a54870;
 }
 
 * {

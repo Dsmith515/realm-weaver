@@ -388,6 +388,31 @@
   background: var(--muted);
 }
 
+/* A component kind's icon (KindIcon), in its kind colour. It sits in a line of text, so it drops to the text's middle. */
+.kind-icon {
+  vertical-align: -0.15em;
+}
+
+.kind-icon--needle {
+  background: var(--kind-needle);
+}
+
+.kind-icon--thread {
+  background: var(--kind-thread);
+}
+
+.kind-icon--coating {
+  background: var(--kind-coating);
+}
+
+.kind-icon--map {
+  background: var(--kind-map);
+}
+
+.kind-icon--thimble {
+  background: var(--kind-thimble);
+}
+
 /* Collapsed rail: the label becomes a tooltip beside the icon. It stays in the accessibility tree. */
 .nav-menu--rail .nav-item {
   width: 48px;

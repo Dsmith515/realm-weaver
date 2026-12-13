@@ -1,6 +1,7 @@
 import { useDraggable, useDroppable } from '@dnd-kit/core'
 import type { Component, InventoryItem, RitualPreview, RitualSlot } from '../api/types'
 import { label } from '../api/types'
+import { KindIcon } from '../components/KindIcon'
 import { RarityDot } from '../components/RarityDot'
 import { slotPreview, sourceLabel } from './slots'
 
@@ -31,7 +32,7 @@ export function SlotCard({ slot, preview, chosen, mismatched, draggingType, onCl
   return (
     <section ref={setNodeRef} className={classes.join(' ')} aria-label={`${label(slot)} slot`}>
       <h2 className="slot__title">
-        {label(slot)}
+        <KindIcon kind={slot} size={20} /> {label(slot)}
         {slot === 'map' && <span className="slot__hint"> (optional)</span>}
       </h2>
       {filled ? (
@@ -111,6 +112,7 @@ function chipClass(item: InventoryItem, selected: boolean) {
 function ChipLabel({ item }: { item: InventoryItem }) {
   return (
     <>
+      <KindIcon kind={item.component.type} />
       <span>{item.component.name}</span>
       {item.component.isConsumable && <span className="chip__qty">×{item.quantity}</span>}
     </>

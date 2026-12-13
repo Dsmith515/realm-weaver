@@ -16,6 +16,7 @@ This is the record of Realm Weaver's visual identity and its settled design deci
 | Contrast rules | `src/frontend/src/theme/themeContrast.test.ts` (every theme) |
 | Page and navigation styles | `src/frontend/src/pages.css`, `src/frontend/src/nav.css` |
 | Logo, icon and halo | `docs/design/logo.md`, `src/frontend/public/brand/` |
+| Component kind icons | `src/frontend/src/assets/icons/kinds/`, drawn by `src/frontend/src/components/KindIcon.tsx` |
 | Display font | Cinzel bold, bundled in `src/frontend/src/main.tsx` (no font CDN) |
 | UI review and mockups (2026-12) | `docs/design/ui-review-2026-12/index.html` |
 
@@ -27,6 +28,7 @@ This is the record of Realm Weaver's visual identity and its settled design deci
 - **The Realms list** (approved 2026-12-10; [plan](docs/design/realms-list-plan.md)): cards in two columns that open wherever you click, with no arrow; realm names styled like every other link (below); Completed upper right in green, other tags lower right; the original's link beside the name; and the page scrolls with a sticky pager, on Realms only.
 - **Links** (approved 2026-12-11; replaces "realm names only"): every link, and every button that reads as one, is ivory (`--link`) and turns blue on hover and keyboard focus (`--link-hover`). On Parchment that's near black and dark blue. A link inside a sentence is also underlined at rest, so it doesn't pass for plain text. Navigation and links styled as buttons keep their own colours. **One exception:** a mirror's *Original realm* link stays amber (`--warn`), so it stands apart from the ivory realm name right beside it (approved 2026-12-11).
 - **Rarity and kind** (approved 2026-12-11): a coloured left **edge** always means the component's kind, and a coloured **dot** always means its rarity, with the rarity's word beside it. Player page cards show both. Ritual chips keep the edge and have no dot; a filled slot and the Components tables put the dot beside the rarity they already show. All five rarities have a colour, Common included.
+- **Kind icons** (approved 2026-12-13): each kind (Needle, Thread, Coating, Map, and Thimble for later) has one flat SVG icon in its kind colour, drawn with `KindIcon`. The maintainer chose the icons: they generated the sheets and Claude traced and cleaned up the picks. The icon is decoration, so something nearby always names the kind (a heading, a slot title or a chip's group). The icons appear on the Ritual slot titles, the Ritual chips and the Player page's group headings.
 - **GM and Player views** are a preview switch, not security (ADR 0012). The player map has no markers, seed or legend.
 - **Navigation:** the steady side rail and the Codex group (Milestone 8i and 8j; see the roadmap).
 - **The design review's direction is accepted and scheduled** (roadmap, Milestone 9 UI track):
