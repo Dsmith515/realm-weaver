@@ -709,6 +709,11 @@ select:not(:disabled) {
   --dot: var(--rarity-legendary);
 }
 
+/* A component's kind: its icon, then its word, kept on one line like a rarity. */
+.kind {
+  white-space: nowrap;
+}
+
 /* Player */
 .inventory-groups {
   display: grid;
@@ -1292,7 +1297,7 @@ select:not(:disabled) {
   padding: 0.5rem 1.25rem;
   background: var(--surface-2);
   border-block: 1px solid var(--border);
-  color: var(--accent-2-text);
+  color: var(--text-2);
   font-size: var(--fs-xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;

@@ -5,6 +5,7 @@ import { useArchiveComponent, useAssignComponent, useComponents, useDemoStatus, 
 import type { Component, PlayerCatalogView } from '../api/types'
 import { biomes, componentTypes, label, rarities } from '../api/types'
 import { FilterBar } from '../components/FilterBar'
+import { KindLabel } from '../components/KindLabel'
 import { Modal } from '../components/Modal'
 import { Pager } from '../components/Pager'
 import { PlayerSelect } from '../components/PlayerPicker'
@@ -185,7 +186,7 @@ export function ComponentsPage() {
                 )}
                 <MapRuleTags flags={c.map?.flags} mirrors={mirrors?.[c.id]} />
               </td>
-              <td>{label(c.type)}</td>
+              <td><KindLabel kind={c.type} /></td>
               <td><RarityDot rarity={c.rarity} /></td>
               <td>{c.rank}</td>
               <td className="muted">{describe(c)}</td>
