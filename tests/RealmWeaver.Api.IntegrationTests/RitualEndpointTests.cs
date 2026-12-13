@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 
 using RealmWeaver.Api.IntegrationTests.Infrastructure;
+using RealmWeaver.Generation.Naming;
 using RealmWeaver.Modules.Catalog.Contracts;
 using RealmWeaver.Modules.Realms.Contracts;
 using RealmWeaver.Modules.Rituals.Contracts;
@@ -233,7 +234,7 @@ public class RitualEndpointTests(RealmWeaverApiFactory factory)
     }
 
     [Fact]
-    public async Task A_new_map_is_named_after_its_components_and_records_its_recipe()
+    public async Task A_new_map_gets_a_generated_name_and_records_its_recipe()
     {
         using var client = factory.CreateClient();
         var player = await CreatePlayerWithAsync(client, MossgreenThread, BrigandsPitch);
@@ -241,7 +242,12 @@ public class RitualEndpointTests(RealmWeaverApiFactory factory)
         var result = await PerformOkAsync(client, SmallField(player.Id, coating: BrigandsPitch));
 
         var map = await client.GetJsonAsync<ComponentDto>($"/api/components/{result.MapId}");
-        Assert.Equal("Beginner's Mossgreen Brigand's Pitch Forest Field and Dungeon Map", map.Name);
+        // Mossgreen is a forest thread, and the forest has name words, so the name comes from the picker.
+        var recipe = map.Map?.Recipe;
+        Assert.NotNull(recipe);
+        var expected = RealmNamer.NameFor(map.Map!.Seed, recipe.Biome, recipe.Kind, recipe.MobTags);
+        Assert.NotNull(expected);
+        Assert.Equal(expected, map.Name);
         Assert.Equal(Generation.Model.RealmKind.FieldWithDungeon, map.Map?.Recipe?.Kind);
         Assert.Equal(1, map.Map?.Recipe?.FloorCount);
         Assert.NotNull(map.Map?.Threat);

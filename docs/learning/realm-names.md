@@ -2,7 +2,7 @@
 
 New realms will get names like "The Unquiet Vaults of Aldermere" instead of a list of their components. Claude builds the part that picks; **the words are yours**, and they set the world's voice. The plan is in [`realms-list-plan.md`](../design/realms-list-plan.md).
 
-Part 1 can be done now. Part 2 waits until Claude's name picker is merged.
+Part 1 is done. Part 2 can start once the name picker (Realms list piece 3) is merged.
 
 ## How a name is built
 Each kind of realm has four patterns. The full list, with the backlog for later, is in [`realm-names-design.md`](../design/realm-names-design.md). `[The]` means "The" is added 35% of the time.
@@ -72,14 +72,59 @@ Trim them the same way. Two more checks:
 **4. Save it** as `.local/realms-list/names.json` (that folder isn't committed). You're done until the picker is built.
 
 ## Part 2: add them to the app (after the picker merges)
-Claude's pull request will include the forest lists as the example, and will update this section with the exact file and the lines to copy. In short:
-1. Make a branch: `git switch main`, `git pull`, then `git switch -c realm-names`.
-2. Open the word-list file and copy the forest block for your next biome. Change the words.
-3. Run `dotnet test RealmWeaver.slnx`. The tests say if a word is in two lists, a list is missing or a name is too long.
-4. Repeat for the other biomes, then the mob types and the dungeon words.
-5. Run the app, weave a few realms, and see how they read.
+The picker is in `src/backend/RealmWeaver.Generation/Naming/`:
+- **`RealmNamer.cs`** builds a name: the patterns, the 35% "The", and which list each slot draws from. You don't need to change it.
+- **`RealmNameWords.cs`** holds the words, and it's your file. It already has the **forest** (places and lands), the **beast** and **neutral** flavours, and the shared **deep**, **essence** and **realm-flavour** words, all copied from your `names.json`.
+
+A biome with no words yet keeps the old name made from the components ("Beginner's Sandspun Beastward Wax Desert Field Map"). A mob type with no words uses the neutral flavours. So the app works at every step, and each biome you add starts getting new names straight away.
+
+The tests in `tests/RealmWeaver.Generation.Tests/RealmNameTests.cs` keep two lists, `BiomesStillToCome` and `MobTypesStillToCome`. Each time you add one, remove it from its list. If you forget, a test tells you.
+
+### 1. A branch
+```
+git switch main
+git pull
+git switch -c realm-names
+```
+
+### 2. A biome
+In `RealmNameWords.cs`, copy the forest block inside `Biomes` and paste it below, before the closing `};`:
+```csharp
+[Biome.Forest] = new(
+    PlaceStarts: ["Alder", "Ash", ...],
+    PlaceEnds: ["mere", "holt", ...],
+    Lands: ["Thicket", "Wildwood", ...]),
+```
+Change `Biome.Forest` to the next biome (`Biome.Plains`, `Biome.Desert` and so on) and swap in its words from `names.json`: `places.<biome>.starts`, `places.<biome>.ends` and `lands.<biome>`. Keep the trailing comma after `)`.
+
+Then in `RealmNameTests.cs`, remove that biome from `BiomesStillToCome`.
+
+A beginning and an ending that would put three letters in a row get a hyphen: "Moss" + "shade" makes "Moss-shade", and "Cypress" + "slough" makes "Cypress-slough". You don't need to avoid those pairs.
+
+**Heads-up for the desert:** "Dune" (a place start) and "Dunes" (a land) count as the same word, so the duplicate test fails until you drop one of them.
+
+### 3. Test it
+```
+dotnet test tests/RealmWeaver.Generation.Tests --filter RealmNameTests
+```
+What a failure means:
+- **"... clashes with a word in ..."**: one word is in two lists. Plurals and a final "y" count: Thorn and Thorny, Secret and Secrets. Keep it in the list where it reads best.
+- **"... can be N characters in ..., over 44"**: the longest words in some lists make a name too long. The message names the pattern and the biome, so shorten the longest word in one of the lists that pattern uses.
+- **"... has words now: remove it from ..."**: you added a list but didn't remove it from `BiomesStillToCome` or `MobTypesStillToCome`.
+
+### 4. The other biomes, then the mob types
+Repeat step 2 for each biome. Then add each mob type inside `Flavours`, like the `beast` line:
+```csharp
+["undead"] = ["Unquiet", "Hollow", ...],
+```
+Remove each one from `MobTypesStillToCome` as you go. The `_reserve` words in `names.json` (celestial, infernal) stay out until those monsters exist (#118).
+
+Run the full suite at the end: `dotnet test RealmWeaver.slnx` (Docker must be running).
+
+### 5. Read some names
+Run the app, weave a few realms in different biomes, and read the names aloud. Only new maps get the new names: an existing map keeps its name, because a name is chosen once and saved.
 
 **Done when:**
-- [ ] All eight biomes and all eleven mob types have lists, plus the neutral, dungeon, essence and realm-flavour words.
+- [ ] All eight biomes and all eleven mob types have lists, and `BiomesStillToCome` and `MobTypesStillToCome` are empty.
 - [ ] The tests pass.
 - [ ] You've woven at least five realms and would say every name at your table.
