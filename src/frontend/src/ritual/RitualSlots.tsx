@@ -1,7 +1,8 @@
 import { useDraggable, useDroppable } from '@dnd-kit/core'
 import type { Component, InventoryItem, RitualPreview, RitualSlot } from '../api/types'
 import { label } from '../api/types'
-import { sourceLabel, slotPreview } from './slots'
+import { RarityDot } from '../components/RarityDot'
+import { slotPreview, sourceLabel } from './slots'
 
 interface SlotCardProps {
   slot: RitualSlot
@@ -37,7 +38,7 @@ export function SlotCard({ slot, preview, chosen, mismatched, draggingType, onCl
         <div className="slot__content">
           <strong>{filled.component.name}</strong>
           <span className="slot__meta">
-            {label(filled.component.rarity)} · you have {filled.ownedQuantity}
+            <RarityDot rarity={filled.component.rarity} /> · you have {filled.ownedQuantity}
           </span>
           {source && <span className="badge">{source}</span>}
           {mismatched && <span className="badge badge--warn">Mismatch</span>}

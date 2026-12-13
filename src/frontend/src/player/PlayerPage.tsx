@@ -4,6 +4,7 @@ import { useInventory, usePlayer } from '../api/queries'
 import { label } from '../api/types'
 import componentsIcon from '../assets/icons/components.svg'
 import { describe } from '../catalog/describe'
+import { RarityDot } from '../components/RarityDot'
 import { NavIcon } from '../nav/NavMenu'
 import { groupByType } from '../ritual/slots'
 import { AttunementCard } from './AttunementCard'
@@ -54,14 +55,17 @@ function Inventory({ playerId }: { playerId: string }) {
           ) : (
             <ul className="item-grid">
               {group.items.map((item) => (
-                <li key={item.component.id} className={`item item--${item.component.rarity}`}>
+                <li key={item.component.id} className={`item item--${item.component.type}`}>
                   <button type="button" className="item__open" onClick={() => setOpenId(item.component.id)} aria-label={`Open ${item.component.name}`}>
                     <strong>{item.component.name}</strong>
                   </button>
                   <span className="item__qty" aria-label={`Quantity ${item.quantity}`}>
                     ×{item.quantity}
                   </span>
-                  <span className="muted">{describe(item.component)}</span>
+                  <span className="item__meta muted">
+                    <RarityDot rarity={item.component.rarity} />
+                    <span>{describe(item.component)}</span>
+                  </span>
                   {item.notes && <span className="item__notes">{item.notes}</span>}
                   {item.component.isArchived && <span className="badge">Retired</span>}
                 </li>

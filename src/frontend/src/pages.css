@@ -673,6 +673,42 @@ select:not(:disabled) {
   color: var(--muted);
 }
 
+/* A rarity (RarityDot.tsx): a dot in the rarity's colour, then its word. */
+.rarity {
+  display: inline;
+  white-space: nowrap;
+}
+
+.rarity__dot {
+  display: inline-block;
+  vertical-align: 0.05em;
+  margin-right: 0.35rem;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--dot);
+}
+
+.rarity--common {
+  --dot: var(--rarity-common);
+}
+
+.rarity--uncommon {
+  --dot: var(--rarity-uncommon);
+}
+
+.rarity--rare {
+  --dot: var(--rarity-rare);
+}
+
+.rarity--epic {
+  --dot: var(--rarity-epic);
+}
+
+.rarity--legendary {
+  --dot: var(--rarity-legendary);
+}
+
 /* Player */
 .inventory-groups {
   display: grid;
@@ -754,20 +790,26 @@ select:not(:disabled) {
   padding-left: 1.2rem;
 }
 
-.item--uncommon {
-  border-left-color: var(--rarity-uncommon);
+.item--needle {
+  border-left-color: var(--kind-needle);
 }
 
-.item--rare {
-  border-left-color: var(--rarity-rare);
+.item--thread {
+  border-left-color: var(--kind-thread);
 }
 
-.item--epic {
-  border-left-color: var(--rarity-epic);
+.item--coating {
+  border-left-color: var(--kind-coating);
 }
 
-.item--legendary {
-  border-left-color: var(--rarity-legendary);
+.item--map {
+  border-left-color: var(--kind-map);
+}
+
+.item__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.6rem;
 }
 
 /* Tables and filters */

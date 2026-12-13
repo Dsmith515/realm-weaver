@@ -7,8 +7,9 @@ import { biomes, componentTypes, label, rarities } from '../api/types'
 import { FilterBar } from '../components/FilterBar'
 import { Modal } from '../components/Modal'
 import { Pager } from '../components/Pager'
-import { ScrollRegion } from '../components/ScrollRegion'
 import { PlayerSelect } from '../components/PlayerPicker'
+import { RarityDot } from '../components/RarityDot'
+import { ScrollRegion } from '../components/ScrollRegion'
 import { MapDetailsView } from '../maps/MapDetailsView'
 import { MapRuleTags } from '../maps/MapRuleTags'
 import { ComponentForm } from './ComponentForm'
@@ -185,7 +186,7 @@ export function ComponentsPage() {
                 <MapRuleTags flags={c.map?.flags} mirrors={mirrors?.[c.id]} />
               </td>
               <td>{label(c.type)}</td>
-              <td>{label(c.rarity)}</td>
+              <td><RarityDot rarity={c.rarity} /></td>
               <td>{c.rank}</td>
               <td className="muted">{describe(c)}</td>
               <td>{c.isPlayerAssignable ? 'Yes' : 'No'}</td>
