@@ -5,16 +5,21 @@ New realms will get names like "The Unquiet Vaults of Aldermere" instead of a li
 Part 1 can be done now. Part 2 waits until Claude's name picker is merged.
 
 ## How a name is built
-| Realm | Pattern | Example |
+Each kind of realm has four patterns. The full list, with the backlog for later, is in [`realm-names-design.md`](../design/realm-names-design.md). `[The]` means "The" is added 35% of the time.
+
+| Realm | Patterns | Examples |
 |---|---|---|
-| Field | The {Flavour} {Land} | The Howling Steppe |
-| Dungeon | The {Flavour} {Deep} of {Place} | The Unquiet Vaults of Aldermere |
-| Field and dungeon | {Place} and the {Flavour} {Deep} | Reedholt and the Gnawed Stair |
+| Field | {Place} {Land} · [The] {Flavour} {Land} · {Place}, {Land} of {Essence} · {RealmFlavour} {Flavour} {Land} | Larkmead Downs · Howling Steppe · Heronmire, Morass of Secrets · Knotted Howling Steppe |
+| Dungeon | [The] {Flavour} {Deep} of {Place} · {Place} {Deep} · [The] {Flavour} {Deep} of {Essence} · {RealmFlavour} {Flavour} {Deep} | The Unquiet Vaults of Aldermere · Aldermere Vaults · Dreaming Tunnels of Reverie · Severed Unquiet Vaults |
+| Field and dungeon | {Place} and the {Flavour} {Deep} · {Flavour} {Deep} Beneath {Place} · {Place} and the {Deep} of {Essence} · {RealmFlavour} {Flavour} {Land} | Reedholt and the Gnawed Stair · Gnawed Stair Beneath Reedfen · Reedfen and the Halls of Silence · Frayed Wailing Moorland |
 
 - **Place** is a beginning and an ending from the realm's biome (Alder + mere).
 - **Land** comes from the biome too.
-- **Flavour** comes from the coating's mob types.
+- **Flavour** comes from one of the coating's mob types, or the neutral words.
 - **Deep** is any dungeon word.
+- **Essence** is one shared pool of mysterious words (Echoes, Secrets, Silence). No peaceful ones: a realm "of Fortune" might hold none.
+- **RealmFlavour** is one shared pool of weaving words (Frayed, Knotted, Spun). They're only for flavour, and never mean anything in the rules.
+- The three-word patterns with a RealmFlavour are a nod to .hack's keywords. The needle is the "server", so it isn't a word in the name.
 
 The realm's seed picks the words, so the same seed always gives the same name.
 
@@ -56,6 +61,14 @@ Then, after the JSON, list 20 sample names so I can judge the tone.
 - [ ] A flavour word works in front of every land and deep word ("The Howling Vaults" is fine; "The Vaulted Vaults" isn't).
 - [ ] Nothing you recognise from a game, book or film. Search for any you're unsure of.
 
+**Since this guide was written** (2026-12-11), two more lists joined the four above:
+- about 12 essences, the mysterious words only
+- about 16 realm flavours
+
+Trim them the same way. Two more checks:
+- [ ] Every essence works after "of" with any flavour in front ("Wailing Thicket of Sorrow", not "Stalking Badlands of Tranquility").
+- [ ] Inflections count as duplicates too: Thorn and Thorny can't both stay.
+
 **4. Save it** as `.local/realms-list/names.json` (that folder isn't committed). You're done until the picker is built.
 
 ## Part 2: add them to the app (after the picker merges)
@@ -67,6 +80,6 @@ Claude's pull request will include the forest lists as the example, and will upd
 5. Run the app, weave a few realms, and see how they read.
 
 **Done when:**
-- [ ] All eight biomes and all eleven mob types have lists, plus neutral and dungeon words.
+- [ ] All eight biomes and all eleven mob types have lists, plus the neutral, dungeon, essence and realm-flavour words.
 - [ ] The tests pass.
 - [ ] You've woven at least five realms and would say every name at your table.

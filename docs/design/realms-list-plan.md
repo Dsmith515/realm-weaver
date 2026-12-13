@@ -31,12 +31,18 @@ Not taken from the critiques: softer filter borders (it undoes UI-1 and drops be
 Pieces 1–7 land before the public launch. D3 doesn't depend on them, so it can go in between. Pieces 3–4 and 6–7 are one pull request each.
 
 ## Piece 3: the name picker (Claude)
+The patterns, pools and rules are in [`realm-names-design.md`](realm-names-design.md) (decided 2026-12-11).
 - A pure function in `RealmWeaver.Generation`, drawing from its own `Fork("name")` stream (ADR 0002). The same seed and inputs always give the same name.
 - Inputs: seed, biome, kind, and the recipe's **mob tags**. Not the coating's name, so a coating the GM invents works too. A tag with no list uses the neutral words.
 - The name is chosen once, when the map is created, and saved as it is today (`RitualService.MapNameFor` is what it replaces). So editing the lists later never renames an existing map.
 - It isn't part of `RealmDocument`, so `GeneratorLimits.Version` stays. If review finds it has to be, it bumps.
 - Two maps can get the same name by chance. That's fine: the components line and the seed tell them apart.
-- Tests: the same seed gives the same name; every combination fits the 100-character limit; no word is in two lists; every biome has a list.
+- Tests:
+  - the same seed gives the same name
+  - every pattern's longest possible name is 44 characters or fewer
+  - no word, or form of a word, is in two lists
+  - every biome and mob type has a list
+  - in 1,000 names, no more than 1 in 6 starts with "The"
 
 ## Piece 6: the markup (Claude)
 - A new `.realm-card` class family, with a *Realm cards* comment at the end of `pages.css` for the CSS to go under, so the old `.realm-list` rules can't interfere. The contract is in the CSS guide.
@@ -50,7 +56,7 @@ Pieces 1–7 land before the public launch. D3 doesn't depend on them, so it can
 The map is drawn fresh on every request, and the demo runs 4 exports at once with 16 waiting, so a page of 25 could see some refused. They need small saved images first, and must use the **player view**, so a thumbnail never gives away markers.
 
 ## Known limits
-- **Renaming.** A GM can rename a map on the Components page, but realms already woven keep the old name (ADR 0006). The maintainer wants realms to be renamable too (2026-12-10). How waits for the realm and map discussion before 9b (#82, #84, #48), not for this plan.
+- **Renaming.** A GM can rename a map on the Components page, but realms already woven keep the old name (ADR 0006). Decided 2026-12-11: the name belongs to the map, and a rename will show on every realm from it, with the generated name kept for reset. It's built after this plan, and amends ADR 0006 then. See [`realm-names-design.md`](realm-names-design.md), *Renaming*.
 
 ## For Codex: what to check
 1. The whole-card link: is anything inside the card hard to reach with a mouse, keyboard or screen reader?
