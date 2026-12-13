@@ -5,10 +5,11 @@ import type { PlayerCatalogItem } from '../api/types'
 import { biomes, componentTypes, label, rarities } from '../api/types'
 import { FilterBar } from '../components/FilterBar'
 import { Pager } from '../components/Pager'
+import { RarityDot } from '../components/RarityDot'
 import { ScrollRegion } from '../components/ScrollRegion'
 import { MapRuleTags } from '../maps/MapRuleTags'
-import { mobTypes } from './describe'
 import { usePlayerSelection } from '../player/playerContext'
+import { mobTypes } from './describe'
 
 const pageSize = 50
 
@@ -119,7 +120,7 @@ export function PlayerComponentsPage() {
                       <MapRuleTags flags={c.map?.flags} mirrors={mirrors?.[c.id]} />
                     </td>
                     <td>{label(c.type)}</td>
-                    <td>{label(c.rarity)}</td>
+                    <td><RarityDot rarity={c.rarity} /></td>
                     <td>{c.rank}</td>
                     <td className="muted">{describeForPlayer(c)}</td>
                   </tr>

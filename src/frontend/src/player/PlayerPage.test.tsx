@@ -76,6 +76,17 @@ describe('Player page', () => {
     )
   })
 
+  it('shows an item’s rarity as a word and its kind on the edge', async () => {
+    const epicMoss = { ...moss, rarity: 'epic' as const }
+    fakeApi(routes(true, { 'GET /api/players/:id/inventory': inventory.map((i) => (i.component.id === moss.id ? owned(epicMoss, 3) : i)) }))
+    renderApp('/player')
+
+    const threads = await screen.findByRole('region', { name: 'Threads' })
+    const card = within(threads).getByRole('button', { name: `Open ${moss.name}` }).closest('li')!
+    expect(within(card).getByText('Epic')).toBeInTheDocument()
+    expect(card).toHaveClass('item--thread')
+  })
+
   it('groups the inventory by type with total quantities', async () => {
     fakeApi(routes(true))
     renderApp('/player')
