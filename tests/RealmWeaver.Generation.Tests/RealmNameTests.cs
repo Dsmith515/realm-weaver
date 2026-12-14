@@ -12,11 +12,11 @@ public class RealmNameTests
 {
     /// <summary>Biomes whose words aren't in RealmNameWords yet. Their maps keep the old name made from the components.</summary>
     private static readonly Biome[] BiomesStillToCome =
-        [Biome.Plains, Biome.Desert, Biome.Tundra, Biome.Swamp, Biome.Volcanic, Biome.Mountains, Biome.Coast];
+        [];
 
     /// <summary>Mob types whose flavour words aren't in RealmNameWords yet. Until then they use the neutral words.</summary>
     private static readonly string[] MobTypesStillToCome =
-        ["bandit", "construct", "dragonkin", "elemental", "fey", "goblinoid", "humanoid", "insect", "plant", "undead"];
+        [];
 
     private static readonly RealmKind[] Kinds = Enum.GetValues<RealmKind>();
 
@@ -37,10 +37,13 @@ public class RealmNameTests
     [Fact]
     public void Different_seeds_give_varied_names()
     {
-        foreach (var kind in Kinds)
+        foreach (var (biome, _) in RealmNameWords.Biomes)
         {
-            var names = Enumerable.Range(0, 100).Select(seed => RealmNamer.NameFor((ulong)seed, Biome.Forest, kind, ["beast"])).ToHashSet();
-            Assert.True(names.Count >= 90, $"{kind}: only {names.Count} different names from 100 seeds.");
+            foreach (var kind in Kinds)
+            {
+                var names = Enumerable.Range(0, 100).Select(seed => RealmNamer.NameFor((ulong)seed, biome, kind, ["beast"])).ToHashSet();
+                Assert.True(names.Count >= 90, $"{biome} {kind}: only {names.Count} different names from 100 seeds.");
+            }
         }
     }
 
@@ -187,12 +190,14 @@ public class RealmNameTests
     [Fact]
     public void Names_use_the_words_for_their_biome_and_mob_type()
     {
-        var forest = RealmNameWords.Biomes[Biome.Forest];
-        var names = Enumerable.Range(0, 300).Select(seed => RealmNamer.NameFor((ulong)seed, Biome.Forest, RealmKind.Field, ["beast"])!).ToList();
+        foreach (var (biome, words) in RealmNameWords.Biomes)
+        {
+            var names = Enumerable.Range(0, 300).Select(seed => RealmNamer.NameFor((ulong)seed, biome, RealmKind.Field, ["beast"])!).ToList();
 
-        Assert.All(names, name => Assert.Contains(forest.Lands, land => name.Contains(land, StringComparison.Ordinal)));
-        Assert.Contains(names, name => RealmNameWords.Flavours["beast"].Any(word => name.Contains(word, StringComparison.Ordinal)));
-        Assert.DoesNotContain(names, name => RealmNameWords.Flavours[RealmNameWords.Neutral].Any(word => name.Contains(word, StringComparison.Ordinal)));
+            Assert.All(names, name => Assert.Contains(words.Lands, land => name.Contains(land, StringComparison.Ordinal)));
+            Assert.Contains(names, name => RealmNameWords.Flavours["beast"].Any(word => name.Contains(word, StringComparison.Ordinal)));
+            Assert.DoesNotContain(names, name => RealmNameWords.Flavours[RealmNameWords.Neutral].Any(word => name.Contains(word, StringComparison.Ordinal)));
+        }
     }
 
     private static IEnumerable<(string List, string Word)> AllWords()

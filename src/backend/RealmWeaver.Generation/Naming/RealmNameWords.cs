@@ -25,16 +25,54 @@ public static class RealmNameWords
     /// <summary>Places and lands, by the thread's biome.</summary>
     public static IReadOnlyDictionary<Biome, BiomeWords> Biomes { get; } = new Dictionary<Biome, BiomeWords>
     {
+        [Biome.Coast] = new(
+            PlaceStarts: ["Tide", "Brine", "Foam", "Gull", "Tern", "Shell", "Pearl", "Coral", "Kelp", "Beacon", "Seal", "Dory", "Spray", "Shoal", "Storm", "Whelk"],
+            PlaceEnds: ["bay", "cove", "port", "mouth", "shore", "strand", "sound", "quay", "hook"],
+            Lands: ["Beaches", "Headlands", "Estuary", "Deltas", "Reef", "Sandbars", "Shallows", "Tidelands"]),
+        [Biome.Desert] = new(
+            PlaceStarts: ["Saffron", "Copper", "Ochre", "Amber", "Sun", "Mirage", "Jackal", "Cactus", "Thorn", "Acacia", "Scarab", "Date", "Sable", "Sirocco", "Dust"],
+            PlaceEnds: ["well", "spring", "reach", "rest", "gate", "watch", "span", "rim", "post", "haven"],
+            Lands: ["Dunes", "Wastes", "Badlands", "Salt Pans", "Expanse", "Barrens", "Drylands", "Sand Sea"]),
         [Biome.Forest] = new(
             PlaceStarts: ["Alder", "Ash", "Birch", "Cedar", "Elm", "Hazel", "Linden", "Rowan", "Willow", "Beech", "Yew", "Maple", "Aspen", "Fern", "Moss", "Oak"],
             PlaceEnds: ["mere", "holt", "wood", "grove", "glade", "copse", "bower", "dell", "shade", "brake"],
             Lands: ["Thicket", "Wildwood", "Timberland", "Canopy", "Underbrush", "Glens", "Woodlands", "Forest"]),
+        [Biome.Mountains] = new(
+            PlaceStarts: ["Granite", "Slate", "Shale", "Mica", "Flint", "Jasper", "Agate", "Iron", "Eagle", "Hawk", "Ibex", "Pine", "Spruce", "Stone", "Cloud", "Garnet"],
+            PlaceEnds: ["peak", "horn", "crest", "spire", "pass", "wall", "shelf", "tor", "knoll", "ridge"],
+            Lands: ["Highlands", "Range", "Massif", "Gorges", "Foothills", "Escarpment", "Summits", "Cliffs"]),
+        [Biome.Plains] = new(
+            PlaceStarts: ["Lark", "Barley", "Brome", "Sorrel", "Clover", "Fallow", "Oat", "Hare", "Sundown", "Golden", "Rye", "Plover", "Tansy", "Hay", "Wheat", "Kestrel"],
+            PlaceEnds: ["mead", "lea", "field", "dale", "croft", "wick", "stead", "fold", "vale", "heath"],
+            Lands: ["Downs", "Steppe", "Grassland", "Prairie", "Pastures", "Meadows", "Uplands", "Heathland"]),
+        [Biome.Swamp] = new(
+            PlaceStarts: ["Reed", "Rush", "Sedge", "Mallow", "Cattail", "Bracken", "Peat", "Silt", "Mud", "Heron", "Crane", "Otter", "Eel", "Newt", "Cypress"],
+            PlaceEnds: ["pool", "water", "mire", "wash", "slough", "brook", "fen", "marsh", "bend"],
+            Lands: ["Wetlands", "Bayou", "Bogs", "Swampland", "Morass", "Quagmire", "Backwaters", "Floodplain"]),
+        [Biome.Tundra] = new(
+            PlaceStarts: ["Frost", "Rime", "Snow", "Ice", "Sleet", "Drift", "Pale", "White", "Hoar", "Hail", "Lichen", "Stoat", "Ermine", "Caribou", "North", "Silver"],
+            PlaceEnds: ["fell", "hold", "mark", "run", "ward", "ledge", "cairn"],
+            Lands: ["Tundra", "Icefields", "Snowfields", "Moorland", "Glacier", "Boulder Fields"]),
+        [Biome.Volcanic] = new(
+            PlaceStarts: ["Ember", "Cinder", "Scoria", "Basalt", "Flare", "Pyre", "Brim", "Soot", "Sulfur", "Fume", "Coal", "Smelt", "Brand", "Magma", "Pumice", "Char"],
+            PlaceEnds: ["forge", "vent", "kiln", "crag", "hearth", "scar", "cleft", "tooth", "wake", "rock"],
+            Lands: ["Caldera", "Lava Beds", "Crater", "Fumaroles", "Scablands", "Burnt Flats"]),
     };
 
     /// <summary>Flavour words, by the coating's mob type (lowercase, as the coating tags them).</summary>
     public static IReadOnlyDictionary<string, IReadOnlyList<string>> Flavours { get; } = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
     {
+        ["bandit"] = ["Lawless", "Ransacked", "Hidden", "Plundered", "Stolen", "Ambushed", "Masked", "Looted", "Waylaid", "Cutthroat", "Unmarked", "Raided", "Notorious", "Seized", "Nameless", "Ruthless", "Despoiled", "Pilfered"],
         ["beast"] = ["Howling", "Prowling", "Gnashing", "Feral", "Stalking", "Ravenous", "Snarling", "Rending", "Clawed", "Untamed", "Hungry", "Frenzied", "Roused", "Predatory", "Fierce", "Watchful", "Furtive"],
+        ["construct"] = ["Clockwork", "Riveted", "Polished", "Engraved", "Forged", "Machined", "Tireless", "Jointed", "Hammered", "Animated", "Inlaid", "Bolted", "Perfected", "Artful", "Awakened", "Carved", "Unyielding", "Etched", "Calibrated"],
+        ["dragonkin"] = ["Scaled", "Smoking", "Scorched", "Gilded", "Majestic", "Imperial", "Taloned", "Coiled", "Blazing", "Crowned", "Singed", "Jeweled", "Regal", "Burnished", "Exalted", "Venerable", "Resplendent", "Coveted", "Glorious"],
+        ["elemental"] = ["Surging", "Crackling", "Roiling", "Shifting", "Searing", "Frigid", "Charged", "Seething", "Whirling", "Trembling", "Churning", "Scalding", "Radiant", "Volatile", "Primal", "Tempestuous", "Kindled", "Quaking", "Thundering", "Rippling"],
+        ["fey"] = ["Gleaming", "Wistful", "Bewitched", "Enchanted", "Whimsical", "Dappled", "Luminous", "Twilit", "Dancing", "Mirthful", "Wayward", "Wondrous", "Ethereal", "Elusive", "Fleeting", "Moonlit", "Starbound"],
+        ["goblinoid"] = ["Gnawed", "Crooked", "Cackling", "Scrappy", "Jumbled", "Notched", "Snared", "Ragged", "Scavenged", "Bickering", "Riddled", "Skulking", "Makeshift", "Muddled", "Pockmarked", "Crafty", "Tattered", "Battered", "Jagged", "Lopsided"],
+        ["humanoid"] = ["Guarded", "Fortified", "Occupied", "Patrolled", "Warring", "Claimed", "Besieged", "Defended", "Exiled", "Divided", "Sovereign", "Resolute", "Unbroken"],
+        ["insect"] = ["Buzzing", "Chirring", "Swarming", "Clicking", "Crawling", "Molting", "Winged", "Stinging", "Burrowed", "Humming", "Bristled", "Infested", "Hatching", "Nestbound", "Teeming", "Chitinous", "Serrated", "Honeyed", "Cocooned"],
+        ["plant"] = ["Rootbound", "Twining", "Verdant", "Tangled", "Budding", "Blooming", "Overgrown", "Creeping", "Trailing", "Flowering", "Fragrant", "Fertile", "Sprouting", "Abundant", "Flourishing"],
+        ["undead"] = ["Unquiet", "Hollow", "Rattling", "Deathless", "Restless", "Pallid", "Shrouded", "Wailing", "Bleached", "Waning", "Vacant", "Withered", "Haunted", "Grim", "Abandoned", "Cursed", "Spectral", "Ghastly", "Entombed"],
         [Neutral] = ["Silent", "Broken", "Lost", "Sunken", "Ancient", "Windswept", "Weathered", "Lonely", "Shattered", "Faded", "Timeless", "Distant", "Veiled", "Remote", "Boundless", "Still", "Uncharted", "Secluded", "Forsaken", "Forgotten"],
     };
 
