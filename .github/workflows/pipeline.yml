@@ -14,7 +14,7 @@ name: Pipeline
 # Each job gets only the permissions it needs. A guide: docs/learning/github-actions.md.
 on:
   push:
-    branches: [main, d3-pipeline] # TEMPORARY: tests the main-branch path before merging; remove before merge
+    branches: [main]
     tags: ['v*.*.*']
   pull_request:
   workflow_dispatch:
