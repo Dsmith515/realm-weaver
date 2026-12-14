@@ -136,3 +136,8 @@ Approved by the maintainer, who upgraded the account on 2026-12-05 after free A1
 - **Only staging is backed up.** The demo's data is wiped every night by design (ADR 0015), and a visitor who wants to keep a map exports it. Backing it up kept visitors' notes for up to 14 days after the reset the banner promises, in R2 and on the VM (a security review finding, RW-06).
 - **The backup path is still tested:** staging's nightly dump goes through the same script, bucket and restore steps. Dumps already in R2 expire under the 14-day lifecycle rule; the 7-day lock means they can't be deleted sooner.
 - **The backup service writes with `UMask=0077`,** so dumps on the VM are readable by root alone (RW-07).
+
+### 2026-12-14: how D3 builds the pipeline
+- **The end-to-end tests join the pipeline too.** `ci.yml`, `e2e.yml` and `release.yml` become one `pipeline.yml`: tests → images → e2e → publish (→ `deploy-staging`, next in D3).
+- **Images are pushed by digest before they're tagged.** The images job builds each image once, for both platforms, pushes it with no tag and scans both platforms of that digest. The e2e job runs that digest, and only then does the publish job tag it (`edge`, `sha-*`, version tags). Tagging copies the manifest, so the digest stays the one that was tested; the job checks this. A digest that fails a later stage stays in GHCR, untagged and never deployed (#102).
+- **No branch protection checks needed changing:** the repository's ruleset blocks deletion and force pushes only, with no required checks.

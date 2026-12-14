@@ -29,7 +29,7 @@ Decisions made:
 /src/frontend/                  Vite + React + TS
   e2e/                          Playwright
 /docker-compose.yml             postgres (+ api + web in a "full" profile)
-/.github/workflows/             ci.yml, e2e.yml, release.yml
+/.github/workflows/             pipeline.yml (tests → images → e2e → publish), codeql.yml
 /docs/adr/                      short architecture decision records (good portfolio signal)
 AGENTS.md                       project conventions for any AI agent (CLAUDE.md just imports it)
 ```

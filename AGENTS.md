@@ -9,10 +9,10 @@ This file is the single source of agent instructions for every tool (Codex reads
 - Run API: `dotnet run --project src/backend/RealmWeaver.Api` (http://localhost:5080; API reference at /scalar in Development)
 - Run everything locally: `dotnet run --project src/backend/RealmWeaver.AppHost` (Postgres, API, Vite and the Aspire dashboard at http://localhost:15080; its own Postgres volume). Hosts call `AddServiceDefaults()` and `MapDefaultEndpoints()` from `RealmWeaver.ServiceDefaults`; name new `ActivitySource`s and `Meter`s `RealmWeaver.<Area>` and they're exported automatically.
 - Frontend (in `src/frontend`): `npm run dev`, `npm run lint`, `npm test`, `npm run build`
-- E2E (in `src/frontend`): start the full stack, then `npm run e2e` (Playwright, specs in `e2e/`). Tests create their own player instead of relying on seeded data. CI runs them in `e2e.yml`.
+- E2E (in `src/frontend`): start the full stack, then `npm run e2e` (Playwright, specs in `e2e/`). Tests create their own player instead of relying on seeded data. CI runs them in `pipeline.yml`, against the exact images it publishes.
 - API contract: after changing an endpoint or DTO, run `UPDATE_OPENAPI=1 dotnet test --filter OpenApiContractTests`, then `npm run api:types` in `src/frontend`, and commit both generated files. CI checks both.
 - Full stack in containers: `docker compose --profile full up -d --build` (web at http://localhost:8080; the API runs in Production, so no /scalar). Images: `src/backend/RealmWeaver.Api/Dockerfile` (context: repo root) and `src/frontend/Dockerfile`.
-- Release: `release.yml` pushes both images to GHCR on main (`edge`, `sha-*`) and on `v*.*.*` tags (`1.2.3`, `1.2`, `latest`). On PRs that touch a Dockerfile or the workflow, it only builds.
+- CI and release: one workflow, `pipeline.yml` (ADR 0014): tests → images (pushed by digest, untagged, then scanned) → e2e on those digests → publish, which tags them on main (`edge`, `sha-*`) and on `v*.*.*` tags (`1.2.3`, `1.2`, `latest`). On PRs it tests and builds without pushing. Actions are pinned by commit SHA with the version in a comment.
 - Database: `docker compose up -d` (Postgres 17, user/pass/db `realmweaver`, local only). The API migrates and seeds on startup.
 - New migration (per module): `dotnet tool restore`, then `dotnet ef migrations add <Name> --context <Module>DbContext --project src/backend/RealmWeaver.Modules.<Module> --startup-project src/backend/RealmWeaver.Api -o Persistence/Migrations`
 - API integration tests use Testcontainers, so Docker must be running for `dotnet test`.
