@@ -243,7 +243,9 @@ What's in the repo:
 Each environment's folder now holds the compose file of the release it runs (`/srv/realm-weaver/<env>/compose.yml`), so a newer `compose.demo.yml` on `main` never meets an older demo image. The `demo` and `staging` shortcuts and the nightly reset use that file. The reset and `deploy.sh` share a lock, so they never overlap.
 
 #### Setting up D3
-**Before you start:** this PR isn't merged yet (merging it deploys to staging, which needs everything below). You're signed in to the Tailscale admin console and to GitHub as the repository's admin. Nothing here costs money: Tailscale's Personal plan includes tags, Tailscale SSH and workload identity federation, and GitHub environments are free on public repositories.
+Done once, on 2026-12-15 ([D3 results](#d3-results)); kept for rebuilding the VM, the tailnet or the repository's settings.
+
+**Before you start:** if you're rebuilding, don't merge to `main` until step 4 is done: every push to `main` deploys staging, and that needs everything below. You're signed in to the Tailscale admin console and to GitHub as the repository's admin. Nothing here costs money: Tailscale's Personal plan includes tags, Tailscale SSH and workload identity federation, and GitHub environments are free on public repositories.
 
 1. **Tailscale: the `tag:ci` tag and its rules.** In the admin console, **Access controls**, *add* these entries to the policy file. Don't replace the policy: keep your own `tag:server`, grant and `check` rule.
    ```json
@@ -265,11 +267,13 @@ Each environment's folder now holds the compose file of the release it runs (`/s
    ```
    `tag:ci` reaches only port 22 on the VM, and logs in only as `deploy`. The rule is `accept`, not `check`: a pipeline can't open a browser. The `tests` block makes Tailscale refuse to save a policy that would let `tag:ci` reach the web ports. **Check:** the policy saves without errors.
 2. **Tailscale: two trust credentials,** one per GitHub environment, so a job can only get on the tailnet from `staging` or `demo`. Go to **Settings → Trust credentials → Credential → OpenID Connect**, with issuer **GitHub Actions**, then:
-   - Subject `repo:Dsmith515/realm-weaver:environment:staging`;
+   - Subject `repo:Dsmith515@7904217/realm-weaver@1454394946:environment:staging`;
    - Scope **Auth Keys: Write**, tag `tag:ci`;
    - **Generate**, and keep the **Client ID** and **Audience** open for step 3. They aren't secrets.
 
-   Repeat with subject `repo:Dsmith515/realm-weaver:environment:demo`. The subjects are exact on purpose. A wildcard such as `environment:*` would also trust an environment that a branch's workflow makes up.
+   Repeat with subject `repo:Dsmith515@7904217/realm-weaver@1454394946:environment:demo`. The subjects are exact on purpose. A wildcard such as `environment:*` would also trust an environment that a branch's workflow makes up.
+
+   The numbers are the account's and the repository's GitHub IDs. This repository uses GitHub's *immutable* OIDC subjects, so the token's subject carries them. If the account or the repository were ever deleted and the name taken again, the new one would have different IDs, so it couldn't use these credentials. To read the prefix for another repository: `gh api repos/<owner>/<repo>/actions/oidc/customization/sub --jq .sub_claim_prefix`. A subject without the IDs is refused with *token exchange failed with status 403* (that happened on the first deploy: see [D3 results](#d3-results)).
 3. **GitHub: the environments.** Go to **Settings → Environments**.
    - **New environment** `staging`:
      - **Deployment branches and tags** → *Selected branches and tags* → add `main`.
@@ -289,14 +293,17 @@ Each environment's folder now holds the compose file of the release it runs (`/s
    source ~/.bash_aliases && alias demo staging
    ```
    **Check:** both aliases name `/srv/realm-weaver/<env>/compose.yml`. `demo ps` and `staging ps` show the same containers as before, all still running.
-5. **Merge this PR.** Its pipeline run ends with *Deploy to staging*. **Check:**
+5. **Deploy staging.** The first time, this was merging #127. On a rebuild, push to `main` or run **Actions → Pipeline → Run workflow** on `main`. The run ends with *Deploy to staging*. **Check:**
    - the job is green;
    - its summary names the merge commit;
    - `cat /srv/realm-weaver/staging/deployed.env` on the VM shows the same digests;
    - staging works in the browser.
-6. **The VM: reinstall the reset script** (as `ubuntu`), so the nightly reset uses the pinned file and the lock. Do it before the next 09:00 UTC:
+6. **The VM: reinstall the reset script,** so the nightly reset uses the pinned file and the lock. Do it before the next 09:00 UTC. First, as `deploy`:
    ```bash
-   sudo git -C /srv/realm-weaver/repo pull   # or as deploy: git -C /srv/realm-weaver/repo pull
+   git -C /srv/realm-weaver/repo pull
+   ```
+   Then, as `ubuntu` (a separate login from your PC, `tailscale ssh ubuntu@realm-weaver-vm`):
+   ```bash
    sudo install -m 755 /srv/realm-weaver/repo/deploy/demo-reset/realm-weaver-reset.sh /usr/local/bin/
    ```
    **Check:** `grep compose_file= /usr/local/bin/realm-weaver-reset.sh` shows `$root/$project/compose.yml`.
@@ -316,13 +323,27 @@ Each environment's folder now holds the compose file of the release it runs (`/s
 
    Locally, `deploy.sh` was also tested with a release that added a migration (the database was reset, then the old release came back), with a deploy that timed out, and with bad input (see the D3 PR).
 
-Record the results here (`#### D3 results`) and tick the checklist item.
+#### D3 results
+**Setup and the first deploy (2026-12-15):** the setup steps passed as written, apart from the two corrections below, which this runbook now includes.
+- The Tailscale policy, with its `tests` block, saved without errors.
+- Both environments were checked through the GitHub API: `main` only, two variables each, and the demo's required reviewer with self-review allowed.
+- After pinning, the aliases named the pinned files, and `demo ps` and `staging ps` showed the same containers running.
+- #127's merge (`6e72a24`) deployed staging by itself, in 27 seconds on the VM: 24 migrations before, readiness passed. `deployed.env`, `staging ps` and the `:staging` tags all showed api `d178bcf0…` and web `25002456…`. In the browser, a Quick Weave worked and its data showed. The demo was untouched.
+- The reset script was reinstalled and uses `$root/$project/compose.yml` and `.deploy.lock`.
+
+Two corrections from the setup:
+- **The trust-credential subjects.** The first deploy failed at *Join the tailnet* with *token exchange failed with status 403*: the repository uses immutable OIDC subjects, which carry the account and repository IDs. Changing both credentials' subjects fixed it, and re-running the failed job deployed. Step 2 now gives the right subjects.
+- **Pulling the repo for step 6.** `sudo git pull` stops with *dubious ownership*, because the checkout belongs to `deploy`. Don't add the `safe.directory` exception it suggests: root running git in a folder another user can write would run any hook or config planted there. Step 6 now pulls as `deploy` and installs as `ubuntu`.
+
+**The drills (2026-12-15):** both passed.
+1. **A failing test blocks the deploy:** *Backend* failed at "Drill: a failing test"; *Image*, *E2E*, *Publish images* and *Deploy to staging* were skipped. `edge` and `:staging` didn't move.
+2. **A bad deploy rolls back:** the run was green with "Drill passed". The log showed "Deploy failed: a drill", 24 migrations before and after (so no database reset), then "Rolled back: staging runs the previous release again". *Tag the deployed release* was skipped, and `:staging` didn't move. The drill redeployed the release staging already ran, so it proved the path from GitHub to the VM and back; the containers swapping and a migration reset were proved locally before #127.
 
 #### When a deploy fails
 - **Exit 10, "rolled back":** the environment runs the previous release. Read the job log: `deploy.sh` prints `ps` and the API's last 40 log lines before rolling back.
 - **Exit 11, the rollback failed too:** follow the [recovery checklist](#recovery-checklist). To redeploy the last good release by hand, run the Deploy workflow with the commit and digests from `deployed.env`. That file only changes on a successful deploy.
 - **Exit 12, the lock was held:** nothing changed. The nightly reset or a deploy by hand was running for over 10 minutes; run the deploy again once it's done.
-- **"Join the tailnet" fails:** check the environment's variables and that the credential's subject matches the environment's name exactly.
+- **"Join the tailnet" fails:** check the environment's variables, and that the credential's subject is exactly the one in setup step 2, IDs included. A 403 on the token exchange means the subject doesn't match.
 - **"No pinned compose.yml":** setup step 4 wasn't done for that environment.
 
 ### D4: Terraform and recovery
@@ -348,7 +369,7 @@ Record the results here (`#### D3 results`) and tick the checklist item.
 - [x] The "Demo feedback" issue form (D2c).
 - [x] The banner (temporary data, reset time, no personal information) and its feedback link (D2d).
 - [ ] The load-test gate passed.
-- [ ] D3 delivery working: a failing test blocks the deploy, and a bad deploy rolls back.
+- [x] D3 delivery working: a failing test blocks the deploy, and a bad deploy rolls back ([D3 results](#d3-results), 2026-12-15).
 
 **Optional:**
 - Cloudflare WAF and rate-limit rules.
