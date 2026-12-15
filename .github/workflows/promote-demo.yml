@@ -17,6 +17,7 @@ jobs:
       commit: ${{ steps.release.outputs.commit }}
       api-image: ${{ steps.release.outputs.api-image }}
       web-image: ${{ steps.release.outputs.web-image }}
+      changed: ${{ steps.release.outputs.changed }}
     steps:
       # GHCR image names must be lowercase, and the owner name may not be.
       - name: Find staging images
@@ -43,6 +44,16 @@ jobs:
             exit 1
           fi
 
+          demo_api="$(docker buildx imagetools inspect "$base-api:demo" --format '{{json .Manifest}}' 2>/dev/null | jq -r .digest)" || demo_api=""
+          demo_web="$(docker buildx imagetools inspect "$base-web:demo" --format '{{json .Manifest}}' 2>/dev/null | jq -r .digest)" || demo_web=""
+
+          if [[ "$demo_api" == "$api_digest" && "$demo_web" == "$web_digest" ]]; then
+            echo "::notice::The demo already runs staging's release ($api_commit). Nothing to promote."
+            changed=false
+          else
+            changed=true
+          fi
+
           api_image="$base-api@$api_digest"
           web_image="$base-web@$web_digest"
 
@@ -50,6 +61,7 @@ jobs:
             echo "commit=$api_commit"
             echo "api-image=$api_image"
             echo "web-image=$web_image"
+            echo "changed=$changed"
           } >> "$GITHUB_OUTPUT"
 
           {
@@ -59,8 +71,16 @@ jobs:
             echo "- **Web Image:** \`$web_image\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
+          if [[ "$changed" == "false" ]]; then
+            {
+              echo
+              echo "**Nothing to promote:** the demo already runs this release."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   promote:
     needs: find
+    if: needs.find.outputs.changed == 'true'
     uses: ./.github/workflows/deploy.yml
     with:
       environment: demo
