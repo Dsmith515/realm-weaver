@@ -1,0 +1,73 @@
+name: Promote to demo
+
+# Puts the release staging runs (the :staging tags in GHCR) on the demo, after the maintainer's approval
+# in the demo environment. Run it from Actions → Promote to demo → Run workflow.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  find:
+    name: Find staging tags
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      commit: ${{ steps.release.outputs.commit }}
+      api-image: ${{ steps.release.outputs.api-image }}
+      web-image: ${{ steps.release.outputs.web-image }}
+    steps:
+      # GHCR image names must be lowercase, and the owner name may not be.
+      - name: Find staging images
+        id: release
+        shell: bash
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          base="ghcr.io/${OWNER,,}/realm-weaver"
+
+          api_digest="$(docker buildx imagetools inspect \
+            "$base-api:staging" --format '{{json .Manifest}}' | jq -r .digest)"
+          web_digest="$(docker buildx imagetools inspect \
+            "$base-web:staging" --format '{{json .Manifest}}' | jq -r .digest)"
+
+          api_commit="$(docker buildx imagetools inspect "$base-api@$api_digest" --format '{{json .Image}}' \
+            | jq -r '."linux/arm64".config.Labels."org.opencontainers.image.revision"')"
+          web_commit="$(docker buildx imagetools inspect "$base-web@$web_digest" --format '{{json .Image}}' \
+            | jq -r '."linux/arm64".config.Labels."org.opencontainers.image.revision"')"
+
+          # Refuse if either is empty/null or if they do not match
+          if [[ -z "$api_commit" || "$api_commit" == "null" || -z "$web_commit" || "$web_commit" == "null" || "$api_commit" != "$web_commit" ]]; then
+            echo "::error::Commit mismatch or missing revision! API commit: '${api_commit:-empty}', Web commit: '${web_commit:-empty}'. Aborting promotion."
+            exit 1
+          fi
+
+          api_image="$base-api@$api_digest"
+          web_image="$base-web@$web_digest"
+
+          {
+            echo "commit=$api_commit"
+            echo "api-image=$api_image"
+            echo "web-image=$web_image"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            echo "### Staging release verified"
+            echo "- **Commit:** \`$api_commit\`"
+            echo "- **API Image:** \`$api_image\`"
+            echo "- **Web Image:** \`$web_image\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  promote:
+    needs: find
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: demo
+      commit: ${{ needs.find.outputs.commit }}
+      api-image: ${{ needs.find.outputs.api-image }}
+      web-image: ${{ needs.find.outputs.web-image }}
+    permissions:
+      contents: read # matching deploy.yml
+      id-token: write # matching deploy.yml
+      packages: write # matching deploy.yml
