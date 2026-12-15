@@ -34,7 +34,7 @@ updates:
       # The .NET images must stay on the target framework's major version (net10.0).
       - dependency-name: "dotnet/*"
         update-types: ["version-update:semver-major"]
-      # Node matches the version CI builds with (ci.yml); bump both together.
+      # Node matches the version CI builds with (pipeline.yml); bump both together.
       - dependency-name: "node"
         update-types: ["version-update:semver-major"]
   - package-ecosystem: docker-compose

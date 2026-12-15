@@ -39,7 +39,7 @@ The images themselves are **multi-arch** since D1: the Dockerfiles build on the 
   docker compose -p demo-test -f deploy/compose.demo.yml --env-file <that file> up -d --wait
   ```
   Then http://127.0.0.1:8081. `down -v` removes it, data included.
-- **In CI:** `release.yml` builds both images for `linux/amd64` and `linux/arm64` and pushes them to GHCR on every push to main. D3 adds the deploy.
+- **In CI:** `pipeline.yml` builds both images for `linux/amd64` and `linux/arm64`, scans them, runs the end-to-end tests on them, and tags them in GHCR on every push to main ([`github-actions.md`](github-actions.md)). D3 adds the deploy.
 - **On the VM:** by hand in D1, following [the runbook](../deploy/d1-first-deploy.md#6-compose-the-demo-and-staging-projects).
 
 ## 4. How do you diagnose it when it fails?

@@ -1,8 +1,6 @@
 # Realm Weaver
 
-[![CI](https://github.com/Dsmith515/realm-weaver/actions/workflows/ci.yml/badge.svg)](https://github.com/Dsmith515/realm-weaver/actions/workflows/ci.yml)
-[![E2E](https://github.com/Dsmith515/realm-weaver/actions/workflows/e2e.yml/badge.svg)](https://github.com/Dsmith515/realm-weaver/actions/workflows/e2e.yml)
-[![Release](https://github.com/Dsmith515/realm-weaver/actions/workflows/release.yml/badge.svg)](https://github.com/Dsmith515/realm-weaver/actions/workflows/release.yml)
+[![Pipeline](https://github.com/Dsmith515/realm-weaver/actions/workflows/pipeline.yml/badge.svg)](https://github.com/Dsmith515/realm-weaver/actions/workflows/pipeline.yml)
 
 A procedural map generator for grid-based tactics and TTRPG play, inspired by the "keyword" portals of .Hack.
 

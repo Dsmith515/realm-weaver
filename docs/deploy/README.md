@@ -163,7 +163,7 @@ The limits (D2b) are `DemoMode` settings with these defaults, each changeable on
 | `TrustedProxyNetworks` | none | The compose network whose `CF-Connecting-IP` is trusted; without it, every visitor shares the web container's address |
 
 #### Turning demo mode on
-**Before you start:** D2a to D2c are merged and `release.yml` has pushed images from a commit that includes them (D2c's API image creates the keys folder the volume needs). The `demo-feedback` label exists on GitHub (`gh label create demo-feedback`), so the form can apply it. Everything below runs on the VM as `deploy` (`sudo -iu deploy`), except the lines with `sudo`.
+**Before you start:** D2a to D2c are merged and the release workflow (now `pipeline.yml`) has pushed images from a commit that includes them (D2c's API image creates the keys folder the volume needs). The `demo-feedback` label exists on GitHub (`gh label create demo-feedback`), so the form can apply it. Everything below runs on the VM as `deploy` (`sudo -iu deploy`), except the lines with `sudo`.
 
 **1. Rehearse on staging.** Staging runs the same release with demo mode on for a day, so a mistake costs nothing.
 1. `cd /srv/realm-weaver/repo && git pull`, then put the new digests in `/srv/realm-weaver/staging/staging.env`.
@@ -232,7 +232,7 @@ Two notes from the turn-on:
 **First nightly reset (step 2.4):** passed, 2026-12-10 09:00 UTC. The timer started it on time and it finished in 28 seconds (`Reset done`), recreating the database and keys volumes. Afterwards the realms woven the day before were gone and the browser got a new Wanderer.
 
 ### D3: continuous delivery
-- One push-to-`main` pipeline: tests → multi-arch images and their digests → `deploy-staging`.
+- One push-to-`main` pipeline: tests → multi-arch images and their digests → `deploy-staging`. **Part 1 is done:** `.github/workflows/pipeline.yml` runs tests → images (pushed by digest, untagged, then scanned) → e2e on those digests → publish (the tags). The publish job's summary lists both digests, ready for a deploy by hand until `deploy-staging` arrives. How it works: [`github-actions.md`](../learning/github-actions.md).
 - `promote-demo` deploys the staging digest after the maintainer's approval in the `demo` environment.
 - Least-privilege permissions, actions pinned by SHA, `concurrency` per environment, and Tailscale access through OIDC.
 - A deploy waits for `/health/ready`. If the check fails, it redeploys the previous digest, plus a database reset if a migration ran.
