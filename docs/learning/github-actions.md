@@ -62,7 +62,7 @@ promote-demo (yours) ────────(uses)──> deploy.yml
 - Each holds `TS_OAUTH_CLIENT_ID` and `TS_AUDIENCE`, read as `vars.…`.
 
 **Getting onto the tailnet without a secret** (workload identity federation, often called OIDC):
-1. The job has `id-token: write`, so it can ask GitHub for a signed token. The token says who's asking: `sub: repo:Dsmith515/realm-weaver:environment:staging`.
+1. The job has `id-token: write`, so it can ask GitHub for a signed token. The token says who's asking: `sub: repo:Dsmith515@7904217/realm-weaver@1454394946:environment:staging`. The numbers are the account's and the repository's IDs: this repository uses GitHub's *immutable* subjects, so a repository deleted and recreated under the same name wouldn't match.
 2. The Tailscale action sends that token to Tailscale with the client ID.
 3. Tailscale checks the signature and the subject against the trust credential you made, then hands back a short-lived key for one **ephemeral** node tagged `tag:ci`. The node disappears soon after the job.
 
@@ -97,7 +97,7 @@ The deploy needs a one-time setup outside the repository: the Tailscale tag, pol
 | `e2e` can't pull the image | Check that the packages are still public (GitHub profile → Packages → Package settings). |
 | `publish` fails with *points at …, not the tested …* | Something else wrote that tag at the same moment. Rerun the job. If it happens again, stop and look: nothing else should push these tags. |
 | Nothing runs after a failure | Expected. `needs:` skips every later job, which is what stops an untested image from being tagged. |
-| *Join the tailnet* fails | The environment's two variables are missing or swapped, or the trust credential's subject doesn't match the environment's name exactly. The Tailscale admin console's **Logs** show refused logins. |
+| *Join the tailnet* fails | The environment's two variables are missing or swapped, or the trust credential's subject doesn't match the token's exactly. *token exchange failed with status 403* means the subject: check it includes the IDs (`gh api repos/<owner>/<repo>/actions/oidc/customization/sub`). The Tailscale admin console's **Logs** show refused logins. |
 | *Deploy* says "rolled back" (exit 10) | The release didn't come up ready. The log shows `ps` and the API's last 40 lines from before the rollback. The environment runs the previous release, and `deployed.env` still names it. |
 | *Deploy* says the rollback failed (exit 11) | The environment is down: the [recovery checklist](../deploy/README.md#recovery-checklist). |
 | *Deploy* says another deploy or reset held the lock (exit 12) | Nothing changed. The nightly reset (09:00 UTC) or a deploy by hand was running; run the deploy again once it's done. |
