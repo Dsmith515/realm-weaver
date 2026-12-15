@@ -341,14 +341,14 @@ What differed from the runbook, now fixed above:
 - **One-time PIN wasn't enabled** in Zero Trust, so the Access page offered no email login (step 7.1). The demo app allows only the PIN; staging also allows the Cloudflare login.
 - **The restore test needs a realm only the demo has,** made before the backup (step 8.6).
 
-## Updating the demo by hand (until D3)
+## Updating the demo by hand
+Since D3 the pipeline deploys staging, and `promote-demo` deploys the demo ([D3 runbook](README.md#d3-continuous-delivery)). If GitHub Actions or Tailscale is unavailable, run the same script on the VM as `deploy`, with a release's full commit and digests (from the pipeline run's *Published images* summary):
 ```bash
-sudo -iu deploy
-cd /srv/realm-weaver/repo && git pull
-nano /srv/realm-weaver/demo/demo.env          # the new digests
-demo up -d --wait
+cd /srv/realm-weaver/repo && git fetch && git checkout --detach <commit>
+bash deploy/scripts/deploy.sh demo <commit> <api-image@sha256:...> <web-image@sha256:...> deploy/compose.demo.yml
+git checkout main
 ```
-If it doesn't come up healthy, put the previous digests back and run the same command. The data is disposable: if a migration ran, `demo down -v` and start again (AGENTS.md).
+It rolls back by itself if the release doesn't come up ready, after `down -v` if a migration ran (the data is disposable: AGENTS.md). Before D3 this was done by editing `demo.env` and running `demo up -d --wait`; the `.github/workflows/deploy.yml` job now does the same steps.
 
 ## Teardown
 In reverse: `sudo systemctl disable --now cloudflared`, then `cloudflared tunnel login` again (step 7.5 removed the certificate) and `cloudflared tunnel delete realm-weaver`; delete the two Access applications and the DNS records, terminate the instance **and its boot volume**, delete the VCN, delete the R2 bucket and its API token (after the bucket lock's 7 days), and remove the VM from the Tailscale admin console.

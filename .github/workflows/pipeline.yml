@@ -4,10 +4,12 @@ name: Pipeline
 # before it (needs:), so an image is tagged only after the tests pass and after the exact image that
 # gets tagged has been scanned and run through the end-to-end tests (#102).
 #
-#   backend, frontend -> images -> e2e -> publish
+#   backend, frontend -> images -> e2e -> publish -> deploy-staging (main only)
 #
 #   pull request  -> tests, image builds (not pushed) and e2e on locally built images; never publishes
-#   push to main  -> everything, then :edge and :sha-<short> on the tested digests
+#   push to main  -> everything, then :edge and :sha-<short> on the tested digests, then a deploy to staging
+#   run by hand   -> the same as a push, on the chosen branch (a deploy only from main); "drill-failing-test"
+#                    fails the backend job on purpose
 #   tag v1.2.3    -> everything, then :1.2.3, :1.2 and :latest (plus :sha-<short>)
 #
 # Third-party actions are pinned to a commit, with the version in a comment; Dependabot updates both.
@@ -18,6 +20,11 @@ on:
     tags: ['v*.*.*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      drill-failing-test:
+        description: 'Drill: fail the backend tests on purpose, to see that nothing after them runs'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -40,6 +47,12 @@ jobs:
           global-json-file: global.json
           cache: true
           cache-dependency-path: '**/*.csproj'
+      # The launch checklist's "a failing test blocks the deploy", on demand (Actions → Pipeline → Run workflow).
+      - name: 'Drill: a failing test'
+        if: ${{ inputs.drill-failing-test }}
+        run: |
+          echo "::error::Drill: this step stands in for a failing test. images, e2e, publish and deploy-staging must be skipped."
+          exit 1
       - run: dotnet restore RealmWeaver.slnx
       - run: dotnet build RealmWeaver.slnx --no-restore --configuration Release
       - run: dotnet test RealmWeaver.slnx --no-build --configuration Release --logger trx --results-directory TestResults
@@ -366,3 +379,21 @@ jobs:
             echo "$name=$ref" >> "$GITHUB_OUTPUT"
             echo "| $name | \`$ref\` | $(printf "\`%s\` " "${tags[@]##*:}") |" >> "$GITHUB_STEP_SUMMARY"
           done
+
+  # Puts the published release on staging over Tailscale, and rolls back if it doesn't come up ready.
+  # The demo gets the same release later, from promote-demo.yml, after the maintainer's approval.
+  deploy-staging:
+    name: Deploy to staging
+    needs: publish
+    # A push to main, or a run by hand on main (for example to deploy after the setup).
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    permissions:
+      contents: read
+      id-token: write # passed on to deploy.yml, for Tailscale
+      packages: write # passed on to deploy.yml, for the :staging tag
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: staging
+      commit: ${{ github.sha }}
+      api-image: ${{ needs.publish.outputs.api-image }}
+      web-image: ${{ needs.publish.outputs.web-image }}
