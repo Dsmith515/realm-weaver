@@ -22,8 +22,10 @@
 # `up -d --wait`; check /health/ready. If either fails, put the previous files back and start them again, after
 # `down -v` if a migration ran (the old release can't use a newer schema, and the data is disposable: AGENTS.md).
 #
-# Exit codes: 0 deployed; 1 the deploy failed and the previous release runs again; 2 the rollback failed too (the
-# environment is down: follow the recovery checklist in docs/deploy/README.md); 64 bad arguments.
+# Exit codes: 0 deployed; 10 the deploy failed and the previous release is ready again; 11 the rollback failed too
+# (the environment is down: follow the recovery checklist in docs/deploy/README.md); 12 another deploy or reset
+# held the lock, so nothing changed; 64 bad arguments. Anything else is an unexpected error. 10 and 11 are codes
+# no command returns by accident, so a drill can't mistake another failure for a verified rollback.
 set -euo pipefail
 
 usage() { echo "usage: deploy.sh <demo|staging> <commit> <api-image> <web-image> <compose-file> [--drill-fail]" >&2; exit 64; }
@@ -55,11 +57,12 @@ stack() { docker compose -p "$env_name" -f "$compose" --env-file "$env_file" "$@
 
 # One deploy or reset at a time per environment. GitHub's concurrency group already serialises deploys; this
 # also covers a deploy by hand and the nightly reset, which takes the same lock.
-# The lock is opened read-only (flock works on any open file), so the reset, which runs as root, never needs to
-# create or write it, and a file root created can't lock `deploy` out.
-[ -e "$dir/.deploy.lock" ] || : > "$dir/.deploy.lock"
+# Whichever script runs first creates the file: `>>` never replaces one that exists, so both always lock the same
+# file, and umask 022 makes it readable by both. It's opened read-only (flock works on any open file), so a file
+# the reset (root) created can't lock `deploy` out.
+[ -e "$dir/.deploy.lock" ] || (umask 022 && : >> "$dir/.deploy.lock")
 exec 9<"$dir/.deploy.lock"
-flock -w 600 9 || { echo "Another deploy or reset of $env_name is still running." >&2; exit 1; }
+flock -w 600 9 || { echo "Another deploy or reset of $env_name is still running." >&2; exit 12; }
 
 # The number of applied EF migrations across every module's schema (each has its own history table, ADR 0004),
 # or "none" when Postgres isn't running.
@@ -142,9 +145,9 @@ fi
 
 if stack up -d --wait --wait-timeout "$rollback_wait_timeout" --remove-orphans && ready; then
   log "Rolled back: $env_name runs the previous release again."
-  exit 1
+  exit 10
 fi
 
 log "The rollback failed too: $env_name is down. Follow the recovery checklist (docs/deploy/README.md)."
 stack ps || true
-exit 2
+exit 11

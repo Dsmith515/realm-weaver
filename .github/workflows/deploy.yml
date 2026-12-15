@@ -113,8 +113,9 @@ jobs:
       # Streams the script and the compose file to the VM and runs them there as `deploy`. `tailscale ssh` checks
       # the VM's host key against the one Tailscale's coordination server advertises, so there's no known_hosts to
       # keep. sudo: the runner's user can't use tailscaled's socket for SSH.
-      # Exit codes (deploy.sh): 0 deployed, 1 failed and rolled back, 2 the rollback failed too. In a drill the
-      # rollback is the point, so 1 counts as a pass and 0 can't happen.
+      # Exit codes (deploy.sh): 0 deployed, 10 failed and rolled back (the previous release is ready), 11 the
+      # rollback failed too, 12 another deploy or reset held the lock. In a drill the rollback is the point, so only
+      # 10 counts as a pass: any other failure, before or during the rollback, fails the drill.
       - name: Deploy
         run: |
           drill=""
@@ -127,9 +128,10 @@ jobs:
             status=$?
           case "$DRILL_FAIL:$status" in
             false:0) echo "Deployed." ;;
-            true:1) echo "Drill passed: the release was rolled back and the previous one is ready again." ;;
-            *:1) echo "::error::The deploy failed and was rolled back: $ENVIRONMENT runs the previous release."; exit 1 ;;
-            *:2) echo "::error::The deploy and its rollback failed: $ENVIRONMENT is down. See the recovery checklist."; exit 1 ;;
+            true:10) echo "Drill passed: the release was rolled back and the previous one is ready again." ;;
+            *:10) echo "::error::The deploy failed and was rolled back: $ENVIRONMENT runs the previous release."; exit 1 ;;
+            *:11) echo "::error::The deploy and its rollback failed: $ENVIRONMENT is down. See the recovery checklist."; exit 1 ;;
+            *:12) echo "::error::Another deploy or reset of $ENVIRONMENT held the lock for 10 minutes. Nothing changed."; exit 1 ;;
             *) echo "::error::Unexpected result (exit $status)."; exit 1 ;;
           esac
 

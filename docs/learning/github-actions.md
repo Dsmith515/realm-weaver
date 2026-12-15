@@ -78,7 +78,7 @@ Nothing is stored that could leak. A pull request's job can't get onto the tailn
 3. It saves `compose.yml` and `<env>.env` as `*.previous`, and counts the applied EF migrations across every module's `__ef_migrations_history` table.
 4. It installs the new compose file and digests, then runs `up -d --wait` and asks the API for `/health/ready`. That check includes the database, which the compose health check (`/health/live`) doesn't.
 5. On success, it writes `deployed.env` (the commit and digests) and exits 0.
-6. On failure, it prints `ps` and the API's last log lines, then puts the `*.previous` files back. If the migration count changed, it runs `down -v` first: the old release can't run on a newer schema, and the data is disposable. Then it starts the old release with its own full timeout. It exits 1 (rolled back) or 2 (the rollback failed too).
+6. On failure, it prints `ps` and the API's last log lines, then puts the `*.previous` files back. If the migration count changed, it runs `down -v` first: the old release can't run on a newer schema, and the data is disposable. Then it starts the old release with its own full timeout. It exits 10 (rolled back, and the previous release is ready) or 11 (the rollback failed too). If another deploy or the nightly reset holds the lock for 10 minutes, it exits 12 without changing anything. The codes are unusual on purpose: a drill passes only on 10, so a stray `exit 1` from some other failure can't count as a verified rollback.
 
 **What runs where, readable by anyone.** After a successful deploy, the job moves a GHCR tag named after the environment to the deployed digests: `realm-weaver-api:staging`, `realm-weaver-api:demo`. That's how `promote-demo` finds "the staging digest", and the image's `org.opencontainers.image.revision` label says which commit it was built from.
 
@@ -98,8 +98,9 @@ The deploy needs a one-time setup outside the repository: the Tailscale tag, pol
 | `publish` fails with *points at …, not the tested …* | Something else wrote that tag at the same moment. Rerun the job. If it happens again, stop and look: nothing else should push these tags. |
 | Nothing runs after a failure | Expected. `needs:` skips every later job, which is what stops an untested image from being tagged. |
 | *Join the tailnet* fails | The environment's two variables are missing or swapped, or the trust credential's subject doesn't match the environment's name exactly. The Tailscale admin console's **Logs** show refused logins. |
-| *Deploy* says "rolled back" (exit 1) | The release didn't come up ready. The log shows `ps` and the API's last 40 lines from before the rollback. The environment runs the previous release, and `deployed.env` still names it. |
-| *Deploy* says the rollback failed (exit 2) | The environment is down: the [recovery checklist](../deploy/README.md#recovery-checklist). |
+| *Deploy* says "rolled back" (exit 10) | The release didn't come up ready. The log shows `ps` and the API's last 40 lines from before the rollback. The environment runs the previous release, and `deployed.env` still names it. |
+| *Deploy* says the rollback failed (exit 11) | The environment is down: the [recovery checklist](../deploy/README.md#recovery-checklist). |
+| *Deploy* says another deploy or reset held the lock (exit 12) | Nothing changed. The nightly reset (09:00 UTC) or a deploy by hand was running; run the deploy again once it's done. |
 | A deploy waits and never starts | It's waiting for approval (the demo), or for another deploy of the same environment (`concurrency: deploy-<env>`). |
 
 **Practised failures:** the two drills in the [D3 runbook](../deploy/README.md#the-d3-drills-the-launch-checklists-item). The first fails a test and checks that nothing after it runs. The second deploys, fails on purpose and checks that the old release comes back.

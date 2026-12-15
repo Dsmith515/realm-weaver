@@ -237,7 +237,7 @@ Every push to `main` ends on staging, and the demo gets the same release after t
 What's in the repo:
 - [`.github/workflows/pipeline.yml`](../../.github/workflows/pipeline.yml): tests → images (pushed by digest, untagged, then scanned) → e2e on those digests → publish (the tags) → `deploy-staging`, each stage waiting for the one before (part 1, #124).
 - [`.github/workflows/deploy.yml`](../../.github/workflows/deploy.yml): one deploy of a commit and its two digests to `staging` or `demo`. The job joins the tailnet as an ephemeral `tag:ci` node through workload identity federation (no stored secret), streams the release's own `deploy.sh` and compose file over Tailscale SSH, and runs them as `deploy`. After a successful deploy it moves the `:staging` or `:demo` tag in GHCR to the deployed digests. It can also be run by hand (Actions → Deploy → Run workflow): to redeploy an earlier release, or with *drill-fail* to rehearse a rollback.
-- [`deploy/scripts/deploy.sh`](../../deploy/scripts/deploy.sh), on the VM: saves the current compose and env files, counts the applied migrations, installs the new compose file and digests, runs `up -d --wait` and asks the API for `/health/ready`. If either fails, it puts the previous files back and starts them, after `down -v` if the migration count changed. Exit codes: 0 deployed, 1 rolled back, 2 the rollback failed too.
+- [`deploy/scripts/deploy.sh`](../../deploy/scripts/deploy.sh), on the VM: saves the current compose and env files, counts the applied migrations, installs the new compose file and digests, runs `up -d --wait` and asks the API for `/health/ready`. If either fails, it puts the previous files back and starts them, after `down -v` if the migration count changed. Exit codes: 0 deployed, 10 rolled back, 11 the rollback failed too, 12 another deploy or reset held the lock (nothing changed).
 - `promote-demo.yml`, the maintainer's piece: puts the `:staging` release on the demo, after approval in the `demo` environment.
 
 Each environment's folder now holds the compose file of the release it runs (`/srv/realm-weaver/<env>/compose.yml`), so a newer `compose.demo.yml` on `main` never meets an older demo image. The `demo` and `staging` shortcuts and the nightly reset use that file. The reset and `deploy.sh` share a lock, so they never overlap.
@@ -319,8 +319,9 @@ Each environment's folder now holds the compose file of the release it runs (`/s
 Record the results here (`#### D3 results`) and tick the checklist item.
 
 #### When a deploy fails
-- **Exit 1, "rolled back":** the environment runs the previous release. Read the job log: `deploy.sh` prints `ps` and the API's last 40 log lines before rolling back.
-- **Exit 2, the rollback failed too:** follow the [recovery checklist](#recovery-checklist). To redeploy the last good release by hand, run the Deploy workflow with the commit and digests from `deployed.env`. That file only changes on a successful deploy.
+- **Exit 10, "rolled back":** the environment runs the previous release. Read the job log: `deploy.sh` prints `ps` and the API's last 40 log lines before rolling back.
+- **Exit 11, the rollback failed too:** follow the [recovery checklist](#recovery-checklist). To redeploy the last good release by hand, run the Deploy workflow with the commit and digests from `deployed.env`. That file only changes on a successful deploy.
+- **Exit 12, the lock was held:** nothing changed. The nightly reset or a deploy by hand was running for over 10 minutes; run the deploy again once it's done.
 - **"Join the tailnet" fails:** check the environment's variables and that the credential's subject matches the environment's name exactly.
 - **"No pinned compose.yml":** setup step 4 wasn't done for that environment.
 

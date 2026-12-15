@@ -30,11 +30,12 @@ log() { echo "$(date -u +%H:%M:%S) $*"; }
 stack() { docker compose -p "${RESET_PROJECT_NAME:-$project}" -f "$compose_file" --env-file "$env_file" "$@"; }
 
 # Wait for a deploy in progress (deploy.sh holds this lock), so a reset and a deploy never overlap.
+# Created here if no deploy has run yet, the same way deploy.sh does: `>>` never replaces an existing file, so
+# both scripts always lock the same one, and mode 644 lets `deploy` open a file root created.
 lock="$root/$project/.deploy.lock"
-if [ -e "$lock" ]; then
-  exec 9<"$lock"
-  flock -w 900 9 || { log "A deploy of $project is still running; skipping this reset"; exit 1; }
-fi
+[ -e "$lock" ] || (umask 022 && : >> "$lock")
+exec 9<"$lock"
+flock -w 900 9 || { log "A deploy of $project is still running; skipping this reset"; exit 1; }
 
 log "Pausing $project"
 # A shell variable beats the env file in compose's interpolation, so this pauses without editing the file. If the
