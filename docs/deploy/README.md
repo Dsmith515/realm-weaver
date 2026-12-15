@@ -2,7 +2,7 @@
 
 This is how Realm Weaver is hosted during Milestone 9: a public demo and a private staging environment on one free Oracle VM, on a $0 infrastructure budget. The reasoning lives in [ADR 0014](../adr/0014-hosting-and-environments.md) (hosting and environments) and [ADR 0015](../adr/0015-public-demo-mode.md) (the demo's rules). This guide is the practical side: guardrails, steps and checklists.
 
-> **Status:** the runbooks for D1 and D2 are written; D3 and D4 are outlines, each filled in by the step that builds it (see the [roadmap](../roadmap.md)).
+> **Status:** the runbooks for D1, D2 and D3 are written; D4 is an outline, to be filled in by the step that builds it (see the [roadmap](../roadmap.md)).
 
 ## Cost guardrails
 These hold for every step. Breaking one needs the maintainer's explicit permission and an amendment to ADR 0014.
@@ -232,10 +232,97 @@ Two notes from the turn-on:
 **First nightly reset (step 2.4):** passed, 2026-12-10 09:00 UTC. The timer started it on time and it finished in 28 seconds (`Reset done`), recreating the database and keys volumes. Afterwards the realms woven the day before were gone and the browser got a new Wanderer.
 
 ### D3: continuous delivery
-- One push-to-`main` pipeline: tests → multi-arch images and their digests → `deploy-staging`. **Part 1 is done:** `.github/workflows/pipeline.yml` runs tests → images (pushed by digest, untagged, then scanned) → e2e on those digests → publish (the tags). The publish job's summary lists both digests, ready for a deploy by hand until `deploy-staging` arrives. How it works: [`github-actions.md`](../learning/github-actions.md).
-- `promote-demo` deploys the staging digest after the maintainer's approval in the `demo` environment.
-- Least-privilege permissions, actions pinned by SHA, `concurrency` per environment, and Tailscale access through OIDC.
-- A deploy waits for `/health/ready`. If the check fails, it redeploys the previous digest, plus a database reset if a migration ran.
+Every push to `main` ends on staging, and the demo gets the same release after the maintainer's approval (ADR 0014). How it works, and the maintainer's piece: [`github-actions.md`](../learning/github-actions.md).
+
+What's in the repo:
+- [`.github/workflows/pipeline.yml`](../../.github/workflows/pipeline.yml): tests → images (pushed by digest, untagged, then scanned) → e2e on those digests → publish (the tags) → `deploy-staging`, each stage waiting for the one before (part 1, #124).
+- [`.github/workflows/deploy.yml`](../../.github/workflows/deploy.yml): one deploy of a commit and its two digests to `staging` or `demo`. The job joins the tailnet as an ephemeral `tag:ci` node through workload identity federation (no stored secret), streams the release's own `deploy.sh` and compose file over Tailscale SSH, and runs them as `deploy`. After a successful deploy it moves the `:staging` or `:demo` tag in GHCR to the deployed digests. It can also be run by hand (Actions → Deploy → Run workflow): to redeploy an earlier release, or with *drill-fail* to rehearse a rollback.
+- [`deploy/scripts/deploy.sh`](../../deploy/scripts/deploy.sh), on the VM: saves the current compose and env files, counts the applied migrations, installs the new compose file and digests, runs `up -d --wait` and asks the API for `/health/ready`. If either fails, it puts the previous files back and starts them, after `down -v` if the migration count changed. Exit codes: 0 deployed, 1 rolled back, 2 the rollback failed too.
+- `promote-demo.yml`, the maintainer's piece: puts the `:staging` release on the demo, after approval in the `demo` environment.
+
+Each environment's folder now holds the compose file of the release it runs (`/srv/realm-weaver/<env>/compose.yml`), so a newer `compose.demo.yml` on `main` never meets an older demo image. The `demo` and `staging` shortcuts and the nightly reset use that file. The reset and `deploy.sh` share a lock, so they never overlap.
+
+#### Setting up D3
+**Before you start:** this PR isn't merged yet (merging it deploys to staging, which needs everything below). You're signed in to the Tailscale admin console and to GitHub as the repository's admin. Nothing here costs money: Tailscale's Personal plan includes tags, Tailscale SSH and workload identity federation, and GitHub environments are free on public repositories.
+
+1. **Tailscale: the `tag:ci` tag and its rules.** In the admin console, **Access controls**, *add* these entries to the policy file. Don't replace the policy: keep your own `tag:server`, grant and `check` rule.
+   ```json
+   "tagOwners": {
+     "tag:server": ["autogroup:admin"],
+     "tag:ci": ["autogroup:admin"]
+   },
+   "grants": [
+     { "src": ["autogroup:member"], "dst": ["*"], "ip": ["*"] },
+     { "src": ["tag:ci"], "dst": ["tag:server"], "ip": ["tcp:22"] }
+   ],
+   "ssh": [
+     { "action": "check", "src": ["autogroup:member"], "dst": ["tag:server"], "users": ["ubuntu", "deploy"] },
+     { "action": "accept", "src": ["tag:ci"], "dst": ["tag:server"], "users": ["deploy"] }
+   ],
+   "tests": [
+     { "src": "tag:ci", "accept": ["tag:server:22"], "deny": ["tag:server:8081", "tag:server:8082", "tag:server:18888"] }
+   ]
+   ```
+   `tag:ci` reaches only port 22 on the VM, and logs in only as `deploy`. The rule is `accept`, not `check`: a pipeline can't open a browser. The `tests` block makes Tailscale refuse to save a policy that would let `tag:ci` reach the web ports. **Check:** the policy saves without errors.
+2. **Tailscale: two trust credentials,** one per GitHub environment, so a job can only get on the tailnet from `staging` or `demo`. Go to **Settings → Trust credentials → Credential → OpenID Connect**, with issuer **GitHub Actions**, then:
+   - Subject `repo:Dsmith515/realm-weaver:environment:staging`;
+   - Scope **Auth Keys: Write**, tag `tag:ci`;
+   - **Generate**, and keep the **Client ID** and **Audience** open for step 3. They aren't secrets.
+
+   Repeat with subject `repo:Dsmith515/realm-weaver:environment:demo`. The subjects are exact on purpose. A wildcard such as `environment:*` would also trust an environment that a branch's workflow makes up.
+3. **GitHub: the environments.** Go to **Settings → Environments**.
+   - **New environment** `staging`:
+     - **Deployment branches and tags** → *Selected branches and tags* → add `main`.
+     - **Environment variables:** `TS_OAUTH_CLIENT_ID` and `TS_AUDIENCE` from the staging credential.
+   - **New environment** `demo`:
+     - **Required reviewers:** yourself. Leave *Prevent self-review* off.
+     - **Deployment branches and tags:** `main`.
+     - **Environment variables:** `TS_OAUTH_CLIENT_ID` and `TS_AUDIENCE` from the demo credential.
+
+   **Check:** both environments are listed, each with two variables.
+4. **The VM: pin each environment's compose file.** Log in as `deploy` (`tailscale ssh deploy@realm-weaver-vm`):
+   ```bash
+   cd /srv/realm-weaver && git -C repo pull
+   cp repo/deploy/compose.staging.yml staging/compose.yml
+   cp repo/deploy/compose.demo.yml demo/compose.yml
+   sed -i 's#/srv/realm-weaver/repo/deploy/compose\.\(demo\|staging\)\.yml#/srv/realm-weaver/\1/compose.yml#' ~/.bash_aliases
+   source ~/.bash_aliases && alias demo staging
+   ```
+   **Check:** both aliases name `/srv/realm-weaver/<env>/compose.yml`. `demo ps` and `staging ps` show the same containers as before, all still running.
+5. **Merge this PR.** Its pipeline run ends with *Deploy to staging*. **Check:**
+   - the job is green;
+   - its summary names the merge commit;
+   - `cat /srv/realm-weaver/staging/deployed.env` on the VM shows the same digests;
+   - staging works in the browser.
+6. **The VM: reinstall the reset script** (as `ubuntu`), so the nightly reset uses the pinned file and the lock. Do it before the next 09:00 UTC:
+   ```bash
+   sudo git -C /srv/realm-weaver/repo pull   # or as deploy: git -C /srv/realm-weaver/repo pull
+   sudo install -m 755 /srv/realm-weaver/repo/deploy/demo-reset/realm-weaver-reset.sh /usr/local/bin/
+   ```
+   **Check:** `grep compose_file= /usr/local/bin/realm-weaver-reset.sh` shows `$root/$project/compose.yml`.
+
+#### The D3 drills (the launch checklist's item)
+1. **A failing test blocks the deploy.** Go to Actions → **Pipeline** → Run workflow, on `main`, with *drill-failing-test* ticked. **Pass:** *Backend* fails at "Drill: a failing test", and *images*, *e2e*, *publish* and *Deploy to staging* show as skipped.
+2. **A bad deploy rolls back.** Go to Actions → **Deploy** → Run workflow, with:
+   - environment `staging`;
+   - the commit and digests from `/srv/realm-weaver/staging/deployed.env`;
+   - *drill-fail* ticked.
+
+   **Pass:**
+   - the run is green and says "Drill passed";
+   - the log shows "Rolled back: staging runs the previous release again";
+   - staging works in the browser;
+   - `deployed.env` hasn't changed.
+
+   Locally, `deploy.sh` was also tested with a release that added a migration (the database was reset, then the old release came back), with a deploy that timed out, and with bad input (see the D3 PR).
+
+Record the results here (`#### D3 results`) and tick the checklist item.
+
+#### When a deploy fails
+- **Exit 1, "rolled back":** the environment runs the previous release. Read the job log: `deploy.sh` prints `ps` and the API's last 40 log lines before rolling back.
+- **Exit 2, the rollback failed too:** follow the [recovery checklist](#recovery-checklist). To redeploy the last good release by hand, run the Deploy workflow with the commit and digests from `deployed.env`. That file only changes on a successful deploy.
+- **"Join the tailnet" fails:** check the environment's variables and that the credential's subject matches the environment's name exactly.
+- **"No pinned compose.yml":** setup step 4 wasn't done for that environment.
 
 ### D4: Terraform and recovery
 1. Practise on the two Always Free AMD micro instances: create, change, destroy. **First, with the maintainer's approval,** add an allowance for two `VM.Standard.E2.1.Micro` instances to the quota policy `realm-weaver-free-only` (ADR 0014, 2026-12-05 amendment): look up the exact quota names on Oracle's Compute quotas page, condition them on `request.region = 'us-chicago-1'` like the A1 lines, and confirm them on the Limits page before the first `terraform apply`. Remove the allowance again if the micros aren't kept.
@@ -271,7 +358,7 @@ Two notes from the turn-on:
 - **The demo is down:**
   1. Check `demo ps` and `demo logs --tail 50`.
   2. Stop staging to free resources.
-  3. Redeploy the last good digest.
+  3. Redeploy the last good release: the Deploy workflow with the commit and digests from `/srv/realm-weaver/demo/deployed.env` (D3).
   4. Reset the database if a migration ran.
 - **The VM is lost** (reclaimed or broken): rebuild it from Terraform and cloud-init, restore the secrets from GitHub environments and the password manager, run the deploy workflow, and restore the backup if staging data matters (demo data doesn't).
 - **No A1 capacity:** try other availability domains, and rerun the retry script. If none work, revisit ADR 0014.

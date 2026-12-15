@@ -1,0 +1,166 @@
+name: Deploy
+
+# Deploys one release (a commit and its two image digests) to staging or the demo on the VM (ADR 0014, D3).
+#   - Called by pipeline.yml's deploy-staging job after every publish on main.
+#   - Called by promote-demo.yml to put staging's release on the demo.
+#   - Run by hand (Actions → Deploy → Run workflow) to redeploy a release, or with "drill-fail" to rehearse a rollback.
+#
+# The job joins the tailnet as an ephemeral tag:ci node through workload identity federation: GitHub issues an
+# OIDC token for this job's environment, and Tailscale trusts tokens only from this repository's staging and demo
+# environments. No secret is stored. tag:ci may reach only the VM's SSH port, as the `deploy` user.
+# The script that does the work, with the rollback: deploy/scripts/deploy.sh. Guide: docs/learning/github-actions.md.
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: staging or demo
+        type: string
+        required: true
+      commit:
+        description: The full commit SHA the images were built from
+        type: string
+        required: true
+      api-image:
+        description: ghcr.io/<owner>/realm-weaver-api@sha256:...
+        type: string
+        required: true
+      web-image:
+        description: ghcr.io/<owner>/realm-weaver-web@sha256:...
+        type: string
+        required: true
+      drill-fail:
+        description: Deploy, then act as if the readiness check failed (a rollback rehearsal)
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Where to deploy
+        type: choice
+        options: [staging, demo]
+        required: true
+      commit:
+        description: The full commit SHA the images were built from
+        type: string
+        required: true
+      api-image:
+        description: ghcr.io/<owner>/realm-weaver-api@sha256:...
+        type: string
+        required: true
+      web-image:
+        description: ghcr.io/<owner>/realm-weaver-web@sha256:...
+        type: string
+        required: true
+      drill-fail:
+        description: Deploy, then act as if the readiness check failed (a rollback rehearsal)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy (${{ inputs.environment }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # The environment holds the Tailscale client ID and audience, and decides who may deploy: staging accepts main
+    # only, and the demo also needs the maintainer's approval.
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ inputs.environment == 'demo' && 'https://realmweavernexus.com' || 'https://staging.realmweavernexus.com' }}
+    # One deploy per environment at a time, and never cancelled halfway: a deploy stopped mid-way skips its rollback.
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write # the OIDC token Tailscale exchanges for a short-lived node key
+      packages: write # move the :staging or :demo tag to what was deployed
+    env:
+      # Inputs go through environment variables, never straight into the script, so they can't inject shell code.
+      ENVIRONMENT: ${{ inputs.environment }}
+      COMMIT: ${{ inputs.commit }}
+      API_IMAGE: ${{ inputs.api-image }}
+      WEB_IMAGE: ${{ inputs.web-image }}
+      DRILL_FAIL: ${{ inputs.drill-fail }}
+      VM: realm-weaver-vm
+    steps:
+      # deploy.sh checks these again on the VM; failing here saves joining the tailnet for nothing.
+      - name: Check the inputs
+        run: |
+          [[ "$ENVIRONMENT" =~ ^(staging|demo)$ ]] || { echo "::error::Unknown environment '$ENVIRONMENT'"; exit 1; }
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::The commit must be a full 40-character SHA"; exit 1; }
+          [[ "$API_IMAGE" =~ ^ghcr\.io/[a-z0-9-]+/realm-weaver-api@sha256:[0-9a-f]{64}$ ]] || { echo "::error::Bad API image"; exit 1; }
+          [[ "$WEB_IMAGE" =~ ^ghcr\.io/[a-z0-9-]+/realm-weaver-web@sha256:[0-9a-f]{64}$ ]] || { echo "::error::Bad web image"; exit 1; }
+
+      # The script and compose file come from the release's own commit, so the demo gets the compose file its
+      # images were tested with, even when main has moved on.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+          sparse-checkout: deploy
+
+      - name: Join the tailnet
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ vars.TS_OAUTH_CLIENT_ID }}
+          audience: ${{ vars.TS_AUDIENCE }}
+          tags: tag:ci
+          ping: realm-weaver-vm
+
+      # Streams the script and the compose file to the VM and runs them there as `deploy`. `tailscale ssh` checks
+      # the VM's host key against the one Tailscale's coordination server advertises, so there's no known_hosts to
+      # keep. sudo: the runner's user can't use tailscaled's socket for SSH.
+      # Exit codes (deploy.sh): 0 deployed, 1 failed and rolled back, 2 the rollback failed too. In a drill the
+      # rollback is the point, so 1 counts as a pass and 0 can't happen.
+      - name: Deploy
+        run: |
+          drill=""
+          if [ "$DRILL_FAIL" = "true" ]; then drill="--drill-fail"; fi
+          status=0
+          tar -C deploy -cz scripts/deploy.sh "compose.$ENVIRONMENT.yml" |
+            sudo tailscale ssh "deploy@$VM" \
+              "set -eu; d=\$(mktemp -d); trap 'rm -rf \"\$d\"' EXIT; tar -xz -C \"\$d\";
+               bash \"\$d/scripts/deploy.sh\" '$ENVIRONMENT' '$COMMIT' '$API_IMAGE' '$WEB_IMAGE' \"\$d/compose.$ENVIRONMENT.yml\" $drill" ||
+            status=$?
+          case "$DRILL_FAIL:$status" in
+            false:0) echo "Deployed." ;;
+            true:1) echo "Drill passed: the release was rolled back and the previous one is ready again." ;;
+            *:1) echo "::error::The deploy failed and was rolled back: $ENVIRONMENT runs the previous release."; exit 1 ;;
+            *:2) echo "::error::The deploy and its rollback failed: $ENVIRONMENT is down. See the recovery checklist."; exit 1 ;;
+            *) echo "::error::Unexpected result (exit $status)."; exit 1 ;;
+          esac
+
+      # Records what each environment runs where anyone can read it: ghcr.io/<owner>/realm-weaver-api:staging is
+      # "the staging digest" that promote-demo.yml puts on the demo. A drill keeps the previous release, so it
+      # moves nothing. The image's org.opencontainers.image.revision label holds its commit.
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: ${{ !inputs.drill-fail }}
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Tag the deployed release
+        if: ${{ !inputs.drill-fail }}
+        run: |
+          for image in "$API_IMAGE" "$WEB_IMAGE"; do
+            docker buildx imagetools create --tag "${image%@*}:$ENVIRONMENT" "$image"
+          done
+
+      - name: Summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          {
+            echo "### Deploy to $ENVIRONMENT: $JOB_STATUS"
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Commit | \`$COMMIT\` |"
+            echo "| API | \`$API_IMAGE\` |"
+            echo "| Web | \`$WEB_IMAGE\` |"
+            if [ "$DRILL_FAIL" = "true" ]; then echo "| Drill | the readiness check was failed on purpose |"; fi
+          } >> "$GITHUB_STEP_SUMMARY"

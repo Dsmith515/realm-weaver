@@ -20,13 +20,21 @@ case "$project" in
 esac
 
 root="${REALM_WEAVER_ROOT:-/srv/realm-weaver}"
-compose_file="${RESET_COMPOSE_FILE:-$root/repo/deploy/compose.$project.yml}"
+# The compose file pinned to the running release (D3): deploy.sh keeps it next to the env file.
+compose_file="${RESET_COMPOSE_FILE:-$root/$project/compose.yml}"
 env_file="${RESET_ENV_FILE:-$root/$project/$project.env}"
 wait_timeout="${RESET_WAIT_TIMEOUT:-300}"
 
 log() { echo "$(date -u +%H:%M:%S) $*"; }
 # -p as well as the file's own name: a local test run can point this at another project (demo-test) safely.
 stack() { docker compose -p "${RESET_PROJECT_NAME:-$project}" -f "$compose_file" --env-file "$env_file" "$@"; }
+
+# Wait for a deploy in progress (deploy.sh holds this lock), so a reset and a deploy never overlap.
+lock="$root/$project/.deploy.lock"
+if [ -e "$lock" ]; then
+  exec 9<"$lock"
+  flock -w 900 9 || { log "A deploy of $project is still running; skipping this reset"; exit 1; }
+fi
 
 log "Pausing $project"
 # A shell variable beats the env file in compose's interpolation, so this pauses without editing the file. If the
