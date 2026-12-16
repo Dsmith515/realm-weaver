@@ -13,9 +13,10 @@ mapfile -t ids < <(docker ps -q --no-trunc --filter "label=com.docker.compose.pr
 [ ${#ids[@]} -gt 0 ] || { echo "No running containers in the project '$project'." >&2; exit 64; }
 
 # A container killed for using too much memory restarts with a small one, so its samples would look fine.
-# The start times show it.
-started() { docker inspect --format '{{.Name}} {{.State.StartedAt}}' "${ids[@]}" 2>/dev/null || true; }
-before="$(started)"
+# The start times show it. A container that stops and stays down keeps its start time, so whether it's running is
+# compared too.
+state() { docker inspect --format '{{.Name}} {{.State.StartedAt}} {{.State.Running}}' "${ids[@]}" 2>/dev/null || true; }
+before="$(state)"
 
 declare -A peak
 stop=false
@@ -40,5 +41,5 @@ for name in $(printf '%s\n' "${!peak[@]}" | sort); do
   printf '%-32s peak %6s%%  %s\n' "$name" "${peak[$name]}" "$verdict"
 done
 [ ${#peak[@]} -eq ${#ids[@]} ] || { echo "Some containers were never sampled."; failed=1; }
-[ "$(started)" = "$before" ] || { echo "A container restarted or stopped during the run."; failed=1; }
+[ "$(state)" = "$before" ] || { echo "A container restarted or stopped during the run."; failed=1; }
 exit "$failed"
