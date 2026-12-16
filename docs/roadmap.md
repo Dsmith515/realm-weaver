@@ -224,6 +224,7 @@ React Router, TanStack Query and **dnd-kit** for drag and drop.
      | Linux, SSH, networking | the step-by-step guide | the VM setup by hand | D1 |
      | React | — | the demo banner, then the rarity and kind tokens | D2, UI-1 |
      | GitHub Actions | the `deploy-staging` job | the `promote-demo` job | D3 |
+     | k6 | the browsing scenario, the limits and the memory check | the Quick Weave and burst scenarios | the load-test gate |
      | OpenTelemetry | ServiceDefaults | a custom span on realm generation, then a "slow ritual" troubleshooting exercise | 9a and after |
      | Wolverine | the `MapFlagsChanged` handler and its idempotency test | the idempotent `ReleaseReservation` handler | 9c, 9e |
      | Saga and failure injection | the saga and the Reserve-step failure test | the StoreRealm failure test and the timeout test | 9e |

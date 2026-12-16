@@ -17,6 +17,7 @@ This file is the single source of agent instructions for every tool (Codex reads
 - New migration (per module): `dotnet tool restore`, then `dotnet ef migrations add <Name> --context <Module>DbContext --project src/backend/RealmWeaver.Modules.<Module> --startup-project src/backend/RealmWeaver.Api -o Persistence/Migrations`
 - API integration tests use Testcontainers, so Docker must be running for `dotnet test`.
 - Sample realms: `dotnet run --project tools/RealmWeaver.Cli -- --seed 42 --biome forest --size 40x30` (output in `samples/`, which is gitignored)
+- Load test: `k6 run --no-usage-report deploy/load-test/gate.js`, against staging through an SSH tunnel or a local copy, never the live demo. Runbook: `docs/deploy/README.md` (*Running the gate*); how it works: `docs/learning/k6.md`.
 - Deploy: the hosted demo and staging are described in `docs/deploy/README.md` (ADR 0014, ADR 0015), with the server files in `deploy/` and the D1 runbook in `docs/deploy/d1-first-deploy.md`. Since D3, `pipeline.yml` deploys every `main` release to staging through `deploy.yml` (Tailscale SSH, `deploy/scripts/deploy.sh`, rollback on a failed `/health/ready`); the demo gets staging's release from `promote-demo.yml` after the maintainer's approval. Images are multi-arch (amd64 and arm64). Try the demo compose locally with `docker compose -p demo-test -f deploy/compose.demo.yml --env-file <file> up -d --wait` (see `docs/learning/docker-compose.md`).
 
 ## Architecture rules

@@ -19,6 +19,7 @@ Each technology gets a page here, written in the PR that introduces it. Every pa
 | CSS layout and the whole-card link | [`css-realm-card.md`](css-realm-card.md) | Realms list | The realm card's CSS |
 | Seeded word lists | [`realm-names.md`](realm-names.md) | Realms list | The realm name lists |
 | GitHub Actions and delivery | [`github-actions.md`](github-actions.md) | D3 | The `promote-demo` job |
+| Load testing with k6 | [`k6.md`](k6.md) | Load-test gate | The Quick Weave and burst scenarios |
 | OpenTelemetry | [`opentelemetry.md`](opentelemetry.md) | 9a | A custom span on realm generation, and a "slow ritual" troubleshooting exercise |
 | Wolverine (outbox and inbox) | `wolverine.md` | 9c | The idempotent `ReleaseReservation` handler |
 | Sagas and failure injection | `sagas.md` | 9e | The StoreRealm failure test and the timeout test |
