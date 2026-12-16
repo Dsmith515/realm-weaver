@@ -24,8 +24,8 @@ Not taken from the critiques: softer filter borders (it undoes UI-1 and drops be
 | 3 | The name picker and its tests, with the forest lists | Claude | — | below |
 | 4 | Add the other lists | Maintainer | [`realm-names.md`](../learning/realm-names.md), part 2 | the name tests pass |
 | 5 | Codex reviews this plan; the maintainer weighs the findings | Codex | — | done 2026-12-15, [below](#piece-5-what-the-review-changed) |
-| 6 | The card's markup, the page scrolling and their tests | Claude | — | below |
-| 7 | The card's CSS, on the same branch once Claude has finished with it | Maintainer | [`css-realm-card.md`](../learning/css-realm-card.md) | its checklist |
+| 6 | The card's markup, the page scrolling and their tests | Claude | — | done 2026-12-15, [below](#piece-6-the-markup-claude) |
+| 7 | The card's CSS, on the same branch once Claude has finished with it | Maintainer | [`css-realm-card.md`](../learning/css-realm-card.md) | done 2026-12-15 |
 | 8 | Map thumbnails | Claude | — | later, see below |
 
 Pieces 1–7 land before the public launch. D3 doesn't depend on them, so it can go in between. Pieces 3–4 and 6–7 are one pull request each.
@@ -82,5 +82,7 @@ The map is drawn fresh on every request, and the demo runs 4 exports at once wit
 2. The sticky pager on a phone, with the tab bar and the demo banner.
 3. Whether the name picker really leaves `RealmDocument` alone.
 4. Anything above that contradicts an ADR or `DESIGN.md`.
+
+The built pages have their own handoff: [`realms-list-verification.md`](realms-list-verification.md).
 
 Label findings *defect* or *preference*. The settled choices at the top aren't up for review unless one causes a defect.

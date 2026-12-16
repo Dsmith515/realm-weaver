@@ -1,6 +1,6 @@
 # Your piece: the realm card's CSS
 
-> **Status:** ready to start. The markup is on the branch `realms-list` (`src/frontend/src/realms/RealmCard.tsx`). The CSS below was tried on the real page on 2026-12-15, at 1440, 375 and 320 pixels wide, and works as written.
+> **Status:** built (2026-12-15). The CSS is at the end of `src/frontend/src/pages.css`, and the markup is in `src/frontend/src/realms/RealmCard.tsx`.
 
 You'll style the new realm cards: two columns, a quieter layout, and a card that opens its realm wherever you click. It's all CSS, in `src/frontend/src/pages.css`. **The look is yours:** type what's here, see it work, then change what you like. The plan is in [`realms-list-plan.md`](../design/realms-list-plan.md).
 
@@ -123,10 +123,10 @@ Get the branch: `git switch realms-list`. Run the app and open Realms. The cards
   color: var(--link);
   font-weight: 600;
   text-decoration: none;
+  margin-right: 0.5rem;
 }
 
 .realm-card__original {
-  margin-left: 0.5rem;
   color: var(--warn);
   font-size: var(--fs-sm);
   white-space: nowrap;
@@ -152,7 +152,7 @@ Get the branch: `git switch realms-list`. Run the app and open Realms. The cards
   font-weight: 600;
 }
 ```
-The name needs `text-decoration: none` because `index.css` underlines every link inside a paragraph, so links in a sentence stand out. Step 5 brings the underline back on hover.
+The name needs `text-decoration: none` because `index.css` underlines every link inside a paragraph, so links in a sentence stand out. Step 5 brings the underline back on hover. The gap before *Original realm* is the name's right margin: as a left margin on the link, it would show as an indent when the link wraps onto its own line.
 
 Parchment gets its own biome colour because the pale ones (tundra's ice blue) are too faint on cream.
 
