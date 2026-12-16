@@ -1,6 +1,6 @@
 # Your piece: the realm card's CSS
 
-> **Status:** not ready to start. Claude builds the markup first, on a branch called `realms-list`, and will tell you when it's yours. The CSS below was tried on the app's stylesheets on 2026-12-10, and works as written.
+> **Status:** ready to start. The markup is on the branch `realms-list` (`src/frontend/src/realms/RealmCard.tsx`). The CSS below was tried on the real page on 2026-12-15, at 1440, 375 and 320 pixels wide, and works as written.
 
 You'll style the new realm cards: two columns, a quieter layout, and a card that opens its realm wherever you click. It's all CSS, in `src/frontend/src/pages.css`. **The look is yours:** type what's here, see it work, then change what you like. The plan is in [`realms-list-plan.md`](../design/realms-list-plan.md).
 
@@ -40,7 +40,7 @@ The markup Claude gives you, simplified:
 `biome--forest` already exists: it sets `--biome` to that biome's colour.
 
 ## Steps
-Get the branch: `git switch main`, `git pull`, then `git switch realms-list`. Run the app and open Realms. The cards will look bare; that's right. Add each block to `pages.css`, below the comment *Realm cards* that Claude leaves at the **end** of the file (some rules tie with earlier ones, and the later rule wins). Look after every step.
+Get the branch: `git switch realms-list`. Run the app and open Realms. The cards will look bare; that's right. Add each block to `pages.css`, below the comment *Realm cards* that Claude leaves at the **end** of the file (some rules tie with earlier ones, and the later rule wins). Look after every step.
 
 **1. Put the cards in a grid.**
 ```css
@@ -67,6 +67,7 @@ Get the branch: `git switch main`, `git pull`, then `git switch realms-list`. Ru
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--r-card);
+  overflow-wrap: anywhere;
 }
 
 .realm-card p {
@@ -90,6 +91,7 @@ Get the branch: `git switch main`, `git pull`, then `git switch realms-list`. Ru
 ```
 - `space-between` pushes the tags to the right corner, and `flex-wrap` lets them drop to a new line on a phone.
 - `margin-top: auto` on the foot soaks up spare height, so two cards side by side line up along the bottom.
+- `overflow-wrap: anywhere` lets a very long word break onto the next line. A component's name can be 100 characters, and without this one long word makes the whole page scroll sideways. Everything inside the card inherits it.
 - `position: relative` does nothing you can see yet. Step 4 needs it.
 
 *Check:* Completed is upper right, the other tags lower right.
@@ -120,7 +122,7 @@ Get the branch: `git switch main`, `git pull`, then `git switch realms-list`. Ru
 .realm-card__name {
   color: var(--link);
   font-weight: 600;
-  overflow-wrap: anywhere;
+  text-decoration: none;
 }
 
 .realm-card__original {
@@ -150,6 +152,8 @@ Get the branch: `git switch main`, `git pull`, then `git switch realms-list`. Ru
   font-weight: 600;
 }
 ```
+The name needs `text-decoration: none` because `index.css` underlines every link inside a paragraph, so links in a sentence stand out. Step 5 brings the underline back on hover.
+
 Parchment gets its own biome colour because the pale ones (tundra's ice blue) are too faint on cream.
 
 *Check:* try all seven themes, Parchment especially.
@@ -163,26 +167,40 @@ Parchment gets its own biome colour because the pale ones (tundra's ice blue) ar
   border-radius: var(--r-card);
 }
 
-.realm-card__original,
-.realm-card .map-tag {
+.realm-card__original {
   position: relative;
   z-index: 1;
 }
 
+.realm-card .map-tag {
+  position: static;
+  z-index: 1;
+}
+
 .realm-card .map-tag:is(:hover, :focus-visible) {
-  z-index: 2;
+  z-index: 4;
 }
 
 .realm-card .map-tag[data-tip]::after {
-  right: 0;
+  display: block;
+  top: auto;
+  right: 1rem;
   left: auto;
+  box-sizing: border-box;
+  max-width: min(22rem, calc(100% - 2rem));
+  margin-top: 0.35rem;
 }
 ```
 You might expect to wrap the card in a link. But a mirror's card has a second link, and a link inside a link isn't allowed in HTML. Instead, the name's link gets an invisible layer (`::after`) that **stretches over the whole card**. `inset: 0` means "reach every edge of the nearest `position: relative` parent", which is why step 2 set that on the card.
 
-That layer covers everything, so the original's link and the tags are lifted above it with `z-index`. The last two rules stop a tag's tooltip hiding behind its neighbour or running off the right edge.
+That layer covers everything, so the original's link and the tags are lifted above it with `z-index`. A tag you hover or focus goes up to 4, so its tooltip isn't hidden behind its neighbour, or behind the paging bar when the card is at the bottom of the screen (the bar is at 3).
 
-*Check:* click an empty part of a card: the realm opens. Click *Original realm*: the original opens. Hover Unique: its tooltip shows in full.
+The tooltip is the tricky part. It's placed from the nearest positioned parent, and normally that's its own tag. On a phone, a tooltip that starts at a tag in the middle of the card runs off the screen. So:
+- `position: static` on the tag takes it out of the running, and the next positioned parent is **the card**. (`z-index` usually does nothing on a `static` element. It works here because the tags sit in a flex row, and flex items are an exception.)
+- `right: 1rem` then means "1rem in from the card's right edge", and `100%` in `max-width` means the card's width. So the tooltip can't leave the card sideways.
+- `top: auto` leaves it at the height where it would naturally sit: just under its tag.
+
+*Check:* click an empty part of a card: the realm opens. Click *Original realm*: the original opens. Hover every tag, then do it again with the window 375 and 320 pixels wide: each tooltip shows in full. Scroll so a card's tags sit right above the paging bar, and hover those too.
 
 **5. Show that it's clickable.**
 ```css
@@ -193,6 +211,7 @@ That layer covers everything, so the original's link and the tags are lifted abo
 
 .realm-card__name:is(:hover, :focus-visible) {
   color: var(--link-hover);
+  text-decoration: underline;
 }
 
 .realm-card:has(.realm-card__name:is(:hover, :focus-visible)) :is(.realm-card__components, .realm-card__facts) {
@@ -226,6 +245,7 @@ Easy things to try: `26rem` (when it becomes one column), the card's `padding`, 
 ## If something's wrong
 - **Clicking opens the same realm wherever you click:** `.realm-card` is missing `position: relative`, so the invisible layer covers the whole page.
 - **Original realm opens the mirror instead:** it's under the layer. Check the `z-index` rule in step 4.
+- **A tooltip runs off the screen:** its tag, or something between the tag and the card, has `position: relative`. Only the card should.
 - **Nothing changes on hover:** check that `--link-hover` exists. A misspelt token fails silently.
 
 ## Trade-offs

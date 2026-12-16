@@ -13,6 +13,9 @@ if (!HTMLDialogElement.prototype.showModal) {
   }
 }
 
+// jsdom has no layout, so scrolling only logs "not implemented".
+window.scrollTo = () => {}
+
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()

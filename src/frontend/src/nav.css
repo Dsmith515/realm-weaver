@@ -4,12 +4,27 @@
  * Desktop: a grid with the rail in the first column. The rail is 68px of icons, or 240px when pinned open.
  * Below 768px the rail hides. The pages move to a bottom tab bar, and the menu button opens the drawer.
  */
-.app {
-  --rail-width: 68px;
+:root {
   /* The header's height. The rail's menu sticks just below it. */
   --header-height: 64px;
   /* The phone tab bar's height, without the safe area below it. */
   --tabbar-height: 60px;
+  /* The least height of a pager stuck to the bottom of the screen (pages.css). */
+  --pager-height: 3.5rem;
+  /* The most the stuck pager and the phone's tab bar can cover, plus a little space. */
+  --covered-bottom: calc(var(--pager-height) + 0.75rem);
+}
+
+@media (max-width: 767px) {
+  :root {
+    --covered-bottom: calc(var(--pager-height) + var(--tabbar-height) + env(safe-area-inset-bottom) + 0.75rem);
+  }
+}
+
+.app {
+  --rail-width: 68px;
+  /* What the tab bar covers at the bottom of the screen right now: nothing on a wide screen. */
+  --bottom-bar: 0px;
   /* The desktop footer's height. */
   --footer-height: 48px;
   /* How much of the footer is on screen now (Layout sets it as the page scrolls); the rail's menu leaves just that. */
@@ -227,7 +242,13 @@
 
 @media (max-width: 767px) {
   .app {
+    --bottom-bar: calc(var(--tabbar-height) + env(safe-area-inset-bottom));
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The same condition that slides the tab bar away, below. */
+  .app--bars-hidden:not(:has(.app-header :focus-visible, .app-tabbar :focus-visible)) {
+    --bottom-bar: env(safe-area-inset-bottom);
   }
 
   .app-rail,
@@ -269,6 +290,18 @@
 
   .app--bars-hidden .back-to-top {
     bottom: calc(1rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* Above a pager stuck to the bottom of the screen (pages.css), so it never covers Next. On a phone it stays up there
+   when the bars hide: at the end of the list the pager rests above the tab bar's room, bars or not. */
+.app:has(.page-flow) .back-to-top {
+  bottom: calc(var(--covered-bottom) + 0.5rem);
+}
+
+@media (max-height: 500px) {
+  .app:has(.page-fill) .back-to-top {
+    bottom: calc(var(--covered-bottom) + 0.5rem);
   }
 }
 
@@ -781,6 +814,7 @@
   .app-sheet__body,
   .nav-item__caret,
   .back-to-top,
+  .pager,
   .nav-menu--rail .nav-item__label {
     transition: none;
   }
