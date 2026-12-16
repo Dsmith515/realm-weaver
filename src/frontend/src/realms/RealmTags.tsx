@@ -1,7 +1,5 @@
 import type { MapFlags, RealmSummary } from '../api/types'
-import { label } from '../api/types'
 import { tagHelp } from '../maps/tagHelp'
-import { sourceOf } from './realmText'
 
 interface Tag {
   key: string
@@ -31,11 +29,6 @@ export function RealmTags({ realm, flags, holdsMap, gm }: RealmTagsProps) {
       help: 'Mirror: woven from a recorded map with different components. Same layout, rerolled encounters.',
     },
     holdsMap && { key: 'held', text: 'Map held', help: 'You hold this realm’s map, so you can open it again.' },
-    realm.completionCount > 0 && {
-      key: 'completed',
-      text: `Completed ×${realm.completionCount}`,
-      help: 'Objectives completed on this realm’s map, across every run.',
-    },
     flags?.mapRequired && { key: 'mapRequired', text: 'Map required', help: tagHelp.mapRequired },
     flags?.unique && { key: 'unique', text: 'Unique', help: tagHelp.unique },
     flags?.componentsMustMatch && { key: 'noMirrors', text: 'No mirrors', help: tagHelp.noMirrors },
@@ -47,39 +40,21 @@ export function RealmTags({ realm, flags, holdsMap, gm }: RealmTagsProps) {
       },
   ].filter((t): t is Tag => !!t)
 
-  if (tags.length === 0) return null
-  return (
-    <ul className="realm-tags" aria-label="Tags">
-      {tags.map((t) => (
-        <li key={t.key} className={`map-tag map-tag--${t.key}`} tabIndex={0} data-tip={t.help} aria-label={t.help}>
-          {t.text}
-        </li>
-      ))}
-    </ul>
-  )
+  return <TagList name="Tags" tags={tags} />
 }
 
-/**
- * What a realm is, as outlined tags so the eye can pick them out while scrolling: kind, biome (in its own colour),
- * threat and who opened it. Biome is here because names can change; these are copied when the realm is woven.
- */
-export function RealmMeta({ realm }: { realm: RealmSummary }) {
-  const danger = realm.dangerModifier > 0 ? ` +${realm.dangerModifier}` : ''
-  const tags = [
-    { key: 'kind', className: 'meta-tag--kind', text: label(realm.kind), help: `Kind: ${label(realm.kind)}` },
-    { key: 'biome', className: `meta-tag--biome biome--${realm.biome}`, text: label(realm.biome), help: `Biome: ${label(realm.biome)}` },
-    {
-      key: 'threat',
-      className: 'meta-tag--threat',
-      text: `Threat ${realm.threat}${danger}`,
-      help: `Threat ${realm.threat}${danger ? `, including danger${danger} from mismatched components` : ''}`,
-    },
-    { key: 'creator', className: realm.playerId ? 'meta-tag--woven' : 'meta-tag--quick', text: sourceOf(realm), help: sourceOf(realm) },
-  ]
+/** How often the realm's map has been completed. On its own, because it sits in the card's other corner. */
+export function CompletedTag({ count }: { count: number }) {
+  if (count === 0) return null
+  return <TagList name="Completions" tags={[{ key: 'completed', text: `Completed ×${count}`, help: 'Objectives completed on this realm’s map, across every run.' }]} />
+}
+
+function TagList({ name, tags }: { name: string; tags: Tag[] }) {
+  if (tags.length === 0) return null
   return (
-    <ul className="realm-meta" aria-label="About this realm">
+    <ul className="realm-tags" aria-label={name}>
       {tags.map((t) => (
-        <li key={t.key} className={`meta-tag ${t.className}`} title={t.help} aria-label={t.help}>
+        <li key={t.key} className={`map-tag map-tag--${t.key}`} tabIndex={0} data-tip={t.help} aria-label={t.help}>
           {t.text}
         </li>
       ))}

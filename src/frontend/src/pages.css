@@ -1356,21 +1356,6 @@ select:not(:disabled) {
 }
 
 /* Realms */
-.realm-list {
-  list-style: none;
-  padding: 0;
-  display: grid;
-  gap: 0.5rem;
-}
-
-.realm-list .card {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin: 0;
-}
-
 .tabs {
   display: flex;
   gap: 0.25rem;
@@ -1513,69 +1498,8 @@ select:not(:disabled) {
   border-left: 4px solid var(--accent);
 }
 
-.realm-list__components {
-  margin: 0.2rem 0 0;
-  font-size: var(--fs-sm);
-  color: var(--muted);
-}
-
-/* A card's lines stack: the name and its tags, the components, then kind, threat and who opened it. */
-.realm-list .realm-list__item {
-  flex-direction: column;
-  justify-content: flex-start;
-  gap: 0.15rem;
-}
-
-.realm-list__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem 0.6rem;
-}
-
-/* What a realm is (kind, biome, threat, creator): outlined and quiet, so the coloured state tags still stand out. */
-.realm-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem;
-  margin: 0.3rem 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.meta-tag {
-  display: inline-block;
-  padding: 0.05rem 0.5rem;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-pill);
-  color: var(--muted);
-  font-size: var(--fs-xs);
-  white-space: nowrap;
-}
-
-.meta-tag--threat {
-  color: var(--text);
-}
-
-/* Who opened it: a player's weave in the main accent, a GM Quick Weave in the second. */
-.meta-tag--woven {
-  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
-  color: var(--text);
-}
-
-.meta-tag--quick {
-  border-color: color-mix(in srgb, var(--accent-2) 60%, transparent);
-  color: var(--accent-2-text);
-}
-
 /* Biomes in colours that remind of them. Each sets --biome; the text mixes it with the theme's text colour so it
    stays readable on light and dark themes alike. */
-.meta-tag--biome {
-  border-color: var(--biome);
-  background: color-mix(in srgb, var(--biome) 16%, transparent);
-  color: color-mix(in srgb, var(--biome) 65%, var(--text));
-}
-
 .biome--plains {
   --biome: #c9b24a; /* ripe wheat */
 }
@@ -1606,21 +1530,6 @@ select:not(:disabled) {
 
 .biome--coast {
   --biome: #2fb3b0; /* sea teal */
-}
-
-/* A mirror's link to its original, after the components it was woven with: Mirror's colour, so the two pair up. */
-.realm-list__original {
-  margin-left: 0.6rem;
-  color: var(--warn);
-  white-space: nowrap;
-}
-
-.realm-list__original {
-  text-decoration: none;
-}
-
-.realm-list__original:is(:hover, :focus-visible) {
-  text-decoration: underline;
 }
 
 /* An original realm's mirrors (RealmMirrors): what was swapped in, then what it replaced, with threat down the right. */
@@ -1657,35 +1566,7 @@ select:not(:disabled) {
   font-variant-numeric: tabular-nums;
 }
 
-/* Wide screens get two columns: the name, tags and components on the left, what the realm is on the right. */
-@media (min-width: 768px) {
-  .realm-list .realm-list__item {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(12rem, auto);
-    grid-template-areas:
-      'head meta'
-      'components meta';
-    column-gap: 1rem;
-    align-items: center;
-  }
-
-  .realm-list__head {
-    grid-area: head;
-  }
-
-  .realm-list__components {
-    grid-area: components;
-  }
-
-  .realm-list__item .realm-meta {
-    grid-area: meta;
-    justify-content: flex-end;
-    max-width: 24rem;
-    margin: 0;
-  }
-}
-
-/* Tags on a realm card: the map rule tags' pills (.map-tag), smaller and in a row beside the name. */
+/* Tags on a realm card: the map rule tags' pills (.map-tag), smaller and in a row. */
 .realm-tags {
   display: inline-flex;
   flex-wrap: wrap;
@@ -2062,10 +1943,6 @@ select:not(:disabled) {
     border: 0;
   }
 
-  .scroll-region .realm-list {
-    padding: 0;
-  }
-
   /* The table's header row can't stick inside a box that no longer scrolls; it scrolls away with the page. */
   .scroll-region .table--sticky thead th {
     position: static;
@@ -2073,18 +1950,47 @@ select:not(:disabled) {
 
   .page-fill .pager {
     position: sticky;
-    bottom: 0;
+    bottom: var(--bottom-bar);
     z-index: 3;
+    box-sizing: border-box;
+    min-height: var(--pager-height);
     margin: 0;
     padding: 0.4rem 0;
     background: var(--bg);
     border-top: 1px solid var(--border);
+    transition: bottom 0.2s ease;
   }
 }
 
-/* A page change scrolls the page back to the list's top (ScrollRegion), clear of the sticky header. */
-.scroll-frame {
-  scroll-margin-top: calc(var(--header-height) + 0.5rem);
+/* The Realms page: its list always flows down the page, and the pager sticks to the bottom of the screen, above the
+   phone's tab bar (--bottom-bar, nav.css). The Components pages do the same on short screens, above. */
+.page-flow .pager {
+  position: sticky;
+  bottom: var(--bottom-bar);
+  z-index: 3;
+  box-sizing: border-box;
+  min-height: var(--pager-height);
+  margin: 0.5rem 0 0;
+  padding: 0.4rem 0;
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+  transition: bottom 0.2s ease;
+}
+
+/* Keeps whatever the browser scrolls to (a link reached with Tab, or the list's top after a page change) clear of the
+   bars stuck to the screen's edges. */
+html:has(.page-fill, .page-flow) {
+  scroll-padding-top: calc(var(--header-height) + 0.5rem);
+}
+
+html:has(.page-flow) {
+  scroll-padding-bottom: var(--covered-bottom);
+}
+
+@media (max-height: 500px) {
+  html:has(.page-fill) {
+    scroll-padding-bottom: var(--covered-bottom);
+  }
 }
 
 .scroll-frame__top {
@@ -2094,11 +2000,6 @@ select:not(:disabled) {
   z-index: 2;
   background: var(--bar);
   box-shadow: var(--shadow-raised);
-}
-
-.scroll-region .realm-list {
-  margin: 0;
-  padding: 0.5rem;
 }
 
 .page-fill .pager {
@@ -2467,4 +2368,153 @@ th[aria-sort] .sort-header__arrow {
     max-width: 27.5rem;
     flex: 0 1 27.5rem;
   }
+}
+
+/* Realm cards (RealmCard.tsx). */
+.realm-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
+  gap: 0.625rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.realm-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 0.8rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  overflow-wrap: anywhere;
+  transition: background 0.12s, border-color 0.12s;
+}
+
+.realm-card p {
+  margin: 0;
+}
+
+.realm-card__top,
+.realm-card__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+
+.realm-card__foot {
+  margin-top: auto;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.realm-card__biome {
+  color: color-mix(in srgb, var(--biome) 65%, var(--text));
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.realm-card__biome::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 0.45rem;
+  border-radius: 50%;
+  background: var(--biome);
+}
+
+[data-theme='parchment'] .realm-card__biome {
+  color: color-mix(in srgb, var(--biome) 40%, var(--text));
+}
+
+.realm-card__name {
+  color: var(--link);
+  font-weight: 600;
+  text-decoration: none;
+  margin-right: 0.5rem;
+}
+
+.realm-card__original {
+  color: var(--warn);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.realm-card__original:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
+
+.realm-card__components {
+  padding-bottom: 0.6rem;
+}
+
+.realm-card__components,
+.realm-card__facts {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.realm-card__threat {
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.realm-card__name::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-card);
+}
+
+.realm-card__original {
+  position: relative;
+  z-index: 1;
+}
+
+.realm-card .map-tag {
+  position: static;
+  z-index: 1;
+}
+
+.realm-card .map-tag:is(:hover, :focus-visible) {
+  z-index: 4;
+}
+
+.realm-card .map-tag[data-tip]::after {
+  display: block;
+  top: auto;
+  right: 1rem;
+  left: auto;
+  box-sizing: border-box;
+  max-width: min(22rem, calc(100% - 2rem));
+  margin-top: 0.35rem;
+}
+
+.realm-card:has(.realm-card__name:is(:hover, :focus-visible)) {
+  background: var(--surface-hover);
+  border-color: var(--link-hover);
+}
+
+.realm-card__name:is(:hover, :focus-visible) {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+
+.realm-card:has(.realm-card__name:is(:hover, :focus-visible)) :is(.realm-card__components, .realm-card__facts) {
+  color: var(--text-2);
+}
+
+.realm-card:has(.realm-card__name:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.realm-card__name:focus-visible {
+  outline: none;
 }

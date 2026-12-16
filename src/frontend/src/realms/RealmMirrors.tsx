@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { useRealms } from '../api/queries'
 import type { RealmSummary } from '../api/types'
 import { Modal } from '../components/Modal'
@@ -39,12 +39,14 @@ export function RealmMirrors({ original, name }: { original: RealmSummary; name:
 
 /** Every mirror carries its map's name, so a row goes by what was swapped in: that's what tells them apart. */
 function MirrorRow({ mirror, original }: { mirror: RealmSummary; original: RealmSummary }) {
+  // Carried along, so the mirror's page still links back to the list this realm was opened from.
+  const { state } = useLocation()
   const swaps = swapsBetween(original, mirror)
   const date = new Date(mirror.createdAt).toLocaleDateString()
   return (
     <li className="mirrors__row">
       <div>
-        <Link className="mirrors__link" to={`/realms/${mirror.id}`}>
+        <Link className="mirrors__link" to={`/realms/${mirror.id}`} state={state}>
           {swaps.length > 0 ? swaps.map((s) => s.to).join(' and ') : `Woven ${date}`}
         </Link>
         {swaps.length > 0 && <p className="mirrors__from">in place of {swaps.map((s) => s.from).join(' and ')}</p>}

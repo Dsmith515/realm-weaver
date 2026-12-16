@@ -19,10 +19,10 @@ test('a new player performs a random ritual, the GM completes an objective and h
 
   // A new player has exactly the one realm they just opened. Without its map they get a briefing (realm-briefing.spec.ts).
   await nav(page, 'Realms')
-  const realms = page.locator('.realm-list').getByRole('link')
+  const realms = page.locator('.realm-card').getByRole('link')
   await expect(realms).toHaveCount(1)
   // The card says who wove it, by the name the player had then.
-  await expect(page.getByRole('list', { name: 'About this realm' }).getByText(`Woven by ${name}`)).toBeVisible()
+  await expect(page.locator('.realm-card').getByText(`Woven by ${name}`)).toBeVisible()
   await realms.click()
   await expect(page.getByRole('region', { name: 'Realm briefing' })).toBeVisible()
 
@@ -68,7 +68,7 @@ test('a new player performs a random ritual, the GM completes an objective and h
   // Their Assigned realms list it now, tagged as a map they hold.
   await nav(page, 'Realms')
   await page.getByRole('tab', { name: 'Assigned' }).click()
-  const assigned = page.locator('.realm-list__item')
+  const assigned = page.locator('.realm-card')
   await expect(assigned).toHaveCount(1)
   await expect(assigned.getByRole('list', { name: 'Tags' })).toContainText('Map held')
 })

@@ -11,6 +11,8 @@ import { AppFooter } from './AppFooter'
 import { BackToTop } from './BackToTop'
 import { DemoBanner } from './DemoBanner'
 import { hasPhoneFooter } from './footerPages'
+import { useFocusInView } from './useFocusInView'
+import { usePageStart } from './usePageStart'
 
 const railKey = 'realm-weaver.rail'
 
@@ -37,6 +39,8 @@ function savePinned(pinned: boolean) {
  * (ADR 0010); in player view the GM-only pages drop out of the menu (ADR 0012).
  */
 export function Layout() {
+  usePageStart()
+  useFocusInView()
   const phoneFooter = hasPhoneFooter(useLocation().pathname)
   const [pinned, setPinned] = useState(loadPinned)
   const [drawerOpen, setDrawerOpen] = useState(false)

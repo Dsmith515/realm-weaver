@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
 import { errorMessage } from '../api/client'
 import { useRealmBriefing, useRealmSvg } from '../api/queries'
 import type { RealmBriefing as Briefing } from '../api/types'
 import { label } from '../api/types'
 import { usePlayerSelection } from '../player/playerContext'
+import { BackToRealms } from './BackToRealms'
 import { MirrorBadge } from './MirrorBadge'
 import { SvgViewer } from './SvgViewer'
 
@@ -24,7 +24,7 @@ export function RealmBriefing({ realmId }: { realmId: string }) {
       <section>
         <h1>Realm</h1>
         <p className="error-text">{errorMessage(briefing.error)}</p>
-        <Link to="/realms">Back to realms</Link>
+        <BackToRealms>Back to realms</BackToRealms>
       </section>
     )
   }
@@ -37,7 +37,7 @@ function BriefingView({ briefing, hasPlayer }: { briefing: Briefing; hasPlayer: 
   return (
     <section aria-label="Realm briefing">
       <p>
-        <Link to="/realms">← Realms</Link>
+        <BackToRealms>← Realms</BackToRealms>
       </p>
       <h1 className="realm-heading">
         {b.mapName ?? `${label(b.biome)} ${label(b.kind).toLowerCase()}`}

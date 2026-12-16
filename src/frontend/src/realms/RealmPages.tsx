@@ -1,24 +1,26 @@
-import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { errorMessage } from '../api/client'
-import { exportUrl, useRealm, useRealms, useRealmSvg, type RealmFilter, type RealmRule, type RealmScope } from '../api/queries'
-import type { Biome, Realm, RealmArea, RealmKind, RealmObjective, RealmSummary } from '../api/types'
+import { exportUrl, useRealm, useRealms, useRealmSvg, type RealmRule, type RealmScope } from '../api/queries'
+import type { Biome, Realm, RealmArea, RealmKind, RealmObjective } from '../api/types'
 import { biomes, label, realmKinds, tileLabel } from '../api/types'
 import { BottomSheet } from '../components/BottomSheet'
 import { FilterBar } from '../components/FilterBar'
 import { Pager } from '../components/Pager'
-import { ScrollRegion } from '../components/ScrollRegion'
+import { useListStart } from '../components/useListStart'
 import { useMediaQuery } from '../components/useMediaQuery'
 import { MapDetailsModal } from '../maps/MapDetailsView'
 import { usePlayerSelection } from '../player/playerContext'
 import { useRole } from '../player/roleContext'
+import { BackToRealms } from './BackToRealms'
 import { MirrorBadge } from './MirrorBadge'
 import { PromptDialog } from './PromptDialog'
+import { RealmCard } from './RealmCard'
 import { RealmBriefing } from './RealmBriefing'
 import { RealmMirrors } from './RealmMirrors'
 import { RealmObjectives } from './RealmObjectives'
-import { RealmMeta, RealmTags } from './RealmTags'
-import { sourceOf } from './realmText'
+import { readRealmList, writeRealmList, type RealmListFilters, type RealmListView } from './realmListAddress'
+import { componentsLine, realmTitle, sourceOf } from './realmText'
 import { SvgViewer } from './SvgViewer'
 
 const realmsPageSize = 25
@@ -37,42 +39,62 @@ const playerTabs: Tab[] = [
   { scope: 'completed', label: 'Completed', empty: 'You haven’t completed an objective yet.' },
 ]
 
-type Filters = Pick<RealmFilter, 'q' | 'kind' | 'biome' | 'mirror' | 'rule'>
-
 export function RealmsPage() {
   const { playerId } = usePlayerSelection()
   const { role } = useRole()
   const gm = role === 'gm'
   const tabs = gm ? gmTabs : playerTabs
-  const [chosen, setChosen] = useState<Record<'gm' | 'player', RealmScope>>({ gm: 'all', player: 'ritual' })
-  const tab = tabs.find((t) => t.scope === chosen[role]) ?? tabs[0]
-  const [filters, setFilters] = useState<Filters>({})
-  const filter = (change: Filters) => setFilters({ ...filters, ...change })
+  const scopes = tabs.map((t) => t.scope)
 
-  const query: RealmFilter = { scope: tab.scope, playerId: gm ? undefined : playerId, ...filters, q: filters.q?.trim() || undefined }
-  // The page belongs to the list it was chosen on. A new tab, role, player or filter shows another list, which starts
-  // at page 1, without an effect to reset it.
-  const listKey = JSON.stringify(query)
-  const [paging, setPaging] = useState({ listKey, page: 1 })
-  const page = paging.listKey === listKey ? paging.page : 1
+  // The tab, filters and page live in the address, not in state, so Back from a realm returns to the same list.
+  const location = useLocation()
+  const [params, setParams] = useSearchParams()
+  const view = readRealmList(params, scopes)
+  const { tab: scope, page, ...filters } = view
+  const tab = tabs.find((t) => t.scope === scope) ?? tabs[0]
+
+  // One visit to the page, however often its address changes. A new visit (the Realms link in the menu) starts the
+  // search box afresh.
+  const visit = (location.state as { visit?: string } | null)?.visit ?? location.key
+  // Replaces the address instead of adding to the history, so Back leaves the list in one press.
+  const show = (next: RealmListView) => setParams(writeRealmList(next, scopes), { replace: true, state: { visit } })
+  // Another tab or filter shows another list, which starts at page 1.
+  const filter = (change: RealmListFilters) => show({ ...view, ...change, page: 1 })
+
+  const query = { scope, playerId: gm ? undefined : playerId, ...filters, q: filters.q?.trim() || undefined }
   const realms = useRealms({ ...query, page, pageSize: realmsPageSize }, gm || !!playerId)
   const result = realms.data
   const held = new Set(result?.heldMapIds)
-  const filtered = Object.values(filters).some((v) => v !== undefined && v !== '')
+  const filtered = Object.values(filters).some((v) => v !== undefined)
+
+  // The page number belongs to one viewer's list: switching role or player starts theirs at page 1. So does a page
+  // past the end, from an old address or a list that has shrunk.
+  const viewer = gm ? 'gm' : playerId
+  const lastViewer = useRef(viewer)
+  const pastTheEnd = !!result && !realms.isPlaceholderData && page > 1 && result.items.length === 0
+  useEffect(() => {
+    const switched = lastViewer.current !== undefined && viewer !== undefined && lastViewer.current !== viewer
+    if (viewer !== undefined) lastViewer.current = viewer
+    if ((switched && page > 1) || pastTheEnd) show({ ...view, page: 1 })
+  })
+
+  const list = useRef<HTMLUListElement>(null)
+  useListStart(list, JSON.stringify([query, page]))
 
   return (
-    <section className="page-fill">
+    <section className="page-flow">
       <h1>Realms</h1>
       <div role="tablist" aria-label={gm ? 'Who opened them' : 'Your realms'} className="tabs">
         {tabs.map((t) => (
-          <button key={t.scope} type="button" role="tab" aria-selected={t === tab} onClick={() => setChosen({ ...chosen, [role]: t.scope })}>
+          <button key={t.scope} type="button" role="tab" aria-selected={t === tab} onClick={() => show({ ...view, tab: t.scope, page: 1 })}>
             {t.label}
           </button>
         ))}
       </div>
       <FilterBar
         active={[filters.kind, filters.biome, filters.mirror, filters.rule].filter((v) => v !== undefined).length}
-        search={<input aria-label="Search realms" placeholder="Search map, components or seed" value={filters.q ?? ''} onChange={(e) => filter({ q: e.target.value })} />}
+        // Uncontrolled: the address updates a moment after a key press, and a controlled box would lose fast typing.
+        search={<input key={visit} aria-label="Search realms" placeholder="Search map, components or seed" defaultValue={filters.q ?? ''} onChange={(e) => filter({ q: e.target.value })} />}
       >
         <select aria-label="Kind" value={filters.kind ?? ''} onChange={(e) => filter({ kind: (e.target.value || undefined) as RealmKind | undefined })}>
           <option value="">Any kind</option>
@@ -121,34 +143,20 @@ export function RealmsPage() {
             ) : null}
           </p>
         ))}
-      <ScrollRegion resetKey={`${listKey}#${page}`}>
-        <ul className="realm-list">
-          {result?.items.map((realm) => (
-            <li key={realm.id} className="card realm-list__item">
-              <div className="realm-list__head">
-                <Link to={`/realms/${realm.id}`}>
-                  <strong>{title(realm)}</strong>
-                </Link>
-                <RealmTags realm={realm} flags={result.mapFlags[realm.mapComponentId]} holdsMap={!gm && held.has(realm.mapComponentId)} gm={gm} />
-              </div>
-              {(realm.components || realm.originalRealmId) && (
-                <p className="realm-list__components">
-                  {realm.components && componentsLine(realm)}
-                  {/* A mirror was woven with other components than its original: the link sits right after them. */}
-                  {realm.originalRealmId && (
-                    <Link className="realm-list__original" to={`/realms/${realm.originalRealmId}`} title="Open the original realm, woven from this map first">
-                      Original realm ↗
-                    </Link>
-                  )}
-                </p>
-              )}
-              <RealmMeta realm={realm} />
-            </li>
-          ))}
-        </ul>
-      </ScrollRegion>
+      <ul ref={list} className="realm-cards">
+        {result?.items.map((realm) => (
+          <RealmCard
+            key={realm.id}
+            realm={realm}
+            flags={result.mapFlags[realm.mapComponentId]}
+            holdsMap={!gm && held.has(realm.mapComponentId)}
+            gm={gm}
+            from={{ realmList: location.search }}
+          />
+        ))}
+      </ul>
       {result && result.totalCount > 0 && (
-        <Pager page={result.page} pageSize={result.pageSize} totalCount={result.totalCount} noun="realms" onPage={(next) => setPaging({ listKey, page: next })} />
+        <Pager page={result.page} pageSize={result.pageSize} totalCount={result.totalCount} noun="realms" onPage={(next) => show({ ...view, page: next })} />
       )}
     </section>
   )
@@ -170,7 +178,7 @@ function GmRealmPage({ id }: { id: string }) {
       <section>
         <h1>Realm</h1>
         <p className="error-text">{errorMessage(realm.error)}</p>
-        <Link to="/realms">Back to realms</Link>
+        <BackToRealms>Back to realms</BackToRealms>
       </section>
     )
   }
@@ -180,6 +188,7 @@ function GmRealmPage({ id }: { id: string }) {
 
 function RealmView({ realm }: { realm: Realm }) {
   const { summary, document } = realm
+  const location = useLocation()
   const [areaId, setAreaId] = useState(summary.areas[0]?.id)
   const [highlight, setHighlight] = useState<string>()
   const [promptOpen, setPromptOpen] = useState(false)
@@ -206,28 +215,28 @@ function RealmView({ realm }: { realm: Realm }) {
   return (
     <section>
       <p>
-        <Link to="/realms">← Realms</Link>
+        <BackToRealms>← Realms</BackToRealms>
       </p>
       <h1 className="realm-heading">
-        {title(summary)}
+        {realmTitle(summary)}
         {summary.isMirror && <MirrorBadge />}
       </h1>
       {summary.originalRealmId && (
         <p className="realm__original">
-          A mirror of <Link to={`/realms/${summary.originalRealmId}`}>the original realm</Link>: same layout, rerolled encounters.
+          A mirror of <Link to={`/realms/${summary.originalRealmId}`} state={location.state}>the original realm</Link>: same layout, rerolled encounters.
         </p>
       )}
-      {summary.components && <p>{componentsLine(summary)}</p>}
+      {summary.components && <p>{componentsLine(summary.components)}</p>}
       <div className="actions">
         <button type="button" onClick={() => setDetailsOpen(true)}>
           Map details
         </button>
-        {!summary.isMirror && <RealmMirrors original={summary} name={title(summary)} />}
+        {!summary.isMirror && <RealmMirrors original={summary} name={realmTitle(summary)} />}
       </div>
       {detailsOpen && (
         <MapDetailsModal
           mapId={summary.mapComponentId}
-          name={summary.components?.mapName ?? title(summary)}
+          name={summary.components?.mapName ?? realmTitle(summary)}
           fromRealm={{ id: summary.id, isMirror: !!summary.isMirror }}
           onClose={() => setDetailsOpen(false)}
         />
@@ -379,15 +388,6 @@ function PanelIcon({ open }: { open: boolean }) {
       <path d={open ? 'M4 12h10M10 8l4 4-4 4' : 'M14 12H4M8 8l-4 4 4 4'} />
     </svg>
   )
-}
-
-function title(realm: RealmSummary) {
-  return realm.components?.mapName ?? `${label(realm.biome)} ${label(realm.kind).toLowerCase()}`
-}
-
-function componentsLine(realm: RealmSummary) {
-  const c = realm.components!
-  return [c.needle.name, c.thread.name, c.coating.name].join(' · ')
 }
 
 interface Placement {

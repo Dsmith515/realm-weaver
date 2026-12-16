@@ -294,6 +294,9 @@ export function useRealms(filter: RealmFilter, enabled = true) {
     queryKey: keys.realms(filter),
     queryFn: () => unwrap(api.GET('/api/realms', { params: { query: clean(filter) } })),
     enabled,
+    // Kept longer than the default 5 minutes, so Back from a realm read for a while still draws the list at once. The
+    // browser can only return to its old place on a page that's already tall enough.
+    gcTime: 30 * 60_000,
     placeholderData: keepPreviousData,
   })
 }
