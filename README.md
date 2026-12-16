@@ -79,7 +79,7 @@ End-to-end tests (Playwright) run against the containerized stack. They cover a 
 
 ```bash
 docker compose --profile full up -d --build --wait   # from the repo root
-cd src/frontend && npx playwright install chromium   # once
+cd src/frontend && npx playwright install chromium firefox   # once
 npm run e2e                                          # E2E_BASE_URL=... to test another deployment
 ```
 

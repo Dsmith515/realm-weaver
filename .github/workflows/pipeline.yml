@@ -300,8 +300,8 @@ jobs:
           cache-dependency-path: src/frontend/package-lock.json
       - run: npm ci
         working-directory: src/frontend
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+      - name: Install Chromium and Firefox
+        run: npx playwright install --with-deps chromium firefox
         working-directory: src/frontend
       - name: Run Playwright
         run: npm run e2e

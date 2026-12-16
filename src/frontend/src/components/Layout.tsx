@@ -11,6 +11,7 @@ import { AppFooter } from './AppFooter'
 import { BackToTop } from './BackToTop'
 import { DemoBanner } from './DemoBanner'
 import { hasPhoneFooter } from './footerPages'
+import { useFocusInView } from './useFocusInView'
 import { usePageStart } from './usePageStart'
 
 const railKey = 'realm-weaver.rail'
@@ -39,6 +40,7 @@ function savePinned(pinned: boolean) {
  */
 export function Layout() {
   usePageStart()
+  useFocusInView()
   const phoneFooter = hasPhoneFooter(useLocation().pathname)
   const [pinned, setPinned] = useState(loadPinned)
   const [drawerOpen, setDrawerOpen] = useState(false)

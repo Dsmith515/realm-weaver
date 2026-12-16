@@ -15,9 +15,11 @@ Plan: [`realms-list-plan.md`](realms-list-plan.md), pieces 6 and 7. Settled deci
 
 Your plan review's findings are all addressed: 1 and 2 (hidden focus, *Back to top* over Next) in piece 6, 3 and 4 (clipped tooltips, long names) in the card CSS.
 
+**After Codex's verification of `6b70eba`:** three more fixes. In Firefox, a name on several lines could stay half under a bar when focused, on Realms and on Components (`components/useFocusInView.ts` finishes the scroll). *Back to top* could cover the focused control, so it hides while the list has keyboard focus (`nav.css`).
+
 ## Tests
 - Frontend: 572 unit tests, lint and build pass.
-- Browser: 15 of 15 against the full stack. The new `e2e/realms-list.spec.ts` covers hidden focus, Next, opening at the top and Back, at 1280, 375 and 667×375.
+- Browser: 26 tests against the full stack. The new `e2e/realms-list.spec.ts` covers hidden focus, Next, opening at the top and Back, at 1280, 375, 320 and 667×375, in Chromium and Firefox.
 - Backend: unchanged; build and 758 tests pass.
 - Checked by script on the live page: text contrast on the cards in all seven themes (lowest 4.62:1, Parchment), and no sideways scroll at 1440, 375 and 320 px in both roles.
 
@@ -25,7 +27,7 @@ Your plan review's findings are all addressed: 1 and 2 (hidden focus, *Back to t
 - **Threat's "+1" has no tooltip any more.** Screen readers still hear "danger from mismatched components". The whole-card link covers the text, so a hover tip couldn't show.
 - **Three-line tooltips on an upright phone** can lose up to 10 px under the tab bar when the tag sits right above the pager.
 - **Card text can't be selected**, because the link's layer covers it (the maintainer's choice).
-- Only Chromium was tested.
+- Tabbing through links in Safari is unchecked: WebKit on Windows skips links.
 - `e2e/ritual.spec.ts` can fail on a long-used local database, when its random ritual reopens a map with several realms. Its selectors changed here; that behaviour didn't.
 
 ## Please check hardest

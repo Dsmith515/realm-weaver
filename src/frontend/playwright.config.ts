@@ -16,5 +16,9 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    // Browsers scroll to a focused control in their own ways, so the list's focus and scroll tests run in Firefox too.
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testMatch: 'realms-list.spec.ts' },
+  ],
 })

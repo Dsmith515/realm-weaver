@@ -305,6 +305,12 @@
   }
 }
 
+/* It floats over the list, so it can land on the control that has keyboard focus. Out of the way until focus moves on;
+   Tab still reaches it after the list. */
+.app:has(:is(.realm-cards, .scroll-region) :focus-visible) .back-to-top {
+  display: none;
+}
+
 /* Menu: shared by the rail, the pinned rail and the drawer */
 .nav-menu {
   display: flex;
