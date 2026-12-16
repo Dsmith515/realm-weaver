@@ -126,6 +126,54 @@ Run from the maintainer's PC against staging, never against the live demo.
 | Before public launch | 10 virtual users browsing (realms list, realm page, catalog) plus 2 Quick Weaves a minute, for 10 minutes | p95 reads under 500 ms; no 5xx; every container under 80% of its memory limit; extra generations get 429, not errors |
 | Before the services stack reaches the demo | The same, plus rituals | Also: rituals complete within an agreed p95; no dead-lettered messages |
 
+The script is in [`deploy/load-test/`](../../deploy/load-test/). How it works: [`k6.md`](../learning/k6.md).
+
+#### Running the gate
+**Before you start:**
+- The load-test files are merged, and staging runs the release you mean to launch.
+- Nothing gets merged to `main` until the run is over: a merge redeploys staging and turns demo mode off.
+- It isn't close to 09:00 UTC, when the demo resets on the same VM.
+- k6 is on your PC (`winget install GrafanaLabs.k6`), and nothing on it uses port 8082.
+- Staging has at least 5 realms. If not, Quick Weave some at `staging.realmweavernexus.com`.
+
+You need three terminals: one on the VM and two on your PC.
+
+1. **On the VM, as `deploy`, turn demo mode on for staging:**
+   ```bash
+   git -C /srv/realm-weaver/repo pull
+   docker compose -p staging -f /srv/realm-weaver/staging/compose.yml \
+     -f /srv/realm-weaver/repo/deploy/load-test/compose.demo-mode.yml \
+     --env-file /srv/realm-weaver/staging/staging.env up -d --wait
+   ```
+2. **On your PC, open the tunnel** and leave it running. It prints nothing once it's connected, though Tailscale may first ask you to approve the login in a browser.
+   ```powershell
+   ssh -N -L 8082:127.0.0.1:8082 deploy@realm-weaver-vm
+   ```
+   Both numbers are **8082**, staging's port. The live demo is 8081.
+3. **On your PC, check the target and do a one-minute try,** from the repo root:
+   ```powershell
+   curl.exe -s http://localhost:8082/api/demo
+   k6 run --no-usage-report -e MINUTES=1 deploy/load-test/gate.js
+   ```
+   The first must show `"enabled":true` and `load-test=staging`.
+4. **On the VM, start the memory check:**
+   ```bash
+   bash /srv/realm-weaver/repo/deploy/load-test/container-memory.sh staging
+   ```
+5. **On your PC, run the gate.** It takes about 11 minutes.
+   ```powershell
+   k6 run --no-usage-report deploy/load-test/gate.js
+   ```
+   Open the live demo in a browser now and then. If it's struggling, stop the test with Ctrl+C.
+6. **On the VM, press Ctrl+C** on the memory check once k6 has finished.
+
+   **Pass:** every k6 threshold has a `✓`, every container says `ok`, and no container restarted.
+7. **Put staging back:** `staging up -d --wait` on the VM, then Ctrl+C on the tunnel. `staging.realmweavernexus.com/api/demo` shows `"enabled":false`. The test's realms stay; `sudo systemctl start realm-weaver-reset@staging.service` (as `ubuntu`) clears them, along with everything else on staging.
+8. **Record the result** below, and tick the launch checklist.
+
+#### Load-test results
+None yet.
+
 ## Runbooks
 ### D1: the first manual deploy
 The step-by-step runbook is [`d1-first-deploy.md`](d1-first-deploy.md). It's done by hand, deliberately, before anything is automated:
@@ -165,7 +213,7 @@ The limits (D2b) are `DemoMode` settings with these defaults, each changeable on
 #### Turning demo mode on
 **Before you start:** D2a to D2c are merged and the release workflow (now `pipeline.yml`) has pushed images from a commit that includes them (D2c's API image creates the keys folder the volume needs). The `demo-feedback` label exists on GitHub (`gh label create demo-feedback`), so the form can apply it. Everything below runs on the VM as `deploy` (`sudo -iu deploy`), except the lines with `sudo`.
 
-**1. Rehearse on staging.** Staging runs the same release with demo mode on for a day, so a mistake costs nothing.
+**1. Rehearse on staging.** Staging runs the same release with demo mode on for a day, so a mistake costs nothing. (These are the steps as run in December 2026. Since D3, staging runs from its own pinned `compose.yml`, so for another rehearsal replace steps 1.1 to 1.3 and 1.8 with steps 1 and 7 of [Running the gate](#running-the-gate).)
 1. `cd /srv/realm-weaver/repo && git pull`, then put the new digests in `/srv/realm-weaver/staging/staging.env`.
 2. Recreate staging, because its network now has a pinned subnet: `staging down`, then `staging up -d --wait` (no `-v`, so the data stays).
 3. Uncomment the demo-mode lines in `deploy/compose.staging.yml` (the `DemoMode__` settings, the API's `dpkeys` volume and `dpkeys:` at the end), check what changed, and start it:

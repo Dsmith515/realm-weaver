@@ -1,0 +1,27 @@
+# Turns demo mode on for staging, on top of its usual compose file, for the load-test gate or a demo rehearsal.
+# Demo mode is what adds the rate limits, so without it the gate has nothing to hit.
+#
+# On the VM, as `deploy` (runbook: docs/deploy/README.md, "The load-test gate"):
+#   on:   docker compose -p staging -f /srv/realm-weaver/staging/compose.yml \
+#           -f /srv/realm-weaver/repo/deploy/load-test/compose.demo-mode.yml \
+#           --env-file /srv/realm-weaver/staging/staging.env up -d --wait
+#   off:  staging up -d --wait
+#
+# The pinned compose.yml is never edited. Any deploy to staging (every merge to main) turns demo mode off again.
+# What each setting does: compose.demo.yml.
+services:
+  api:
+    environment:
+      DemoMode__Enabled: "true"
+      DemoMode__Paused: ${DEMO_PAUSED:-false}
+      DemoMode__ResetTimeUtc: "09:00"
+      # The extra "load-test=staging" is how gate.js knows it's talking to staging: it refuses to run without it, so a
+      # tunnel to the live demo's port by mistake does no harm. GitHub ignores the parameter.
+      DemoMode__FeedbackUrl: https://github.com/Dsmith515/realm-weaver/issues/new?template=demo-feedback.yml&load-test=staging
+      DemoMode__DataProtectionKeysPath: /home/app/data-protection-keys
+      DemoMode__TrustedProxyNetworks__0: 10.89.82.0/24
+    volumes:
+      - dpkeys:/home/app/data-protection-keys
+
+volumes:
+  dpkeys:
