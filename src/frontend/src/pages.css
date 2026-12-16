@@ -2389,7 +2389,7 @@ th[aria-sort] .sort-header__arrow {
   border: 1px solid var(--border);
   border-radius: var(--r-card);
   overflow-wrap: anywhere;
-  transition: background 0.12s;
+  transition: background 0.12s, border-color 0.12s;
 }
 
 .realm-card p {
@@ -2436,10 +2436,10 @@ th[aria-sort] .sort-header__arrow {
   color: var(--link);
   font-weight: 600;
   text-decoration: none;
+  margin-right: 0.5rem;
 }
 
 .realm-card__original {
-  margin-left: 0.5rem;
   color: var(--warn);
   font-size: var(--fs-sm);
   white-space: nowrap;
