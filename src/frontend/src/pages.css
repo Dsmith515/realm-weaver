@@ -2371,3 +2371,150 @@ th[aria-sort] .sort-header__arrow {
 }
 
 /* Realm cards (RealmCard.tsx). */
+.realm-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
+  gap: 0.625rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.realm-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 0.8rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  overflow-wrap: anywhere;
+  transition: background 0.12s;
+}
+
+.realm-card p {
+  margin: 0;
+}
+
+.realm-card__top,
+.realm-card__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+
+.realm-card__foot {
+  margin-top: auto;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.realm-card__biome {
+  color: color-mix(in srgb, var(--biome) 65%, var(--text));
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.realm-card__biome::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 0.45rem;
+  border-radius: 50%;
+  background: var(--biome);
+}
+
+[data-theme='parchment'] .realm-card__biome {
+  color: color-mix(in srgb, var(--biome) 40%, var(--text));
+}
+
+.realm-card__name {
+  color: var(--link);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.realm-card__original {
+  margin-left: 0.5rem;
+  color: var(--warn);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.realm-card__original:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
+
+.realm-card__components {
+  padding-bottom: 0.6rem;
+}
+
+.realm-card__components,
+.realm-card__facts {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.realm-card__threat {
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.realm-card__name::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-card);
+}
+
+.realm-card__original {
+  position: relative;
+  z-index: 1;
+}
+
+.realm-card .map-tag {
+  position: static;
+  z-index: 1;
+}
+
+.realm-card .map-tag:is(:hover, :focus-visible) {
+  z-index: 4;
+}
+
+.realm-card .map-tag[data-tip]::after {
+  display: block;
+  top: auto;
+  right: 1rem;
+  left: auto;
+  box-sizing: border-box;
+  max-width: min(22rem, calc(100% - 2rem));
+  margin-top: 0.35rem;
+}
+
+.realm-card:has(.realm-card__name:is(:hover, :focus-visible)) {
+  background: var(--surface-hover);
+  border-color: var(--link-hover);
+}
+
+.realm-card__name:is(:hover, :focus-visible) {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+
+.realm-card:has(.realm-card__name:is(:hover, :focus-visible)) :is(.realm-card__components, .realm-card__facts) {
+  color: var(--text-2);
+}
+
+.realm-card:has(.realm-card__name:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.realm-card__name:focus-visible {
+  outline: none;
+}
