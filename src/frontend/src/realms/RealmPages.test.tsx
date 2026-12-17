@@ -134,7 +134,7 @@ function routes() {
     'GET /api/players': [player],
     'GET /api/realms': { items: [summary, mirror], page: 1, pageSize: 25, totalCount: 2, mapFlags: {}, heldMapIds: [] },
     'GET /api/realms/:id': realm,
-    'GET /api/realms/:id/completions': { completions: [], players: [], page: 1, pageSize: 10, totalCount: 0 },
+    'GET /api/realms/:id/completions': { completions: [], players: [], playerCount: 0, page: 1, pageSize: 10, totalCount: 0 },
     'GET /api/maps/:id/details': mapDetails,
     'GET /api/realms/:id/export': svgFor,
   }
@@ -662,6 +662,7 @@ describe('Realm pages', () => {
         { id: player.id, name: player.name, completions: 1, firstCompletedAt: '2026-11-15T12:00:00Z', inFirstCompletion: true },
         { id: friend.id, name: 'Friend', completions: 1, firstCompletedAt: '2026-11-15T12:00:00Z', inFirstCompletion: true },
       ],
+      playerCount: 2,
       page: 1,
       pageSize: 10,
       totalCount: 1,
@@ -670,7 +671,7 @@ describe('Realm pages', () => {
     const api = fakeApi({
       ...routes(),
       'GET /api/realms/:id/roster': rosterOf([friend, weaverRow]),
-      'GET /api/realms/:id/completions': () => (completed ? history : { completions: [], players: [], page: 1, pageSize: 10, totalCount: 0 }),
+      'GET /api/realms/:id/completions': () => (completed ? history : { completions: [], players: [], playerCount: 0, page: 1, pageSize: 10, totalCount: 0 }),
       'POST /api/realms/:id/completion': () => {
         completed = true
         return {
@@ -842,11 +843,23 @@ describe('Realm pages', () => {
       return {
         completions: all.slice((page - 1) * pageSize, page * pageSize),
         players: [{ id: player.id, name: player.name, completions: 12, firstCompletedAt: all[11].completedAt, inFirstCompletion: true }],
+        playerCount: 1,
         page,
         pageSize,
         totalCount: all.length,
       }
     }
+
+    it('counts the completers the API leaves out of the list', async () => {
+      fakeApi({ ...routes(), 'GET /api/realms/:id/completions': (call: ApiCall) => ({ ...completions(call), playerCount: 63 }) })
+      const user = userEvent.setup()
+      renderApp('/realms/realm-1')
+
+      await user.click(await screen.findByText('Player completion', { exact: false }))
+      const players = await screen.findByRole('list', { name: 'Players who completed an objective' })
+      expect(within(players).getByText('and 62 more')).toBeInTheDocument()
+      expect(screen.getByText(/63 players, 12 completions/)).toBeInTheDocument()
+    })
 
     it('shows ten at a time, newest first, with Show more for the older ones', async () => {
       const api = fakeApi({ ...routes(), 'GET /api/realms/:id/completions': completions })

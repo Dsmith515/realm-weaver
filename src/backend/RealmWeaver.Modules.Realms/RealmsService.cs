@@ -13,7 +13,7 @@ using RealmWeaver.Modules.Realms.Persistence;
 
 namespace RealmWeaver.Modules.Realms;
 
-internal sealed class RealmsService(RealmsDbContext db, TimeProvider clock) : IRealmsModule
+internal sealed class RealmsService(RealmsDbContext db, UnitOfWork unitOfWork, TimeProvider clock) : IRealmsModule
 {
     public const int MaxListSize = 100;
 
@@ -190,15 +190,42 @@ internal sealed class RealmsService(RealmsDbContext db, TimeProvider clock) : IR
             Players = JsonSerializer.Serialize(players, RealmJson.Options),
             CompletedAt = clock.GetDatabaseUtcNow(),
         };
+
+        // The completion and its players' counts must never disagree, so open a transaction when the caller hasn't.
+        return unitOfWork.IsInTransaction
+            ? await RecordAsync(completion, players, cancellationToken)
+            : await unitOfWork.ExecuteAsync(ct => RecordAsync(completion, players, ct), cancellationToken);
+    }
+
+    private async Task<RealmCompletionResult> RecordAsync(Completion completion, IReadOnlyList<CompletionPlayerDto> players, CancellationToken cancellationToken)
+    {
         db.Completions.Add(completion);
         await db.SaveChangesAsync(cancellationToken);
+
+        // The increment happens in the database, so completions racing for the same player both count. One statement in
+        // id order, so two overlapping parties take the rows in the same order and can't deadlock.
+        var ids = players.Select(p => p.Id).ToArray();
+        var names = players.Select(p => p.Name).ToArray();
+        await db.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO realms.completers (map_component_id, player_id, name, completions, first_completed_at)
+            SELECT {completion.MapComponentId}, p.id, p.name, 1, {completion.CompletedAt}
+            FROM unnest({ids}, {names}) AS p(id, name)
+            ORDER BY p.id
+            ON CONFLICT (map_component_id, player_id)
+            DO UPDATE SET
+                name = EXCLUDED.name,
+                completions = completers.completions + 1,
+                first_completed_at = LEAST(completers.first_completed_at, EXCLUDED.first_completed_at)
+            """,
+            cancellationToken);
 
         return new RealmCompletionResult(CompletionResult.Completed, ToDto(completion, await IsFirstAsync(completion, cancellationToken)));
     }
 
     /// <summary>
-    /// A page of the completion history of the realm's map, newest first, with everyone who completed something (from
-    /// the whole history). Null when the realm doesn't exist.
+    /// A page of the completion history of the realm's map, newest first, with the first players who completed something.
+    /// Null when the realm doesn't exist. Reads only what it returns, so its cost doesn't grow with the history.
     /// </summary>
     public async Task<RealmCompletionsDto?> GetCompletionsAsync(Guid realmId, int page = 1, int pageSize = 10, CancellationToken cancellationToken = default)
     {
@@ -211,28 +238,22 @@ internal sealed class RealmsService(RealmsDbContext db, TimeProvider clock) : IR
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, MaxListSize);
         var ofMap = db.Completions.AsNoTracking().Where(c => c.MapComponentId == mapId);
-
-        // Everyone who completed something comes from the whole history, but only each completion's time and players
-        // (not its objective) are read for it.
-        var all = await ofMap
+        var total = await ofMap.CountAsync(cancellationToken);
+        var first = await ofMap
             .OrderBy(c => c.CompletedAt)
             .ThenBy(c => c.Id)
-            .Select(c => new { c.Id, c.CompletedAt, c.Players })
-            .ToListAsync(cancellationToken);
-        var firstId = all.Count > 0 ? all[0].Id : (Guid?)null;
+            .Select(c => new { c.Id, c.Players })
+            .FirstOrDefaultAsync(cancellationToken);
+        var firstParty = first is null ? [] : PlayersOf(first.Players).Select(p => p.Id).ToHashSet();
 
-        var players = all
-            .SelectMany(c => (JsonSerializer.Deserialize<List<CompletionPlayerDto>>(c.Players, RealmJson.Options) ?? []).Select(p => (Player: p, c.Id, c.CompletedAt)))
-            .GroupBy(x => x.Player.Id)
-            .Select(g => new CompleterDto(
-                g.Key,
-                g.Last().Player.Name, // the newest name
-                g.Count(),
-                g.First().CompletedAt,
-                g.Any(x => x.Id == firstId)))
-            .OrderBy(p => p.FirstCompletedAt)
-            .ThenBy(p => p.Name, StringComparer.Ordinal)
-            .ToList();
+        var completers = db.Completers.AsNoTracking().Where(c => c.MapComponentId == mapId);
+        var playerCount = await completers.CountAsync(cancellationToken);
+        var players = await completers
+            .OrderBy(c => c.FirstCompletedAt)
+            .ThenBy(c => c.Name)
+            .ThenBy(c => c.PlayerId)
+            .Take(RealmCompletionsDto.MaxPlayers)
+            .ToListAsync(cancellationToken);
 
         var entities = await ofMap
             .OrderByDescending(c => c.CompletedAt)
@@ -241,8 +262,19 @@ internal sealed class RealmsService(RealmsDbContext db, TimeProvider clock) : IR
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 
-        return new RealmCompletionsDto([.. entities.Select(c => ToDto(c, c.Id == firstId))], players, page, pageSize, all.Count);
+        return new RealmCompletionsDto(
+            [.. entities.Select(c => ToDto(c, c.Id == first?.Id))],
+            [.. players.Select(p => new CompleterDto(p.PlayerId, p.Name, p.Completions, p.FirstCompletedAt, firstParty.Contains(p.PlayerId)))],
+            playerCount,
+            page,
+            pageSize,
+            total);
     }
+
+    public async Task<IReadOnlyDictionary<Guid, int>> CountCompletionsByPlayerAsync(Guid mapComponentId, CancellationToken cancellationToken = default) =>
+        await db.Completers.AsNoTracking()
+            .Where(c => c.MapComponentId == mapComponentId)
+            .ToDictionaryAsync(c => c.PlayerId, c => c.Completions, cancellationToken);
 
     /// <summary>Rolled objectives keep their ids (O1..O3); the rest are marked "P" because they only appear when pinned.</summary>
     private static List<RealmObjective> CandidatesOf(RealmDocument document)
@@ -423,8 +455,11 @@ internal sealed class RealmsService(RealmsDbContext db, TimeProvider clock) : IR
         c.RealmId,
         JsonSerializer.Deserialize<RealmObjective>(c.Objective, RealmJson.Options)!,
         c.CompletedAt,
-        JsonSerializer.Deserialize<List<CompletionPlayerDto>>(c.Players, RealmJson.Options) ?? [],
+        PlayersOf(c.Players),
         isFirst);
+
+    private static List<CompletionPlayerDto> PlayersOf(string json) =>
+        JsonSerializer.Deserialize<List<CompletionPlayerDto>>(json, RealmJson.Options) ?? [];
 
     private static List<RealmAreaSummaryDto> AreasOf(RealmDocument document) =>
         [.. document.Areas.Select(a => new RealmAreaSummaryDto(a.Id, a.Kind, a.Name, a.FloorNumber))];

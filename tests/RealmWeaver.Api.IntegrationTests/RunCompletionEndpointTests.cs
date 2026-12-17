@@ -5,6 +5,7 @@ using RealmWeaver.Api.IntegrationTests.Infrastructure;
 using RealmWeaver.Generation.Export;
 using RealmWeaver.Generation.Model;
 using RealmWeaver.Modules.Catalog.Contracts;
+using RealmWeaver.Modules.Inventory.Contracts;
 using RealmWeaver.Modules.Realms.Contracts;
 using RealmWeaver.Modules.Rituals.Contracts;
 
@@ -106,10 +107,61 @@ public class RunCompletionEndpointTests(RealmWeaverApiFactory factory)
         Assert.DoesNotContain(first.Completions, c => c.IsFirst);
         // Everyone who completed something, even when their completion is on another page.
         Assert.Equal(2, first.Players.Count);
+        Assert.Equal(2, first.PlayerCount);
         Assert.Equal(3, first.Players.Single(p => p.Id == weaver.Id).Completions);
 
         var tooBig = await client.GetAsync(new Uri($"/api/realms/{ritual.RealmId}/completions?pageSize=500", UriKind.Relative));
         Assert.Equal(HttpStatusCode.BadRequest, tooBig.StatusCode);
+    }
+
+    [Fact]
+    public async Task The_history_lists_the_first_completers_and_counts_the_rest()
+    {
+        using var client = factory.CreateClient();
+        var weaver = await CreatePlayerWithAsync(client, MossgreenThread, BeastwardWax);
+        var ritual = await PerformOkAsync(client, SmallField(weaver.Id));
+        var key = (await ObjectivesAsync(client, ritual.RealmId))[0].Key;
+        var early = new List<Guid>();
+        for (var i = 0; i < CompleteRunInput.MaxPartySize; i++)
+        {
+            early.Add((await CreatePlayerWithAsync(client)).Id);
+        }
+
+        var late = new List<Guid>();
+        for (var i = 0; i < CompleteRunInput.MaxPartySize; i++)
+        {
+            late.Add((await CreatePlayerWithAsync(client)).Id);
+        }
+
+        await CompleteAsync(client, ritual.RealmId, new CompleteRunInput(key, early, MapRecipientIds: []));
+        await CompleteAsync(client, ritual.RealmId, new CompleteRunInput(key, late, MapRecipientIds: []));
+
+        var history = await client.GetJsonAsync<RealmCompletionsDto>($"/api/realms/{ritual.RealmId}/completions");
+        Assert.Equal(early.Count + late.Count, history.PlayerCount);
+        Assert.Equal(RealmCompletionsDto.MaxPlayers, history.Players.Count);
+        Assert.Equal(early.Order(), history.Players.Take(early.Count).Select(p => p.Id).Order());
+        Assert.All(history.Players, p => Assert.Equal(early.Contains(p.Id), p.InFirstCompletion));
+
+        // The roster still knows every completer, including those the history leaves out.
+        var unlisted = late.First(id => history.Players.All(p => p.Id != id));
+        var name = (await client.GetJsonAsync<PlayerDto>($"/api/players/{unlisted}")).Name;
+        var roster = await client.GetJsonAsync<RealmRosterDto>($"/api/realms/{ritual.RealmId}/roster?search={Uri.EscapeDataString(name)}");
+        Assert.Equal(1, roster.Items.Single(p => p.Id == unlisted).Completions);
+    }
+
+    [Fact]
+    public async Task A_party_over_the_limit_is_refused_before_anyone_is_looked_up()
+    {
+        using var client = factory.CreateClient();
+        var weaver = await CreatePlayerWithAsync(client, MossgreenThread, BeastwardWax);
+        var ritual = await PerformOkAsync(client, SmallField(weaver.Id));
+        var key = (await ObjectivesAsync(client, ritual.RealmId))[0].Key;
+        var strangers = Enumerable.Range(0, CompleteRunInput.MaxPartySize + 1).Select(_ => Guid.NewGuid()).ToList();
+
+        var refused = await client.PostJsonAsync($"/api/realms/{ritual.RealmId}/completion", new CompleteRunInput(key, strangers));
+
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Equal(["Choose at most 30 players at a time."], (await refused.ReadJsonAsync<Problem>()).Errors!["playerIds"]);
     }
 
     [Fact]
@@ -226,6 +278,7 @@ public class RunCompletionEndpointTests(RealmWeaverApiFactory factory)
         var history = await client.GetJsonAsync<RealmCompletionsDto>($"/api/realms/{ritual.RealmId}/completions");
         Assert.Equal(2, history.Completions.Count);
         Assert.Single(history.Completions, c => c.IsFirst);
+        Assert.Equal(2, Assert.Single(history.Players).Completions);
 
         // Only the completion whose grant actually added the map records handing it out.
         Assert.Single(history.Completions, c => c.Players.Single(p => p.Id == player.Id).MapGiven);

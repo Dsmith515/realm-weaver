@@ -295,13 +295,13 @@ function HandOutBanner({ result, names }: { result: HandOutResult; names: Map<st
   )
 }
 
-/** Everyone who has completed something on this realm's map, and the history, newest first, ten at a time. */
+/** The first players to complete something on this realm's map (the API sends at most 50, and the rest as a count), and the history, newest first, ten at a time. */
 export function PlayerCompletion({ summary }: { summary: RealmSummary }) {
   const completions = useCompletions(summary.id)
   const pages = completions.data?.pages
   if (completions.isError) return <p className="error-text">{errorMessage(completions.error)}</p>
   if (!pages) return null
-  const { players, totalCount } = pages[0]
+  const { players, playerCount, totalCount } = pages[0]
   if (totalCount === 0) return <p className="muted">No one has completed an objective here yet.</p>
   const history = pages.flatMap((p) => p.completions)
 
@@ -322,6 +322,7 @@ export function PlayerCompletion({ summary }: { summary: RealmSummary }) {
             </span>
           </li>
         ))}
+        {playerCount > players.length && <li className="muted">and {playerCount - players.length} more</li>}
       </ul>
       <h4>History</h4>
       <ol className="player-completion__history" aria-label="Completion history">

@@ -67,6 +67,7 @@ internal static class RitualsEndpoints
         var errors = new ValidationErrors();
         errors.Require(!string.IsNullOrWhiteSpace(input.ObjectiveKey), "objectiveKey", "Choose the objective the players completed.");
         errors.Require(players.Count > 0, "playerIds", "Choose the players who completed it.");
+        errors.Require(players.Count <= CompleteRunInput.MaxPartySize, "playerIds", $"Choose at most {CompleteRunInput.MaxPartySize} players at a time.");
         errors.Require(recipients is null || recipients.All(players.Contains), "mapRecipientIds", "Only players in the party can receive the map.");
         if (!errors.IsValid)
         {

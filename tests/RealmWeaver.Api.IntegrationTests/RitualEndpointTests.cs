@@ -401,6 +401,9 @@ public class RitualEndpointTests(RealmWeaverApiFactory factory)
         public Task<RealmCompletionsDto?> GetCompletionsAsync(Guid realmId, int page = 1, int pageSize = 10, CancellationToken cancellationToken = default) =>
             Task.FromResult<RealmCompletionsDto?>(null);
 
+        public Task<IReadOnlyDictionary<Guid, int>> CountCompletionsByPlayerAsync(Guid mapComponentId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyDictionary<Guid, int>>(new Dictionary<Guid, int>());
+
         public Task<RealmBriefingDto?> GetBriefingAsync(Guid realmId, bool holdsMap, CancellationToken cancellationToken = default) =>
             Task.FromResult<RealmBriefingDto?>(null);
 

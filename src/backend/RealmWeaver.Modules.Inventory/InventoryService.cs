@@ -24,6 +24,14 @@ internal sealed class InventoryService(
         return player is null ? null : ToDto(player);
     }
 
+    public async Task<IReadOnlyDictionary<Guid, PlayerDto>> GetPlayersAsync(IReadOnlyCollection<Guid> playerIds, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(playerIds);
+        var ids = playerIds.ToList();
+        var players = await db.Players.AsNoTracking().Where(p => ids.Contains(p.Id)).ToListAsync(cancellationToken);
+        return players.ToDictionary(p => p.Id, ToDto);
+    }
+
     public const int MaxPlayerList = 200;
 
     /// <summary>Players by name, optionally only those whose name contains <paramref name="search"/>, at most <paramref name="limit"/>.</summary>

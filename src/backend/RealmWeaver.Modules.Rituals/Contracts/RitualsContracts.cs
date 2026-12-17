@@ -166,7 +166,11 @@ public sealed record RitualResultDto(
 /// number of times, by the same party or a new one. <see cref="MapRecipientIds"/> are the players among
 /// <see cref="PlayerIds"/> who receive the realm's map; when it's null, every player who doesn't hold it yet does.
 /// </summary>
-public sealed record CompleteRunInput(string ObjectiveKey, IReadOnlyList<Guid> PlayerIds, IReadOnlyList<Guid>? MapRecipientIds = null);
+public sealed record CompleteRunInput(string ObjectiveKey, IReadOnlyList<Guid> PlayerIds, IReadOnlyList<Guid>? MapRecipientIds = null)
+{
+    /// <summary>The most players one completion records. Each one adds a grant to its transaction.</summary>
+    public const int MaxPartySize = 30;
+}
 
 /// <summary>
 /// A completion. <see cref="IsFirst"/> marks the first completion of the realm's map. <see cref="MapGivenTo"/> lists

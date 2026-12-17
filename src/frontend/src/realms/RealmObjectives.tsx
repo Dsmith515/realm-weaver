@@ -71,5 +71,5 @@ function useCompletionCounts(realmId: string) {
   const data = useCompletions(realmId).data?.pages[0]
   if (!data || data.totalCount === 0) return undefined
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
-  return `${plural(data.players.length, 'player')}, ${plural(data.totalCount, 'completion')}`
+  return `${plural(data.playerCount, 'player')}, ${plural(data.totalCount, 'completion')}`
 }
