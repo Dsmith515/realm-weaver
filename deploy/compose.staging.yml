@@ -66,7 +66,7 @@ services:
       # DemoMode__Enabled: "true"
       # DemoMode__Paused: ${DEMO_PAUSED:-false}
       # DemoMode__ResetTimeUtc: "09:00"
-      # DemoMode__FeedbackUrl: https://github.com/Dsmith515/realm-weaver/issues/new?template=demo-feedback.yml
+      # DemoMode__FeedbackUrl: https://tally.so/r/xVQQpo
       # DemoMode__DataProtectionKeysPath: /home/app/data-protection-keys
       # DemoMode__TrustedProxyNetworks__0: 10.89.82.0/24
     # volumes:
