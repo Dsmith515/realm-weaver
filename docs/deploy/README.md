@@ -48,7 +48,7 @@ Every piece exists to make one of three journeys work safely: **a visitor using 
 | **Porkbun** | The registrar: where the name `realmweavernexus.com` is rented, yearly. | Someone has to own the name. Its only remaining job is telling the internet "for this name, ask Cloudflare's nameservers". |
 | **Cloudflare DNS** | The internet's phone-book entry for the name. | Answers "where is `realmweavernexus.com`?" with "come to Cloudflare", which the next three pieces need. |
 | **Cloudflare's edge** | Cloudflare's servers, which the visitor actually connects to. | HTTPS and certificates for free, junk traffic absorbed, and the VM's address never revealed. |
-| **Cloudflare Access** | A login gate in front of a hostname. | The invite list during the invite period, and staging for the maintainer only. Removing the apex rule opens the demo with no code change. |
+| **Cloudflare Access** | A login gate in front of a hostname. | The invite list during the invite period, and staging for the maintainer only. A *Bypass* policy for *Everyone* on the apex opens the demo with no code change. |
 | **Cloudflare Tunnel** (`cloudflared` on the VM) | A connection the VM makes *outwards* to Cloudflare; requests come back down it. | The VM never accepts a connection from the internet: no open ports, nothing for scanners to find. |
 | **Oracle Cloud** | The rented computer (the A1 VM), its network (the VCN) and a storage bucket. | Somewhere always on. Always Free is the only free offer big enough for the demo and staging. |
 | **Ubuntu** | The VM's operating system. | Runs everything else; kept patched (unattended upgrades) and locked down (SSH keys only, firewall). |
@@ -156,6 +156,12 @@ You need three terminals: one on the VM and two on your PC.
    k6 run --no-usage-report -e MINUTES=1 deploy/load-test/gate.js
    ```
    The first must show `"enabled":true` and `load-test=staging`.
+
+   **To cover long completion histories,** run this on the VM before the try. It adds 50,000 completions, so reset staging afterwards.
+   ```bash
+   staging exec -T postgres psql -q -v ON_ERROR_STOP=1 -U realmweaver -d realmweaver \
+     < /srv/realm-weaver/repo/deploy/load-test/long-history.sql
+   ```
 4. **On the VM, start the memory check:**
    ```bash
    bash /srv/realm-weaver/repo/deploy/load-test/container-memory.sh staging
@@ -189,7 +195,24 @@ You need three terminals: one on the VM and two on your PC.
 - The times include the trip from the PC to the VM: 36 to 94 ms for `/health` beforehand.
 - The runbook worked as written, the SSH tunnel through Tailscale SSH included.
 - The realms were bigger than the demo means to allow: a weave that leaves its size out isn't held to the 60-tile cap (#100). So the run was harder than it needed to be, not easier.
-- It didn't cover maps with a long completion history (#101).
+- It didn't cover maps with a long completion history (#101). The second run does.
+
+**Again with long histories (2026-12-16): passed,** on release `fdcecbe`, after the fixes for #100 and #101. Five maps had 10,000 completions each, by parties of 20 ([`long-history.sql`](../../deploy/load-test/long-history.sql)).
+
+| Check | Result | Limit |
+|---|---|---|
+| p95 reads | 122 ms (p99 306 ms, slowest 863 ms, 3,670 reads) | 500 ms |
+| p95 completion history | 168 ms | - |
+| p95 roster | 174 ms | - |
+| 5xx or no answer | 0 | 0 |
+| Burst of 40 weaves | 24 got 429, each with `Retry-After` | at least 1 |
+| Steady weaves | 21, all 201 | all 201 |
+| Peak memory: API | 18.7% | 80% |
+| Peak memory: Postgres | 24.5% | 80% |
+| Peak memory: web | 2.9% | 80% |
+| Peak memory: Aspire dashboard | 13.6% | 80% |
+
+No container restarted.
 
 ## Runbooks
 ### D1: the first manual deploy
@@ -426,7 +449,7 @@ Two corrections from the setup:
 - [x] Separate database credentials per environment, kept outside the repo.
 - [x] Resource limits, reservations, log rotation and health checks on every container.
 - [x] Access policies on the apex (allow-list) and on staging.
-- [x] A backup restore tested once.
+- [x] A backup restore tested once, and again on staging after the `completers` table was added (2026-12-16: 42 realms, 50,000 completions, 2,400 completers and 16 players came back from the bucket after a reset).
 
 **Mandatory before the public launch:**
 - [x] `DemoMode`: generated visitor names, the per-visitor player filter on `/api/players/{id}` routes, the session player substituted on ritual and preview requests, `POST /api/players` blocked, and catalog and settings writes blocked.
@@ -436,7 +459,7 @@ Two corrections from the setup:
 - [x] The "Demo feedback" issue form (D2c).
 - [x] The Tally feedback form tested from a private window: no sign-in, the CAPTCHA shows, and a test answer arrives (2026-12-16).
 - [x] The banner (temporary data, reset time, no personal information) and its feedback link (D2d).
-- [x] The load-test gate passed ([results](#load-test-results), 2026-12-16).
+- [x] The load-test gate passed ([results](#load-test-results), 2026-12-16), and again with long completion histories.
 - [x] D3 delivery working: a failing test blocks the deploy, and a bad deploy rolls back ([D3 results](#d3-results), 2026-12-15).
 
 **Optional:**
