@@ -168,7 +168,8 @@ public interface IRealmsModule
 
     /// <summary>
     /// Records that <paramref name="players"/> completed one of the realm's rolled objectives (or its pin). Repeatable:
-    /// each call adds a completion. Joins the caller's unit of work when one is running.
+    /// each call adds a completion and updates the players' counts, as two writes. The caller runs it in a unit of work,
+    /// so they commit or roll back together (ADR 0005).
     /// </summary>
     Task<RealmCompletionResult> CompleteAsync(Guid realmId, string objectiveKey, IReadOnlyList<CompletionPlayerDto> players, CancellationToken cancellationToken = default);
 

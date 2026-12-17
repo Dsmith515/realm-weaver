@@ -13,7 +13,7 @@ using RealmWeaver.Modules.Realms.Persistence;
 
 namespace RealmWeaver.Modules.Realms;
 
-internal sealed class RealmsService(RealmsDbContext db, UnitOfWork unitOfWork, TimeProvider clock) : IRealmsModule
+internal sealed class RealmsService(RealmsDbContext db, TimeProvider clock) : IRealmsModule
 {
     public const int MaxListSize = 100;
 
@@ -190,15 +190,6 @@ internal sealed class RealmsService(RealmsDbContext db, UnitOfWork unitOfWork, T
             Players = JsonSerializer.Serialize(players, RealmJson.Options),
             CompletedAt = clock.GetDatabaseUtcNow(),
         };
-
-        // The completion and its players' counts must never disagree, so open a transaction when the caller hasn't.
-        return unitOfWork.IsInTransaction
-            ? await RecordAsync(completion, players, cancellationToken)
-            : await unitOfWork.ExecuteAsync(ct => RecordAsync(completion, players, ct), cancellationToken);
-    }
-
-    private async Task<RealmCompletionResult> RecordAsync(Completion completion, IReadOnlyList<CompletionPlayerDto> players, CancellationToken cancellationToken)
-    {
         db.Completions.Add(completion);
         await db.SaveChangesAsync(cancellationToken);
 
