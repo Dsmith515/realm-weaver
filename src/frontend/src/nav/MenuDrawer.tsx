@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router'
 import { Credit } from '../components/AppFooter'
+import { FeedbackLink } from '../components/FeedbackLink'
 import { useModalDialog } from '../components/useModalDialog'
 import { RoleSwitcher } from '../player/RoleSwitcher'
 import { ThemePicker } from '../theme/ThemePicker'
@@ -7,9 +8,9 @@ import { NavIcon } from './NavMenu'
 import { aboutItem } from './navConfig'
 
 /**
- * The phone's header menu. The pages live in the tab bar, so this holds what's left: About, the "Viewing as" switch
- * (with the player picker in player view) and the theme picker. It's a native modal `<dialog>`, so focus stays inside
- * while it's open and goes back to the menu button when it closes (#51).
+ * The phone's header menu. The pages live in the tab bar, so this holds what's left: About, the feedback link, the
+ * "Viewing as" switch (with the player picker in player view) and the theme picker. It's a native modal `<dialog>`,
+ * so focus stays inside while it's open and goes back to the menu button when it closes (#51).
  */
 export function MenuDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { shown, props } = useModalDialog(open, onClose)
@@ -30,6 +31,7 @@ export function MenuDrawer({ open, onClose }: { open: boolean; onClose: () => vo
             <NavIcon icon={aboutItem.icon} tone={aboutItem.tone} />
             <span className="nav-item__label">{aboutItem.label}</span>
           </NavLink>
+          <FeedbackLink className="nav-item app-drawer__feedback" />
           <div className="app-drawer__section">
             <span className="nav-cards__title">Viewing as</span>
             <RoleSwitcher />

@@ -170,6 +170,15 @@ describe('Phone menu drawer', () => {
     expect(menuButton).toHaveAttribute('aria-expanded', 'false')
   })
 
+  it('carries the feedback link', async () => {
+    fakeApi(routes)
+    renderApp('/realms')
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Open menu' }))
+
+    const drawer = within(screen.getByRole('dialog', { name: 'Menu' }))
+    expect(drawer.getByRole('link', { name: /Send feedback/ })).toHaveAttribute('href', 'https://tally.so/r/xVQQpo')
+  })
+
   it('shows the player picker once switched to player view', async () => {
     fakeApi(routes)
     renderApp('/realms')
