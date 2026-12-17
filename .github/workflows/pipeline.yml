@@ -150,8 +150,8 @@ jobs:
           labels: |
             org.opencontainers.image.title=${{ matrix.title }}
 
-      # --- Pull requests: build without pushing, and scan the amd64 build locally. ---
-      - name: Build for the scan (pull request)
+      # --- Pull requests: build without pushing, and scan both platforms locally, as main does. ---
+      - name: Build amd64 for the scan (pull request)
         if: env.PUSH != 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -159,30 +159,47 @@ jobs:
           file: ${{ matrix.dockerfile }}
           platforms: linux/amd64
           load: true
-          tags: scan/realm-weaver-${{ matrix.name }}:${{ github.sha }}
+          tags: scan/realm-weaver-${{ matrix.name }}:${{ github.sha }}-amd64
+          # Always build the final stage again. Its `apk upgrade` line never changes, so a cached copy would
+          # keep the old packages after Alpine ships a fix. The build stage still uses the cache.
+          no-cache-filters: runtime
           cache-from: type=gha,scope=${{ matrix.name }}
 
       # Pinned to a commit, not a tag: trivy-action's tags were hijacked in March 2026
       # (CVE-2026-33634). Dependabot still proposes updates for SHA-pinned actions.
-      - name: Scan for vulnerabilities (pull request)
+      - name: Scan amd64 (pull request)
         if: env.PUSH != 'true'
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: scan/realm-weaver-${{ matrix.name }}:${{ github.sha }}
+          image-ref: scan/realm-weaver-${{ matrix.name }}:${{ github.sha }}-amd64
           version: v0.76.2
           severity: HIGH,CRITICAL
           ignore-unfixed: true # fail only on what an update can fix
           exit-code: '1'
 
-      # Checks that arm64 still builds. Nothing is pushed.
-      - name: Build both platforms (pull request)
+      # arm64 is what the VM runs. Alpine can publish a fix for one platform before the other, so a clean
+      # amd64 scan says nothing about arm64.
+      - name: Build arm64 for the scan (pull request)
         if: env.PUSH != 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/arm64
+          load: true
+          tags: scan/realm-weaver-${{ matrix.name }}:${{ github.sha }}-arm64
+          no-cache-filters: runtime
           cache-from: type=gha,scope=${{ matrix.name }}
+
+      - name: Scan arm64 (pull request)
+        if: env.PUSH != 'true'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: scan/realm-weaver-${{ matrix.name }}:${{ github.sha }}-arm64
+          version: v0.76.2
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
 
       # --- Main and tags: build once, push by digest, scan that digest. ---
       - name: Build and push by digest
@@ -198,6 +215,7 @@ jobs:
           outputs: type=image,name=${{ steps.image.outputs.name }},push-by-digest=true,name-canonical=true,push=true
           labels: ${{ steps.meta.outputs.labels }}
           annotations: ${{ steps.meta.outputs.annotations }}
+          no-cache-filters: runtime # fresh security updates, as in the pull request builds
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
           # Build provenance and an SBOM are attached (GHCR shows them as attestations).

@@ -44,7 +44,7 @@ A commit can't be moved, a tag can. Dependabot's `github-actions` updates alread
 
 **Least privilege.** The workflow's default is `contents: read`. A job that needs more asks for it itself (`permissions:` on the job), so only `images` and `publish` can write packages.
 
-**Pull requests** run the tests, build both images without pushing, scan the amd64 build locally, and run e2e on images built on the runner. They never push or tag. A pull request from a fork gets a read-only token anyway.
+**Pull requests** run the tests, build both images without pushing, scan the amd64 and arm64 builds locally, and run e2e on images built on the runner. They never push or tag. A pull request from a fork gets a read-only token anyway.
 
 **Concurrency.** On a pull request, a newer push cancels the older run. On `main` and tags a run is never cancelled halfway, so a tag is never left half-applied.
 
@@ -92,7 +92,7 @@ The deploy needs a one-time setup outside the repository: the Tailscale tag, pol
 ## 4. How do you diagnose it when it fails?
 | Symptom | Where to look |
 |---|---|
-| `images` fails at *Scan amd64* or *Scan arm64* | The Trivy table in the log names the package and the fixed version. Usually the base image needs an update (Dependabot's docker group) or, as on 2026-12-09, a package patched in the Dockerfile. |
+| `images` fails at *Scan amd64* or *Scan arm64* | The Trivy table in the log names the package and the fixed version. Usually the base image needs an update (Dependabot's docker group) or, as on 2026-12-09, a package patched in the Dockerfile. If only arm64 fails, Alpine may have published the fix for amd64 first (2026-12-17): wait for the arm64 package, then re-run the job. CI builds the final stage without its cache (`no-cache-filters`), so a re-run picks up new packages. |
 | `e2e` fails | Download the `playwright-report` artifact and open `index.html`. The *Container logs* step shows the API's startup (a migration error shows up there). |
 | `e2e` can't pull the image | Check that the packages are still public (GitHub profile → Packages → Package settings). |
 | `publish` fails with *points at …, not the tested …* | Something else wrote that tag at the same moment. Rerun the job. If it happens again, stop and look: nothing else should push these tags. |
