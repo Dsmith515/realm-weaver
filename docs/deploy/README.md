@@ -434,7 +434,7 @@ Two corrections from the setup:
 - [x] The pause switch tested on the VM ([D2 runbook](#turning-demo-mode-on), step 1.6, on staging 2026-12-08; [results](#d2-results)).
 - [x] The nightly reset tested end to end on the VM (step 1.7, then the demo's first night; tested locally in D2c).
 - [x] The "Demo feedback" issue form (D2c).
-- [ ] The Tally feedback form tested from a private window: no sign-in, the CAPTCHA shows, and a test answer arrives.
+- [x] The Tally feedback form tested from a private window: no sign-in, the CAPTCHA shows, and a test answer arrives (2026-12-16).
 - [x] The banner (temporary data, reset time, no personal information) and its feedback link (D2d).
 - [x] The load-test gate passed ([results](#load-test-results), 2026-12-16).
 - [x] D3 delivery working: a failing test blocks the deploy, and a bad deploy rolls back ([D3 results](#d3-results), 2026-12-15).
