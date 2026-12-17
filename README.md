@@ -4,6 +4,8 @@
 
 A procedural map generator for grid-based tactics and TTRPG play, inspired by the "keyword" portals of .Hack.
 
+**[Try the live demo](https://realmweavernexus.com)**: no account needed. Everything in it resets nightly.
+
 You combine **ritual components** to open a portal to a realm:
 
 | Component | Role | Consumed? |
@@ -120,7 +122,7 @@ Errors are ProblemDetails: `400` with field errors, `403`, `404`, `409` for a co
 | **Realms** | Your realms. A realm shows the server-rendered SVG with zoom, pan and floor tabs; Its **Objectives** (1–3, complete any one) jump to their event on the map; a GM can pin any candidate objective. **Complete an objective (GM)** records it for the party you tick (search to find players) and hands the map to those who don't hold it; any party can complete it again later, and **Player completion** lists everyone who has, with the first party marked. **Map details** shows the GM's view of what the map holds. Structure ideas (when suggested) are listed under their settlement. Click a placement to highlight it. Exports download as SVG, Markdown or JSON; the image prompt opens in a window with Copy and Download. |
 | **Components** | Admin catalog: filter, sort by any column header, create, edit (click a name; maps open on their **Map details** tab), clone (a clone must differ from its template), archive, assign to a player (with player search), and the self-assign switch. Needles have a base type and a boon; maps have rules (Map required seals a map to its holders; Components must match; Unique). |
 | **Quick Weave** | GM tool for one-shots: a realm from the whole catalog, with no inventory checks and nothing consumed. Pick each slot or leave it random within the limits (rarity, tier range, biome, realm kind, each with Select all), set size and settlement options (structures are off by default; ask for placed structures or just structure ideas), **Roll** to preview, re-roll single slots, then **Weave** exactly what's shown. The new map belongs to no one until you assign it. |
-| **About** | What Realm Weaver is for and how a ritual works. |
+| **About** | What Realm Weaver is for, how a ritual works and how it's built. |
 
 The navigation leads with the GM pages (Quick Weave, Realms, Components). Ritual and Player sit under *Player preview*: groundwork for a later session client with logins (ADR 0010). A *Viewing as GM / Player* switch in the header previews each side: player view hides the GM pages and shows the player picker (ADR 0012). It is a preview, not access control.
 
