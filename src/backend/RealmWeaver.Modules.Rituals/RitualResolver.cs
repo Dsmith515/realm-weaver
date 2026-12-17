@@ -18,7 +18,7 @@ namespace RealmWeaver.Modules.Rituals;
 /// <item>Randomize fills empty non-map slots from the player's items (consumables need quantity 1+), then rule 2.</item>
 /// </list>
 /// </summary>
-internal sealed class RitualResolver(ICatalogModule catalog, IInventoryModule inventory, Random random)
+internal sealed class RitualResolver(ICatalogModule catalog, IInventoryModule inventory, RealmSizeCap sizeCap, Random random)
 {
     public const string Missing = "missing";
     public const string Unknown = "unknown";
@@ -122,6 +122,11 @@ internal sealed class RitualResolver(ICatalogModule catalog, IInventoryModule in
         if (map is null)
         {
             CheckAdvanced(selection, layoutCoating);
+        }
+
+        if (sizeCap.Check(map?.Component) is { } tooLarge)
+        {
+            issues.Add(tooLarge);
         }
 
         var isMismatch = mismatched.Count > 0;

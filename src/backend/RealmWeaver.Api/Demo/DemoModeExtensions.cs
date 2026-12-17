@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.DataProtection;
 
+using RealmWeaver.Modules.Rituals.Contracts;
+
 namespace RealmWeaver.Api.Demo;
 
 internal static partial class DemoModeExtensions
@@ -12,6 +14,8 @@ internal static partial class DemoModeExtensions
             .Bind(section)
             .Validate(o => o.HasValidFeedbackUrl, "DemoMode:FeedbackUrl must be an absolute http or https URL.")
             .Validate(o => o.HasValidLimits, "DemoMode's caps and limits must be positive (GenerationQueue may be 0).")
+            .Validate(o => o.HasReachableSizeCaps,
+                "DemoMode:MaxRealmSize must be a size the generator allows, and DemoMode:MaxEventCount at least the most events it may roll for a realm that size.")
             .Validate(o => o.HasValidTrustedProxyNetworks, "DemoMode:TrustedProxyNetworks must be CIDR ranges, such as 172.30.0.0/24.")
             .ValidateOnStart();
         builder.Services.AddSingleton<DemoSessions>();
@@ -21,6 +25,7 @@ internal static partial class DemoModeExtensions
         if (options.LimitsApply)
         {
             builder.Services.AddDemoLimits(options);
+            builder.Services.AddSingleton(new RealmSizeCap(options.MaxRealmSize)); // for the sizes a visitor leaves out
         }
 
         var dataProtection = builder.Services.AddDataProtection().SetApplicationName("RealmWeaver");

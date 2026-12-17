@@ -12,7 +12,7 @@ namespace RealmWeaver.Modules.Rituals;
 /// there's no inventory step; the map (when new) and the realm are written in one unit of work, both unowned.
 /// The GM can hand the map to a player afterwards with the normal Assign action.
 /// </summary>
-internal sealed class QuickWeaveService(ICatalogModule catalog, IRealmsModule realms, UnitOfWork unitOfWork, Random random)
+internal sealed class QuickWeaveService(ICatalogModule catalog, IRealmsModule realms, UnitOfWork unitOfWork, RealmSizeCap sizeCap, Random random)
 {
     public const string NoCandidates = "no-candidates";
 
@@ -57,6 +57,11 @@ internal sealed class QuickWeaveService(ICatalogModule catalog, IRealmsModule re
             coating ??= await RandomAsync(RitualSlot.Coating, ComponentType.Coating, c =>
                 (limits.Kinds is not { Count: > 0 } kinds || kinds.Contains(c.Coating!.RealmKind))
                 && (limits.MobTypes is not { Count: > 0 } mobTypes || c.Coating!.MobTypes.Any(m => mobTypes.Contains(m, StringComparer.Ordinal))));
+        }
+
+        if (sizeCap.Check(map?.Component) is { } tooLarge)
+        {
+            issues.Add(tooLarge);
         }
 
         if (map is null && coating is not null)
@@ -190,7 +195,7 @@ internal sealed class QuickWeaveService(ICatalogModule catalog, IRealmsModule re
         var coating = preview.Coating!.Component;
         var existingMap = preview.Map?.Component;
         var variant = RitualResolver.EncounterVariantFor(preview.IsMismatch, needle.Id, thread.Id, coating.Id);
-        var generation = RitualService.BuildRequest(
+        var generation = sizeCap.Apply(RitualService.BuildRequest(
             existingMap?.Map,
             recipe,
             preview.IsMismatch,
@@ -203,7 +208,7 @@ internal sealed class QuickWeaveService(ICatalogModule catalog, IRealmsModule re
             request.Height,
             request.EventCount,
             request.Population,
-            request.Settlements);
+            request.Settlements));
 
         RealmDocument document;
         try

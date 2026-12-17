@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 using RealmWeaver.Infrastructure.Persistence;
+using RealmWeaver.Modules.Rituals.Contracts;
 using RealmWeaver.Modules.Rituals.Endpoints;
 using RealmWeaver.Modules.Rituals.Persistence;
 
@@ -14,6 +16,7 @@ public static class RitualsModule
     public static IServiceCollection AddRitualsModule(this IServiceCollection services)
     {
         services.AddModuleDbContext<RitualsDbContext>(RitualsDbContext.Schema);
+        services.TryAddSingleton(RealmSizeCap.None); // a host may register its own
         services.AddScoped(sp => ActivatorUtilities.CreateInstance<RitualResolver>(sp, Random.Shared));
         services.AddScoped<RitualService>();
         services.AddScoped<RunCompletionService>();
