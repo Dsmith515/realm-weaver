@@ -172,7 +172,24 @@ You need three terminals: one on the VM and two on your PC.
 8. **Record the result** below, and tick the launch checklist.
 
 #### Load-test results
-None yet.
+**Before the public launch (2026-12-16): passed,** on release `c030485`, from the maintainer's PC through the tunnel.
+
+| Check | Result | Limit |
+|---|---|---|
+| p95 reads | 124 ms (p99 177 ms, slowest 1.31 s, 3,690 reads) | 500 ms |
+| 5xx or no answer | 0 | 0 |
+| Burst of 40 weaves | 24 got 429, each with `Retry-After` | at least 1 |
+| Steady weaves | 21, all 201 | all 201 |
+| Peak memory: API | 20.8% | 80% |
+| Peak memory: Postgres | 5.8% | 80% |
+| Peak memory: web | 2.9% | 80% |
+| Peak memory: Aspire dashboard | 36.1% | 80% |
+
+- No container restarted, and the live demo felt normal to click around in during the run.
+- The times include the trip from the PC to the VM: 36 to 94 ms for `/health` beforehand.
+- The runbook worked as written, the SSH tunnel through Tailscale SSH included.
+- The realms were bigger than the demo means to allow: a weave that leaves its size out isn't held to the 60-tile cap (#100). So the run was harder than it needed to be, not easier.
+- It didn't cover maps with a long completion history (#101).
 
 ## Runbooks
 ### D1: the first manual deploy
@@ -418,7 +435,7 @@ Two corrections from the setup:
 - [x] The nightly reset tested end to end on the VM (step 1.7, then the demo's first night; tested locally in D2c).
 - [x] The "Demo feedback" issue form (D2c).
 - [x] The banner (temporary data, reset time, no personal information) and its feedback link (D2d).
-- [ ] The load-test gate passed.
+- [x] The load-test gate passed ([results](#load-test-results), 2026-12-16).
 - [x] D3 delivery working: a failing test blocks the deploy, and a bad deploy rolls back ([D3 results](#d3-results), 2026-12-15).
 
 **Optional:**
