@@ -9,7 +9,8 @@ namespace RealmWeaver.Api.Demo;
 /// <summary>
 /// The demo's size caps (ADR 0015), checked like any other request validation: a realm's width, height and event count
 /// when a visitor asks for them, and the length of a note. The generator's own limits (<c>GeneratorLimits</c>) don't
-/// change, so generated output doesn't either (ADR 0002). A size the visitor leaves out is the generator's to choose.
+/// change, so generated output doesn't either (ADR 0002). A size the visitor leaves out is chosen within the cap when the
+/// realm is woven (<see cref="RealmSizeCap"/>).
 /// </summary>
 public static class DemoInputCaps
 {

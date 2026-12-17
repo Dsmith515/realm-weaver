@@ -32,6 +32,7 @@ internal sealed class RitualService(
     ICatalogModule catalog,
     IInventoryModule inventory,
     IRealmsModule realms,
+    RealmSizeCap sizeCap,
     TimeProvider clock)
 {
     public async Task<RitualResultDto?> GetAsync(Guid ritualId, CancellationToken cancellationToken)
@@ -77,8 +78,9 @@ internal sealed class RitualService(
         var variant = RitualResolver.EncounterVariantFor(preview.IsMismatch, needle.Id, thread.Id, coating.Id);
         var recipe = resolution.MapRecipe ?? (existingMap is null ? null : LegacyRecipe(resolution));
         // A ritual leaves settlements to the event rolls; shaping them is for a GM's Quick Weave (and Thimbles, later).
-        var request = BuildRequest(
-            existingMap?.Map, recipe, preview.IsMismatch, needle, thread, coating, preview.DangerModifier, variant, selection.Width, selection.Height, selection.EventCount);
+        // The size cap applies here, not to the selection: that was hashed above, and a size the player set would skip reopening a known map.
+        var request = sizeCap.Apply(BuildRequest(
+            existingMap?.Map, recipe, preview.IsMismatch, needle, thread, coating, preview.DangerModifier, variant, selection.Width, selection.Height, selection.EventCount));
 
         RealmDocument document;
         try

@@ -1,5 +1,8 @@
 using System.Net;
 
+using RealmWeaver.Generation.Events;
+using RealmWeaver.Generation.Model;
+
 namespace RealmWeaver.Api.Demo;
 
 /// <summary>
@@ -28,13 +31,17 @@ public sealed class DemoModeOptions
     /// </summary>
     public string? DataProtectionKeysPath { get; set; }
 
-    // Size caps (ADR 0015): checked in request validation, never by changing GeneratorLimits (ADR 0002).
+    // Size caps (ADR 0015), kept without changing GeneratorLimits (ADR 0002): sizes a visitor asks for are checked in
+    // request validation, and sizes they leave out are chosen within the cap (RealmSizeCap).
 
-    /// <summary>The largest width or height a visitor may ask for. Sizes left to the generator aren't affected.</summary>
+    /// <summary>The largest width or height of a realm, whether the visitor asks for a size or leaves it out.</summary>
     public int MaxRealmSize { get; set; } = 60;
 
-    /// <summary>The most events a visitor may ask for.</summary>
-    public int MaxEventCount { get; set; } = 30;
+    /// <summary>
+    /// The most events a visitor may ask for. An event count left out needs no cap of its own: the generator scales it to
+    /// the realm's size, and startup checks that a realm at <see cref="MaxRealmSize"/> can't roll more than this. The default is the most a 60×60 realm holds (<see cref="EventBudget.OverrideCap"/>).
+    /// </summary>
+    public int MaxEventCount { get; set; } = 27;
 
     /// <summary>The longest inventory note, in characters, after trimming.</summary>
     public int MaxNotesLength { get; set; } = 280;
@@ -96,8 +103,13 @@ public sealed class DemoModeOptions
         && ExportConcurrency > 0 && ExportQueue >= 0
         && NewVisitorsPerIpPerHour > 0 && MaxPlayers > 0;
 
+    /// <summary>Whether the generator can keep to the size caps when a visitor leaves the size or event count out.</summary>
+    internal bool HasReachableSizeCaps =>
+        MaxRealmSize is >= GeneratorLimits.MinSize and <= GeneratorLimits.MaxSize
+        && MaxEventCount >= EventBudget.DefaultRange(MaxRealmSize * MaxRealmSize).Max;
+
     /// <summary>Demo mode is on and its limits are valid (invalid ones stop the app at startup instead).</summary>
-    internal bool LimitsApply => Enabled && HasValidLimits && HasValidTrustedProxyNetworks;
+    internal bool LimitsApply => Enabled && HasValidLimits && HasReachableSizeCaps && HasValidTrustedProxyNetworks;
 
     internal bool HasValidTrustedProxyNetworks => TrustedProxyNetworks.All(n => IPNetwork.TryParse(n.Trim(), out _));
 }

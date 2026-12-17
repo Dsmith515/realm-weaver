@@ -216,7 +216,7 @@ The limits (D2b) are `DemoMode` settings with these defaults, each changeable on
 | Setting | Default | What it limits |
 |---|---|---|
 | `Paused` | `false` | When on, every API write gets 503; reads keep working |
-| `MaxRealmSize`, `MaxEventCount` | 60, 30 | The width, height and events a visitor may ask for (400 past them) |
+| `MaxRealmSize`, `MaxEventCount` | 60, 27 | The width, height and events of a realm: 400 past them, and sizes left out are chosen within them. `MaxEventCount` must cover what the generator may roll at `MaxRealmSize` (25 at 60), or the API won't start; 27 is the most a 60×60 realm holds |
 | `MaxNotesLength` | 280 | An inventory note, in characters |
 | `MaxRequestBodyBytes` | 16384 | Kestrel's request body limit |
 | `WritesPerVisitorPerMinute` | 30 | Writes per session, or per IP without one (429 past it) |

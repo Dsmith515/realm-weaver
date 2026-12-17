@@ -137,6 +137,127 @@ public class DemoLimitsTests(DemoApiFactory factory)
         Assert.Contains("notes", (await longNotes.ReadJsonAsync<Problem>()).Errors!.Keys);
     }
 
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData(20, null)]
+    [InlineData(null, 20)]
+    public async Task A_Quick_Weave_that_leaves_a_size_out_stays_within_the_cap(int? width, int? height)
+    {
+        await using var app = factory.With(("DemoMode:MaxRealmSize", "20"));
+        using var visitor = DemoApiFactory.CreateVisitor(app);
+        await StatusAsync(visitor);
+
+        for (var i = 0; i < 5; i++)
+        {
+            // A field coating: now and then the generator can't fit a dungeon's rooms on a floor this small.
+            var response = await visitor.PostJsonAsync("/api/gm/weave", new QuickWeaveRequest(CoatingId: BeastwardWax, Width: width, Height: height));
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            var woven = await response.ReadJsonAsync<QuickWeaveResultDto>();
+
+            var realm = (await GetRealmAsync(visitor, woven.RealmId)).Summary;
+            Assert.InRange(realm.Width, 15, 20);
+            Assert.InRange(realm.Height, 15, 20);
+            Assert.Equal(width ?? realm.Width, realm.Width);
+            Assert.Equal(height ?? realm.Height, realm.Height);
+        }
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData(50, null)]
+    [InlineData(null, 50)]
+    public async Task A_size_left_out_is_chosen_large_enough_for_the_events_asked_for(int? width, int? height)
+    {
+        await using var app = factory.With(("DemoMode:MaxRealmSize", "60"));
+        using var visitor = DemoApiFactory.CreateVisitor(app);
+        await StatusAsync(visitor);
+
+        for (var i = 0; i < 8; i++)
+        {
+            // 20 events need at least 2,400 tiles; a field coating, because a dungeon takes no event count.
+            var response = await visitor.PostJsonAsync(
+                "/api/gm/weave", new QuickWeaveRequest(CoatingId: BeastwardWax, Width: width, Height: height, EventCount: 20));
+            Assert.True(response.StatusCode == HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+
+            var realm = (await GetRealmAsync(visitor, (await response.ReadJsonAsync<QuickWeaveResultDto>()).RealmId)).Summary;
+            Assert.InRange(realm.Width, 15, 60);
+            Assert.InRange(realm.Height, 15, 60);
+        }
+    }
+
+    [Fact]
+    public async Task A_ritual_that_leaves_the_size_out_stays_within_the_cap_and_still_replays_and_reopens()
+    {
+        await using var app = factory.With(("DemoMode:MaxRealmSize", "20"));
+        using var visitor = DemoApiFactory.CreateVisitor(app);
+        var player = (await StatusAsync(visitor)).PlayerId!.Value;
+        foreach (var componentId in new[] { WheatgoldThread, BeastwardWax })
+        {
+            var grant = await visitor.PostJsonAsync($"/api/components/{componentId}/assign", new AssignComponentInput(player, 3));
+            Assert.Equal(HttpStatusCode.OK, grant.StatusCode);
+        }
+
+        var selection = new RitualSelection(player, BeginnerNeedle, WheatgoldThread, BeastwardWax);
+        var key = $"capped-{Guid.NewGuid()}";
+
+        var first = await PerformOkAsync(visitor, selection, key);
+        var replay = await PerformAsync(visitor, selection, key);
+        var reopened = await PerformOkAsync(visitor, selection);
+
+        var realm = await GetRealmAsync(visitor, first.RealmId);
+        Assert.InRange(realm.Summary.Width, 15, 20);
+        Assert.InRange(realm.Summary.Height, 15, 20);
+
+        // The cap fills the size in after the request is hashed, so a retry is still the same request...
+        Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
+        Assert.Equal(first, await replay.ReadJsonAsync<RitualResultDto>());
+
+        // ...and it doesn't count as a size the visitor chose, so the same ingredients still reopen the same realm.
+        Assert.Equal(first.MapId, reopened.MapId);
+        Assert.Equal(realm.AreasJson("terrainRows"), (await GetRealmAsync(visitor, reopened.RealmId)).AreasJson("terrainRows"));
+    }
+
+    [Fact]
+    public async Task A_map_from_before_the_cap_was_lowered_is_refused()
+    {
+        using var earlier = factory.CreateVisitor();
+        await StatusAsync(earlier);
+        var woven = await (await earlier.PostJsonAsync("/api/gm/weave", new QuickWeaveRequest(CoatingId: BeastwardWax, Width: 40, Height: 18))).ReadJsonAsync<QuickWeaveResultDto>();
+
+        await using var app = factory.With(("DemoMode:MaxRealmSize", "20"));
+        using var visitor = DemoApiFactory.CreateVisitor(app);
+        var player = (await StatusAsync(visitor)).PlayerId!.Value;
+
+        var weave = await visitor.PostJsonAsync("/api/gm/weave", new QuickWeaveRequest(MapId: woven.MapId));
+        var ritual = await PreviewAsync(visitor, new RitualPreviewRequest(player, MapId: woven.MapId));
+
+        Assert.Equal(HttpStatusCode.BadRequest, weave.StatusCode);
+        Assert.Contains("mapId", (await weave.ReadJsonAsync<Problem>()).Errors!.Keys);
+        Assert.Contains(ritual.Issues, i => i.Field == "mapId" && i.Message.Contains("at most 20", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task The_most_events_the_demo_offers_can_be_woven()
+    {
+        using var visitor = factory.CreateVisitor();
+        var most = (await StatusAsync(visitor)).MaxEventCount;
+
+        var response = await visitor.PostJsonAsync("/api/gm/weave", new QuickWeaveRequest(CoatingId: BeastwardWax, EventCount: most));
+
+        Assert.True(response.StatusCode == HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+    }
+
+    [Theory]
+    [InlineData("DemoMode:MaxRealmSize", "14")]   // below the generator's smallest realm
+    [InlineData("DemoMode:MaxRealmSize", "100")]  // a 100x100 realm may roll 50 events, over the event cap
+    [InlineData("DemoMode:MaxEventCount", "24")]  // a 60x60 realm may roll 25
+    public void Caps_the_generator_could_not_keep_to_stop_the_app_at_startup(string key, string value)
+    {
+        using var app = factory.With((key, value));
+
+        Assert.Throws<OptionsValidationException>(() => app.CreateClient());
+    }
+
     [Fact]
     public void Request_bodies_are_capped_in_Kestrel()
     {

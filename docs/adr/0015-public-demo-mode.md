@@ -41,7 +41,7 @@ A **`DemoMode`** configuration section, off by default and on only in the `demo`
 | **Changes what everyone shares** | Creating, editing, cloning and archiving components (`/api/components` writes); the player-sharing settings (`PUT /api/settings`) | Returns 403 with a ProblemDetails reason saying the demo keeps the catalog fixed |
 
 **Limits.** These are enforced in the API, never by changing `GeneratorLimits`, which would change generated output and need a version bump under ADR 0002:
-- **Size caps:** realm size and event counts are capped below the generator's own limits, and checked in request validation.
+- **Size caps:** realm size and event counts are capped below the generator's own limits. A size a visitor asks for is checked in request validation. (Amended 2026-12-16: a size they leave out used to be the generator's to choose, up to its own limit of 100. It's now chosen within the cap when the realm is woven, and a recorded map over the cap is refused.)
 - **Text:** notes have a short maximum length. Request bodies are small (Kestrel `MaxRequestBodySize`).
 - **Visitor caps:** a limit on new visitors per IP per hour and on visitor players in total. Past either cap, a new visitor gets no player and no session (`full: true`) until a place frees up or the reset comes. (Amended 2026-12-09: they used to share a random existing player, but a session can read and change its player's notes and items, so sharing handed one visitor's player to a stranger.)
 - **Rate limiting** with ASP.NET Core's built-in rate limiter:
