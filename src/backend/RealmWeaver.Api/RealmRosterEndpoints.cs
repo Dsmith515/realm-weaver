@@ -49,13 +49,12 @@ internal static class RealmRosterEndpoints
             });
         }
 
-        if (await realms.GetSummaryAsync(id, cancellationToken) is not { } summary
-            || await realms.GetCompletionsAsync(id, cancellationToken: cancellationToken) is not { } completions)
+        if (await realms.GetSummaryAsync(id, cancellationToken) is not { } summary)
         {
             return Problems.NotFound("Realm", id);
         }
 
-        var counts = completions.Players.ToDictionary(p => p.Id, p => p.Completions);
+        var counts = await realms.CountCompletionsByPlayerAsync(summary.MapComponentId, cancellationToken);
         var completersHolding = await inventory.HoldersAsync(summary.MapComponentId, [.. counts.Keys], cancellationToken);
         var players = await inventory.ListPlayersPageAsync(search, page, pageSize, all ? [] : [.. completersHolding], cancellationToken);
         var weaver = summary.PlayerId is { } weaverId ? await inventory.GetPlayerAsync(weaverId, cancellationToken) : null;

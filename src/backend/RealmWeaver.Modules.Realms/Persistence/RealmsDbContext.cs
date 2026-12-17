@@ -96,6 +96,26 @@ internal sealed class Completion
     public DateTimeOffset CompletedAt { get; set; }
 }
 
+/// <summary>
+/// One player's completions on one map, kept up to date in the same transaction as each <see cref="Completion"/>, so
+/// who has completed something can be read without loading the map's whole history.
+/// </summary>
+internal sealed class Completer
+{
+    /// <summary>A plain id: maps live in the Catalog module.</summary>
+    public Guid MapComponentId { get; set; }
+
+    /// <summary>A plain id: players live in the Inventory module.</summary>
+    public Guid PlayerId { get; set; }
+
+    /// <summary>The player's name at their newest completion (ADR 0006).</summary>
+    public required string Name { get; set; }
+
+    public int Completions { get; set; }
+
+    public DateTimeOffset FirstCompletedAt { get; set; }
+}
+
 internal sealed class RealmsDbContext(DbContextOptions<RealmsDbContext> options) : DbContext(options)
 {
     public const string Schema = "realms";
@@ -103,6 +123,8 @@ internal sealed class RealmsDbContext(DbContextOptions<RealmsDbContext> options)
     public DbSet<Realm> Realms => Set<Realm>();
 
     public DbSet<Completion> Completions => Set<Completion>();
+
+    public DbSet<Completer> Completers => Set<Completer>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -132,6 +154,14 @@ internal sealed class RealmsDbContext(DbContextOptions<RealmsDbContext> options)
             completion.Property(c => c.Players).HasColumnType("jsonb");
             completion.HasOne<Realm>().WithMany().HasForeignKey(c => c.RealmId).OnDelete(DeleteBehavior.Cascade);
             completion.HasIndex(c => new { c.MapComponentId, c.CompletedAt });
+        });
+
+        modelBuilder.Entity<Completer>(completer =>
+        {
+            completer.ToTable("completers");
+            completer.HasKey(c => new { c.MapComponentId, c.PlayerId });
+            completer.Property(c => c.Name).HasMaxLength(60);
+            completer.HasIndex(c => new { c.MapComponentId, c.FirstCompletedAt });
         });
     }
 }

@@ -18,10 +18,43 @@ namespace RealmWeaver.Modules.Realms.Persistence.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("realms")
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+            modelBuilder.Entity("RealmWeaver.Modules.Realms.Persistence.Completer", b =>
+                {
+                    b.Property<Guid>("MapComponentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("map_component_id");
+
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("player_id");
+
+                    b.Property<int>("Completions")
+                        .HasColumnType("integer")
+                        .HasColumnName("completions");
+
+                    b.Property<DateTimeOffset>("FirstCompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("first_completed_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("name");
+
+                    b.HasKey("MapComponentId", "PlayerId")
+                        .HasName("pk_completers");
+
+                    b.HasIndex("MapComponentId", "FirstCompletedAt")
+                        .HasDatabaseName("ix_completers_map_component_id_first_completed_at");
+
+                    b.ToTable("completers", "realms");
+                });
 
             modelBuilder.Entity("RealmWeaver.Modules.Realms.Persistence.Completion", b =>
                 {

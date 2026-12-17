@@ -4161,6 +4161,7 @@
         "required": [
           "completions",
           "players",
+          "playerCount",
           "page",
           "pageSize",
           "totalCount"
@@ -4178,6 +4179,10 @@
             "items": {
               "$ref": "#/components/schemas/CompleterDto"
             }
+          },
+          "playerCount": {
+            "type": "integer",
+            "format": "int32"
           },
           "page": {
             "type": "integer",

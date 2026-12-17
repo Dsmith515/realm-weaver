@@ -33,35 +33,17 @@ internal sealed class RunCompletionService(
 
         // Names and attuned needles are copied onto the completion (ADR 0006), so the history reads without calling
         // Inventory or Catalog, and says what each player brought to that run.
-        var party = new List<PlayerDto>();
-        var unknown = new List<Guid>();
-        foreach (var playerId in input.PlayerIds)
-        {
-            if (await inventory.GetPlayerAsync(playerId, cancellationToken) is { } player)
-            {
-                party.Add(player);
-            }
-            else
-            {
-                unknown.Add(playerId);
-            }
-        }
-
+        var players = await inventory.GetPlayersAsync(input.PlayerIds, cancellationToken);
+        var unknown = input.PlayerIds.Where(id => !players.ContainsKey(id)).ToList();
         if (unknown.Count > 0)
         {
             return new CompletionOutcome.UnknownPlayers(unknown);
         }
 
+        var party = input.PlayerIds.Select(id => players[id]).ToList();
         var needles = await AttunedNeedles.CopyAsync(catalog, party, cancellationToken);
         var map = await catalog.GetComponentAsync(summary.MapComponentId, cancellationToken);
-        var held = new HashSet<Guid>();
-        foreach (var player in party)
-        {
-            if ((await inventory.GetInventoryAsync(player.Id, cancellationToken))?.Any(i => i.Component.Id == summary.MapComponentId) == true)
-            {
-                held.Add(player.Id);
-            }
-        }
+        var held = await inventory.HoldersAsync(summary.MapComponentId, input.PlayerIds, cancellationToken);
 
         // Without an explicit list, everyone who doesn't hold the map yet receives it.
         var recipients = input.MapRecipientIds ?? [.. party.Select(p => p.Id).Where(id => !held.Contains(id))];
@@ -115,8 +97,8 @@ internal sealed class RunCompletionService(
                     received.Clear();
                     received.AddRange(given.Where(added.Contains));
 
-                    var players = party.Select(p => new CompletionPlayerDto(p.Id, p.Name, received.Contains(p.Id), needles.GetValueOrDefault(p.Id))).ToList();
-                    var completion = await realms.CompleteAsync(realmId, input.ObjectiveKey, players, ct);
+                    var recorded = party.Select(p => new CompletionPlayerDto(p.Id, p.Name, received.Contains(p.Id), needles.GetValueOrDefault(p.Id))).ToList();
+                    var completion = await realms.CompleteAsync(realmId, input.ObjectiveKey, recorded, ct);
 
                     // Nothing was recorded (unknown objective, or the realm is gone), so undo the grants too.
                     return completion.Result == CompletionResult.Completed ? completion : throw new CompletionNotRecordedException(completion);

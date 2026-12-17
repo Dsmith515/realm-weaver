@@ -1124,6 +1124,8 @@ export interface components {
             completions: components["schemas"]["RealmCompletionDto"][];
             players: components["schemas"]["CompleterDto"][];
             /** Format: int32 */
+            playerCount: number;
+            /** Format: int32 */
             page: number;
             /** Format: int32 */
             pageSize: number;

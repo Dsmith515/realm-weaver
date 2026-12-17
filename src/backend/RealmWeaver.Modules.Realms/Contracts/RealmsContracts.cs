@@ -96,15 +96,20 @@ public sealed record CompletionPlayerDto(Guid Id, string Name, bool MapGiven, At
 public sealed record CompleterDto(Guid Id, string Name, int Completions, DateTimeOffset FirstCompletedAt, bool InFirstCompletion);
 
 /// <summary>
-/// A page of a map's completion history, newest first (<see cref="TotalCount"/> across all pages), and everyone who has
-/// completed something on it (always all of them).
+/// A page of a map's completion history, newest first (<see cref="TotalCount"/> across all pages), and the players who
+/// have completed something on it: the earliest ones, at most <see cref="MaxPlayers"/>, whatever the page.
+/// <see cref="PlayerCount"/> counts all of them.
 /// </summary>
 public sealed record RealmCompletionsDto(
     IReadOnlyList<RealmCompletionDto> Completions,
     IReadOnlyList<CompleterDto> Players,
+    int PlayerCount,
     int Page,
     int PageSize,
-    int TotalCount);
+    int TotalCount)
+{
+    public const int MaxPlayers = 50;
+}
 
 public enum CompletionResult
 {
@@ -163,15 +168,19 @@ public interface IRealmsModule
 
     /// <summary>
     /// Records that <paramref name="players"/> completed one of the realm's rolled objectives (or its pin). Repeatable:
-    /// each call adds a completion. Joins the caller's unit of work when one is running.
+    /// each call adds a completion and updates the players' counts, as two writes. The caller runs it in a unit of work,
+    /// so they commit or roll back together (ADR 0005).
     /// </summary>
     Task<RealmCompletionResult> CompleteAsync(Guid realmId, string objectiveKey, IReadOnlyList<CompletionPlayerDto> players, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// A page of the completion history of the realm's map, newest first, with everyone who completed something. Null
-    /// when the realm doesn't exist.
+    /// A page of the completion history of the realm's map, newest first, with the first players who completed
+    /// something. Null when the realm doesn't exist.
     /// </summary>
     Task<RealmCompletionsDto?> GetCompletionsAsync(Guid realmId, int page = 1, int pageSize = 10, CancellationToken cancellationToken = default);
+
+    /// <summary>How many completions each player has on a map. Players with none are left out.</summary>
+    Task<IReadOnlyDictionary<Guid, int>> CountCompletionsByPlayerAsync(Guid mapComponentId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// The first non-mirror realm opened from a map, with a digest of its mobs, loot and resource nodes.

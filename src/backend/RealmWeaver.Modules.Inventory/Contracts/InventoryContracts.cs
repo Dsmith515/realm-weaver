@@ -51,6 +51,9 @@ public interface IInventoryModule
 {
     Task<PlayerDto?> GetPlayerAsync(Guid playerId, CancellationToken cancellationToken = default);
 
+    /// <summary>The players with these ids, by id. Unknown ids are left out.</summary>
+    Task<IReadOnlyDictionary<Guid, PlayerDto>> GetPlayersAsync(IReadOnlyCollection<Guid> playerIds, CancellationToken cancellationToken = default);
+
     /// <summary>Creates a player with the starter kit. The caller has checked the name (at most 60 characters).</summary>
     Task<PlayerDto> CreatePlayerAsync(string name, CancellationToken cancellationToken = default);
 

@@ -351,8 +351,8 @@ export function useObjectiveCandidates(realmId: string, enabled: boolean) {
 export const completionsPageSize = 10
 
 /**
- * The completion history of the realm's map, newest first, a page at a time ("Show more" fetches the next), and everyone
- * who has completed something there (on every page, from the whole history).
+ * The completion history of the realm's map, newest first, a page at a time ("Show more" fetches the next), and the first
+ * players who completed something there (the same on every page; `playerCount` counts everyone).
  */
 export function useCompletions(realmId: string) {
   return useInfiniteQuery({

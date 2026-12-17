@@ -16,8 +16,9 @@ The same round of feedback separated what a player sees on a map from what the G
 - **Completions belong to the map.** Every run woven from the same map shares one history (`GET /api/realms/{id}/completions`).
   - The earliest completion is the *first to complete*. Ties go to the lower (time-ordered) id.
   - Realm summaries carry a `completionCount` for the list badge.
+  - **Amended 2026-12-16 (#101):** `realms.completers` keeps one row per map and player (newest name, completion count, first completion), updated in the same transaction as the completion. The history and the roster used to load every completion of the map to work this out, and ten such reads at once on 30,000 completions ran the 1 GiB API out of memory. The history now lists the first 50 players and counts the rest (`playerCount`).
 - **The GM completes for a party.** `POST /api/realms/{id}/completion` takes `{ objectiveKey, playerIds, mapRecipientIds? }`.
-  - An objective and at least one known player are required.
+  - An objective and at least one known player are required, and at most 30 players (amended 2026-12-16, #101), because each player adds a grant to the transaction.
   - With no `mapRecipientIds`, every player in the party who doesn't hold the map receives it. An empty list hands it to no one.
   - Recipients must be in the party. A Unique map takes one recipient, and the GM picks who keeps it.
   - The GM picks the party from a paged roster (`GET /api/realms/{id}/roster`), composed in the API host from the Inventory (players, map holders) and Realms (completions) contracts. By default it leaves out players who completed an objective and hold the map, since there's nothing left to give them. It always returns the weaver, so they can start selected.
