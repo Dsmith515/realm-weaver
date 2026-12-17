@@ -83,6 +83,6 @@ The map is drawn fresh on every request, and the demo runs 4 exports at once wit
 3. Whether the name picker really leaves `RealmDocument` alone.
 4. Anything above that contradicts an ADR or `DESIGN.md`.
 
-The built pages have their own handoff: [`realms-list-verification.md`](realms-list-verification.md).
+The built pages were verified and merged in #134.
 
 Label findings *defect* or *preference*. The settled choices at the top aren't up for review unless one causes a defect.

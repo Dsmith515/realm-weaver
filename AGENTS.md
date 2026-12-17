@@ -62,7 +62,7 @@ Everything else in this file applies to every agent. This section says who does 
   7. Codex verifies it, when asked.
 
   The default is one review round. Minor changes skip the cycle.
-- **The verification handoff.** When Claude finishes step 6, it writes a short handoff for Codex in `docs/design/` (for example `ui-1-verification.md`) and links it from the PR. It covers: the branch and commit; what changed, with the pages, components and source files; the review findings it addresses; the tests run and their results; known limitations and any deviation from the approved plan; the areas that most need independent checking; and how to run and test it. It links to the plan and `DESIGN.md` instead of repeating them.
+- **The verification handoff.** When Claude finishes step 6, it writes a short handoff for Codex in `docs/design/` (for example `<change>-verification.md`) and links it from the PR. It's deleted once the review is finished; git history keeps it. It covers: the branch and commit; what changed, with the pages, components and source files; the review findings it addresses; the tests run and their results; known limitations and any deviation from the approved plan; the areas that most need independent checking; and how to run and test it. It links to the plan and `DESIGN.md` instead of repeating them.
 - **Review reports:**
   - Name the commit or branch reviewed.
   - Label each finding a *defect* (objective) or a *preference* (subjective).
