@@ -70,7 +70,8 @@ services:
       DemoMode__Paused: ${DEMO_PAUSED:-false}
       # When sessions end and the banner says the demo resets. Keep it in step with deploy/demo-reset/realm-weaver-reset@.timer.
       DemoMode__ResetTimeUtc: "09:00"
-      DemoMode__FeedbackUrl: https://github.com/Dsmith515/realm-weaver/issues/new?template=demo-feedback.yml
+      # A Tally form, so visitors need no GitHub account. Edit it in the maintainer's Tally account.
+      DemoMode__FeedbackUrl: https://tally.so/r/xVQQpo
       # The keys that sign visitors' session cookies, on a volume, so restarting the API keeps everyone signed in.
       DemoMode__DataProtectionKeysPath: /home/app/data-protection-keys
       # Trust CF-Connecting-IP only from this project's network (pinned below), where the web container's nginx is the

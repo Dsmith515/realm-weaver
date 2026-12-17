@@ -1,4 +1,4 @@
-# The demo banner's feedback link opens this form (DemoMode__FeedbackUrl in deploy/compose.demo.yml).
+# For people who prefer GitHub. The demo banner links to a Tally form with the same questions (ADR 0015).
 name: Demo feedback
 description: Something you noticed while trying the Realm Weaver demo
 title: "Demo feedback: "

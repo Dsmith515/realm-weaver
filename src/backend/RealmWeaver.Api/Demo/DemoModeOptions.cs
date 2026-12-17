@@ -22,7 +22,7 @@ public sealed class DemoModeOptions
     /// <summary>When the nightly reset wipes the demo, in UTC. Sessions end then, and the banner shows it.</summary>
     public TimeOnly ResetTimeUtc { get; set; } = new(9, 0);
 
-    /// <summary>Where the banner's feedback link goes (the "Demo feedback" issue form). Absolute http or https.</summary>
+    /// <summary>Where the banner's feedback link goes (a form that needs no account). Absolute http or https.</summary>
     public Uri? FeedbackUrl { get; set; }
 
     /// <summary>

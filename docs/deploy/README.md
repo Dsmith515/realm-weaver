@@ -209,7 +209,7 @@ The step-by-step runbook is [`d1-first-deploy.md`](d1-first-deploy.md). It's don
 What's in the repo (D2c):
 - [`deploy/compose.demo.yml`](../../deploy/compose.demo.yml) turns `DemoMode` on with a Data Protection keys volume, the reset time, the feedback link, and a pinned network (`10.89.81.0/24`) listed in `TrustedProxyNetworks`. [`compose.staging.yml`](../../deploy/compose.staging.yml) has the same lines commented out for a rehearsal, on `10.89.82.0/24`.
 - [`deploy/demo-reset/`](../../deploy/demo-reset/): `realm-weaver-reset.sh <demo|staging>` and its systemd units. The timer resets the demo at **09:00 UTC** (3 am CST, 4 am CDT): it pauses the API, lets requests in flight finish, runs `down --volumes`, then `up -d --wait`. The site is down for about a minute.
-- [`.github/ISSUE_TEMPLATE/demo-feedback.yml`](../../.github/ISSUE_TEMPLATE/demo-feedback.yml), the "Demo feedback" form the banner links to. GitHub only offers it once it's on `main`.
+- [`.github/ISSUE_TEMPLATE/demo-feedback.yml`](../../.github/ISSUE_TEMPLATE/demo-feedback.yml), the "Demo feedback" form for people who prefer GitHub. The banner links to a [Tally form](https://tally.so/r/xVQQpo) that needs no account (since 2026-12-16).
 
 The limits (D2b) are `DemoMode` settings with these defaults, each changeable on the VM through an environment variable such as `DemoMode__WritesPerMinute`. How they work: [`rate-limiting.md`](../learning/rate-limiting.md).
 
@@ -434,6 +434,7 @@ Two corrections from the setup:
 - [x] The pause switch tested on the VM ([D2 runbook](#turning-demo-mode-on), step 1.6, on staging 2026-12-08; [results](#d2-results)).
 - [x] The nightly reset tested end to end on the VM (step 1.7, then the demo's first night; tested locally in D2c).
 - [x] The "Demo feedback" issue form (D2c).
+- [ ] The Tally feedback form tested from a private window: no sign-in, the CAPTCHA shows, and a test answer arrives.
 - [x] The banner (temporary data, reset time, no personal information) and its feedback link (D2d).
 - [x] The load-test gate passed ([results](#load-test-results), 2026-12-16).
 - [x] D3 delivery working: a failing test blocks the deploy, and a bad deploy rolls back ([D3 results](#d3-results), 2026-12-15).
