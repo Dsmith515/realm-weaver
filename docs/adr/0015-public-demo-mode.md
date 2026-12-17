@@ -64,7 +64,7 @@ A full wipe is always consistent with outbox, inbox and saga state, where select
 
 **Telling visitors:**
 - A banner says this is a demo, data resets nightly at a stated time, and visitors shouldn't enter personal information.
-- ~~A footer link opens a "Demo feedback" GitHub issue template.~~ **Amended 2026-12-16:** the banner's link opens a Tally form, because the GitHub form needs an account that many visitors won't have. The form asks for no name or email, has a CAPTCHA against spam, and runs on Tally's free plan. Answers go to the maintainer's Tally account, so the nightly reset doesn't touch them. The GitHub form stays for anyone who prefers it.
+- ~~A footer link opens a "Demo feedback" GitHub issue template.~~ **Amended 2026-12-16:** the banner's link opens a Tally form, because the GitHub form needs an account that many visitors won't have. The form asks for no name or email, has a CAPTCHA against spam, and runs on Tally's free plan. Answers go to the maintainer's Tally account, so the nightly reset doesn't touch them. The GitHub form stays for anyone who prefers it. The footer and the phone's menu carry the same link, with demo mode on or off, because the banner can be closed.
 
 **Invite period first.** The apex domain starts behind a Cloudflare Access email allow-list (ADR 0014). It opens to everyone when the launch checklist in the [deploy guide](../deploy/README.md) is complete.
 

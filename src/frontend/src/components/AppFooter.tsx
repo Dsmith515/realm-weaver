@@ -1,3 +1,5 @@
+import { FeedbackLink } from './FeedbackLink'
+
 const linkedIn = 'https://www.linkedin.com/in/dashawn-a-smith/'
 const credit = 'Realm Weaver by Dashawn Smith'
 
@@ -19,7 +21,10 @@ export function AppFooter({ phone = true }: { phone?: boolean }) {
   return (
     <footer className={`app-footer${phone ? '' : ' app-footer--wide-only'}`}>
       <p className="app-footer__credit">{credit}</p>
-      <LinkedInLink />
+      <div className="app-footer__links">
+        <FeedbackLink />
+        <LinkedInLink />
+      </div>
     </footer>
   )
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useDemoStatus } from '../api/queries'
+import { FeedbackLink } from './FeedbackLink'
 
 // One formatter, made once. `undefined` means "the visitor's own locale", so a visitor in Berlin sees 10:00 and one in
 // Chicago sees 3:00 AM. timeZoneName adds "CST", "GMT+1" and so on, so nobody has to guess which time zone it is.
@@ -72,11 +73,7 @@ export function DemoBanner() {
         )}{' '}
         <span className="demo-banner__warning">Don't enter personal details.</span>
       </p>
-      {data.feedbackUrl && (
-        <a className="demo-banner__link" href={data.feedbackUrl} target="_blank" rel="noopener noreferrer">
-          Send feedback<span className="visually-hidden"> (opens in a new tab)</span>
-        </a>
-      )}
+      <FeedbackLink className="demo-banner__link" />
       <button type="button" className="icon-button demo-banner__close" aria-label="Hide the demo notice" onClick={handleDismiss}>
         <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round">
           <path d="M6 6l12 12M18 6L6 18" />

@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fakeApi } from '../test/fakeApi'
@@ -29,7 +29,7 @@ describe('Demo banner', () => {
     // The visible time depends on the test machine's time zone, so check the machine-readable one.
     expect(banner.querySelector('time')).toHaveAttribute('datetime', demo.nextResetUtc)
 
-    const link = screen.getByRole('link', { name: /Send feedback/ })
+    const link = within(banner).getByRole('link', { name: /Send feedback/ })
     expect(link).toHaveAttribute('href', demo.feedbackUrl)
     expect(link).toHaveAttribute('target', '_blank')
   })
