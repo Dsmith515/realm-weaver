@@ -15,5 +15,7 @@ describe('About page', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'About Realm Weaver' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'How it works' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'roadmap' })).toHaveAttribute('href', expect.stringMatching(/docs\/roadmap\.md$/))
+    expect(screen.getByRole('link', { name: 'source code' })).toHaveAttribute('href', 'https://github.com/Dsmith515/realm-weaver')
   })
 })

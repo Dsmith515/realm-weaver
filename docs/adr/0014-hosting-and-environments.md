@@ -1,6 +1,6 @@
 # ADR 0014: Hosting and environments on a $0 budget
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-02
 
 ## Context
