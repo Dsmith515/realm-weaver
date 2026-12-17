@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { errorMessage } from '../api/client'
 import { useMapDetails } from '../api/queries'
@@ -76,31 +77,31 @@ function MapDetailsBody({ details, audience, fromRealm }: { details: MapDetails;
       </dl>
 
       {objectives.length > 0 && (
-        <>
-          <h3>Objectives (complete any one)</h3>
+        <DetailsSection title="Objectives" note="complete any one" open>
           <ul className="digest" aria-label="Recorded objectives">
             {objectives.map((o) => (
               <li key={o.key}>
-                {o.title} {gm && <span className="muted">{o.eventId ? `${o.eventName}, ${o.location}` : 'whole realm'}</span>}
+                <span>{o.title}</span> {gm && <span className="muted">{o.eventId ? `${o.eventName}, ${o.location}` : 'whole realm'}</span>}
               </li>
             ))}
           </ul>
-        </>
+        </DetailsSection>
       )}
 
       {!originalRealm && <p className="muted">No realm has been opened from this map yet.</p>}
       {digest && (
         <>
-          <h3>{gm ? 'Mobs' : 'Creatures'}</h3>
-          {digest.mobs.length === 0 ? (
-            <p className="muted">None.</p>
-          ) : (
-            <ul className="digest" aria-label={gm ? 'Mobs' : 'Creatures'}>
-              {digest.mobs.map((m) => (
-                <li key={m.archetypeId}>{gm ? `${m.count}× ${m.name}` : m.name}</li>
-              ))}
-            </ul>
-          )}
+          <DetailsSection title={gm ? 'Mobs' : 'Creatures'} count={gm ? digest.mobs.reduce((n, m) => n + m.count, 0) : undefined} open>
+            {digest.mobs.length === 0 ? (
+              <p className="muted">None.</p>
+            ) : (
+              <ul className="digest" aria-label={gm ? 'Mobs' : 'Creatures'}>
+                {digest.mobs.map((m) => (
+                  <li key={m.archetypeId}>{gm ? `${m.count}× ${m.name}` : m.name}</li>
+                ))}
+              </ul>
+            )}
+          </DetailsSection>
           <DigestList title="Potential loot" entries={digest.loot} gm={gm} />
           <DigestList title="Resource nodes" entries={digest.resourceNodes} gm={gm} />
           {gm && <SettlementList settlements={digest.settlements ?? []} />}
@@ -115,28 +116,64 @@ function MapDetailsBody({ details, audience, fromRealm }: { details: MapDetails;
   )
 }
 
-/** The GM sees each find and where it is; a player sees only what kinds of things can be found. */
+/** One part of the details in its own box, folding on its own. The title carries a count, so a closed part still says what's in it. */
+function DetailsSection({ title, count, note, open, children }: { title: string; count?: number; note?: string; open?: boolean; children: ReactNode }) {
+  return (
+    <details className="fold map-details__section" open={open}>
+      <summary>
+        <h3>
+          {title}
+          {count !== undefined && ` (${count})`}
+          {/* The space sits outside the span: an accessible name drops a span's leading space. */}
+          {note && ' '}
+          {note && <span className="muted fold__note">({note})</span>}
+        </h3>
+      </summary>
+      <div className="map-details__body">{children}</div>
+    </details>
+  )
+}
+
+/** The same find in the same area is one row: "Chest ×3", then the area and every tile it's on. */
+function groupEntries(entries: DigestEntry[]) {
+  const groups = new Map<string, { name: string; areaName: string; locations: string[] }>()
+  for (const e of entries) {
+    const key = `${e.areaName}/${e.name}`
+    const group = groups.get(key) ?? { name: e.name, areaName: e.areaName, locations: [] }
+    group.locations.push(e.location)
+    groups.set(key, group)
+  }
+  return [...groups].map(([key, group]) => ({ key, ...group }))
+}
+
+/**
+ * The GM sees each find and where it is, folded at first since the list can be long; a player sees only what kinds of
+ * things can be found.
+ */
 function DigestList({ title, entries, gm }: { title: string; entries: DigestEntry[]; gm: boolean }) {
   const names = [...new Set(entries.map((e) => e.name))]
   return (
-    <>
-      <h3>{title}</h3>
+    <DetailsSection title={title} count={gm ? entries.length : undefined} open={!gm}>
       {entries.length === 0 ? (
         <p className="muted">None.</p>
       ) : (
         <ul className="digest" aria-label={title}>
           {gm
-            ? entries.map((e) => (
-                <li key={`${e.areaName}-${e.id}`}>
-                  {e.name} <span className="muted">
-                    {e.areaName}, {e.location}
+            ? groupEntries(entries).map((g) => (
+                <li key={g.key}>
+                  <span>
+                    {g.name}
+                    {g.locations.length > 1 && ` ×${g.locations.length}`}
+                  </span>{' '}
+                  <span className="muted">
+                    {g.areaName}: {g.locations.join(', ')}
                   </span>
                 </li>
               ))
             : names.map((name) => <li key={name}>{name}</li>)}
         </ul>
       )}
-    </>
+    </DetailsSection>
   )
 }
 
@@ -144,9 +181,8 @@ function DigestList({ title, entries, gm }: { title: string; entries: DigestEntr
 function SettlementList({ settlements }: { settlements: SettlementEntry[] }) {
   if (settlements.length === 0) return null
   return (
-    <>
-      <h3>Settlements ({settlements.length})</h3>
-      <ul className="digest settlement-list" aria-label="Settlements">
+    <DetailsSection title="Settlements" count={settlements.length}>
+      <ul className="digest" aria-label="Settlements">
         {settlements.map((s) => (
           <li key={`${s.areaName}-${s.id}`}>
             <span>
@@ -159,7 +195,7 @@ function SettlementList({ settlements }: { settlements: SettlementEntry[] }) {
           </li>
         ))}
       </ul>
-    </>
+    </DetailsSection>
   )
 }
 

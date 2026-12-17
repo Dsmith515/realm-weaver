@@ -106,7 +106,11 @@ const mapDetails = {
     threat: 2,
     digest: {
       mobs: [{ archetypeId: 'wolf', name: 'Wolf', count: 4 }],
-      loot: [{ areaName: 'Field', id: 'F1', name: 'Chest', location: 'C4' }],
+      loot: [
+        { areaName: 'Field', id: 'F1', name: 'Chest', location: 'C4' },
+        { areaName: 'Floor 1', id: 'F2', name: 'Chest', location: 'A2' },
+        { areaName: 'Field', id: 'F3', name: 'Chest', location: 'D9' },
+      ],
       resourceNodes: [],
       settlements: [
         { areaName: 'Field', id: 'E2', name: 'Village', location: 'D2-F5', population: 'bustling' as const, wealth: 'prosperous' as const },
@@ -911,8 +915,19 @@ describe('Realm pages', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Forest field + dungeon details' })
     expect(await within(dialog).findByText('4× Wolf')).toBeInTheDocument()
     expect(within(dialog).getByText('Map required')).toHaveAttribute('data-tip', expect.stringMatching(/only players holding this map/))
-    expect(within(dialog).getByText('Chest')).toBeInTheDocument()
-    expect(within(dialog).getByText('Field, C4')).toBeInTheDocument()
+
+    // Each part folds on its own. The long lists start closed, with a count in the title.
+    const part = (name: string) => within(dialog).getByRole('heading', { name }).closest('details')!
+    expect(part('Mobs (4)')).toHaveAttribute('open')
+    for (const name of ['Potential loot (3)', 'Resource nodes (0)', 'Settlements (2)']) {
+      expect(part(name)).not.toHaveAttribute('open')
+      await user.click(within(dialog).getByRole('heading', { name }))
+      expect(part(name)).toHaveAttribute('open')
+    }
+
+    // The same find in the same area is one row with every tile it's on.
+    const loot = within(dialog).getByRole('list', { name: 'Potential loot' })
+    expect(within(loot).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Chest ×2 Field: C4, D9', 'Chest Floor 1: A2'])
 
     // Each settlement with its population and wealth; nothing about how settlements were set up.
     const settlements = within(dialog).getByRole('list', { name: 'Settlements' })

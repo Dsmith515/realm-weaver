@@ -11,6 +11,7 @@ import { Pager } from '../components/Pager'
 import { PlayerSelect } from '../components/PlayerPicker'
 import { RarityDot } from '../components/RarityDot'
 import { ScrollRegion } from '../components/ScrollRegion'
+import { useMediaQuery } from '../components/useMediaQuery'
 import { MapDetailsView } from '../maps/MapDetailsView'
 import { MapRuleTags } from '../maps/MapRuleTags'
 import { ComponentForm } from './ComponentForm'
@@ -32,7 +33,7 @@ const columns: { label: string; sort?: ComponentSort }[] = [
 ]
 
 /** The public demo keeps the catalog fixed (ADR 0015); the API refuses these changes too. */
-export const demoCatalogReason = 'The demo keeps the catalog fixed, so creating, editing, cloning and archiving components and the player settings are turned off.'
+export const demoCatalogReason = 'The demo keeps the catalog fixed: components and player settings can’t be changed.'
 
 const canClone = (c: Component) => (creatableTypes as readonly string[]).includes(c.type)
 
@@ -231,12 +232,13 @@ export function ComponentsPage() {
 
 /**
  * The GM's player settings for the catalog: self-add, and how much of the catalog players can browse. `fixed` turns
- * them off in the demo.
+ * them off in the demo. On a phone they fold away, so the list below gets the room.
  */
 function PlayerSettings({ fixed }: { fixed: { disabled?: boolean; 'aria-describedby'?: string; title?: string } }) {
   const settings = useSettings()
   const update = useUpdateSettings()
-  return (
+  const phone = useMediaQuery('(max-width: 767px)')
+  const controls = (
     <div className="player-settings">
       <label className="checkbox switch toggle">
         <input
@@ -263,6 +265,13 @@ function PlayerSettings({ fixed }: { fixed: { disabled?: boolean; 'aria-describe
         </select>
       </label>
     </div>
+  )
+  if (!phone) return controls
+  return (
+    <details className="fold player-settings-fold">
+      <summary>Player settings</summary>
+      {controls}
+    </details>
   )
 }
 
