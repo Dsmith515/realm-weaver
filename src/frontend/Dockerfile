@@ -12,7 +12,9 @@ RUN npm run build
 
 FROM nginxinc/nginx-unprivileged:1.31-alpine AS runtime
 # The base image is rebuilt upstream only now and then; take Alpine's security fixes at build time,
-# so the release workflow's vulnerability scan passes. Then drop back to the image's non-root user.
+# so the pipeline's vulnerability scan passes. CI never takes this stage from its cache
+# (no-cache-filters in pipeline.yml), or this line would keep old packages.
+# Then drop back to the image's non-root user.
 USER root
 RUN apk upgrade --no-cache
 USER 101
