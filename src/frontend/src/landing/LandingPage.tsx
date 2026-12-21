@@ -30,9 +30,9 @@ export function LandingPage() {
             your party components and let them weave their own.
           </p>
           <p className="landing__premise">
-            Every realm is tied to a seed and a recipe: weaving with the same components gives the same realm.
-            Weave with a map and different components, and you get a mirrored variant. GMs keep track of what everyone
-            has cleared.
+            Every realm grows from a seed and a recipe, and a map records both, so players can return to a realm they
+            loved. Weave with a map and different components, and you get a mirrored variant. GMs keep track of what
+            everyone has cleared.
           </p>
           <div className="landing__actions">
             {gm ? (
