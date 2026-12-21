@@ -588,6 +588,10 @@ select:not(:disabled) {
   color: var(--muted);
 }
 
+.advanced__fields :is(label, select) {
+  max-width: 100%;
+}
+
 /* One field per row, at every width. */
 .advanced__fields--rows {
   flex-direction: column;
@@ -760,12 +764,20 @@ select:not(:disabled) {
   background: none;
   text-align: left;
   color: var(--link);
+}
+
+/* Names that open something are buttons, with no card or sentence around them to say so. A touch screen has no hover
+   to give it away either, so they're underlined at rest: softly, then fully on hover and focus. */
+.item__open,
+.link-button {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
   text-underline-offset: 3px;
 }
 
-.item__open:is(:hover, :focus-visible) {
+:is(.item__open, .link-button):is(:hover, :focus-visible) {
   color: var(--link-hover);
-  text-decoration: underline;
+  text-decoration-color: currentColor;
 }
 
 .item__notes {
@@ -793,6 +805,54 @@ select:not(:disabled) {
 .digest {
   margin: 0.25rem 0 0.5rem;
   padding-left: 1.2rem;
+}
+
+/* Map details: each part in its own box under a tinted title bar, so the parts don't run together. */
+.map-details__section {
+  margin-top: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  overflow: hidden;
+}
+
+.map-details__section > summary {
+  padding: 0.55rem 0.8rem;
+  background: var(--surface-2);
+}
+
+.map-details__section > summary:focus-visible {
+  outline-offset: -2px;
+}
+
+.map-details__section[open] > summary {
+  border-bottom: 1px solid var(--border);
+}
+
+.map-details__body > p {
+  margin: 0;
+  padding: 0.55rem 0.8rem;
+}
+
+.map-details .digest {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.map-details .digest li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+  padding: 0.45rem 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.map-details .digest li + li {
+  border-top: 1px solid var(--border);
+}
+
+.map-details .digest .muted {
+  font-size: var(--fs-sm);
 }
 
 .item--needle {
@@ -917,6 +977,27 @@ select:not(:disabled) {
   gap: 0.5rem;
 }
 
+/* On a phone they're in a fold, with the select on its own line so its choice isn't cut off. */
+.player-settings-fold {
+  margin-bottom: 0.5rem;
+}
+
+.player-settings-fold .player-settings {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.75rem;
+  margin: 0.5rem 0 0;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+
+.player-settings-fold .player-settings__view {
+  display: grid;
+  gap: 0.2rem;
+}
+
 .pager {
   display: flex;
   align-items: center;
@@ -925,8 +1006,11 @@ select:not(:disabled) {
   margin: 1rem 0;
 }
 
+/* minmax(0, …) here, in .fold__body and in .roster: a grid's automatic column grows to its widest content, so one long
+   option in a select would push the whole form past the edge of a phone. */
 .form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.6rem;
   max-width: 560px;
 }
@@ -1175,13 +1259,21 @@ select:not(:disabled) {
 .modal {
   position: fixed;
   width: min(560px, calc(100vw - 2rem));
-  max-height: calc(100vh - 2rem);
+  /* dvh, not vh: on a phone, vh counts the space under the browser's address bar, so the dialog's ends went behind it. */
+  max-height: calc(100dvh - 2rem);
   padding: 0;
   border: 1px solid var(--border);
   border-radius: var(--r-sheet);
   background: var(--surface);
   color: var(--text);
   box-shadow: var(--shadow-overlay);
+}
+
+/* More of the page shows above and below it on a phone: it reads as a dialog, with room to tap outside to close it. */
+@media (max-width: 767px) {
+  .modal {
+    max-height: calc(100dvh - 5rem);
+  }
 }
 
 /* The header bar: the heading and the ×, solid and fixed at the top while the body below it scrolls. */
@@ -1328,10 +1420,6 @@ select:not(:disabled) {
   white-space: nowrap;
 }
 
-.settlement-list li > span + span {
-  margin-left: 0.5rem;
-}
-
 .modal .form {
   max-width: none;
 }
@@ -1407,6 +1495,7 @@ select:not(:disabled) {
 
 .svg-viewer__tools {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.35rem;
   margin-bottom: 0.4rem;
@@ -1806,8 +1895,16 @@ select:not(:disabled) {
 
 .fold__body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
   padding: 0.5rem 0 0 1.1rem;
+}
+
+/* A phone has no width to spare for folds within folds, so only the titles' arrows show the nesting. */
+@media (max-width: 767px) {
+  .fold__body {
+    padding-left: 0;
+  }
 }
 
 .fold--top > .fold__body > .fold {
@@ -1825,6 +1922,7 @@ select:not(:disabled) {
 
 .roster {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
   border: 1px solid var(--border);
   border-radius: var(--r-card);
@@ -1837,6 +1935,10 @@ select:not(:disabled) {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 1rem;
+}
+
+.roster__filters input[type='search'] {
+  flex: 1 1 12rem;
 }
 
 /* Ten rows to a page, but long names or a narrow window still scroll inside the region. */
@@ -1921,6 +2023,41 @@ select:not(:disabled) {
   overflow: auto;
   border: 1px solid var(--border);
   border-radius: var(--r-card);
+}
+
+/* The list's box scrolls both ways, so the table inside must not be a scroll box of its own (the 860px rule above):
+   its header row would stick to that instead, and scroll away. */
+@media (min-height: 501px) {
+  .scroll-region .table {
+    display: table;
+    overflow: visible;
+  }
+}
+
+/* An upright phone: what's above the list takes half the screen, so the page scrolls and the list's box is sized to fill
+   the screen once it's reached. The pager sticks to the bottom, like the Realms page's. */
+@media (max-width: 767px) and (min-height: 501px) {
+  .app:has(.page-fill) {
+    height: auto;
+  }
+
+  .scroll-frame {
+    flex: none;
+    height: calc(100dvh - var(--header-height) - var(--tabbar-height) - var(--pager-height) - 1rem);
+  }
+
+  .page-fill .pager {
+    position: sticky;
+    bottom: var(--bottom-bar);
+    z-index: 3;
+    box-sizing: border-box;
+    min-height: var(--pager-height);
+    margin: 0.5rem 0 0;
+    padding: 0.4rem 0;
+    background: var(--bg);
+    border-top: 1px solid var(--border);
+    transition: bottom 0.2s ease;
+  }
 }
 
 /* Short screens (a phone on its side): no room for a list box under the page's top, so the list flows down the page
@@ -2014,6 +2151,11 @@ html:has(.page-flow) {
   box-shadow: inset 0 -1px 0 var(--border);
 }
 
+/* Both Components tables' Details: a floor on its width, so a narrow screen doesn't squeeze it into very tall rows. */
+.table--sticky td.muted {
+  min-width: 12rem;
+}
+
 /* Column headers that sort: the whole header is the button. */
 .sort-header {
   display: inline-flex;
@@ -2046,13 +2188,7 @@ th[aria-sort] .sort-header__arrow {
   color: var(--link);
   font: inherit;
   text-align: left;
-  text-underline-offset: 3px;
   cursor: pointer;
-}
-
-.link-button:is(:hover, :focus-visible) {
-  color: var(--link-hover);
-  text-decoration: underline;
 }
 
 /* A link inside a sentence keeps its underline: there, colour alone is too easy to miss. */

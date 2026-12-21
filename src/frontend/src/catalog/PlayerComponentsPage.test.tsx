@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PlayerCatalogItem } from '../api/types'
 import { fakeApi, problem, type ApiCall } from '../test/fakeApi'
 import { otherPlayer, player } from '../test/fixtures'
@@ -149,5 +149,23 @@ describe('Components page for the GM', () => {
     await user.selectOptions(browse, 'all')
 
     await waitFor(() => expect(api.callsTo('PUT', '/api/settings')[0]?.body).toEqual({ playersCanSelfAssign: true, playerCatalog: 'all' }))
+  })
+
+  it('folds the player settings away on a phone', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 767px)', addEventListener: () => {}, removeEventListener: () => {} }))
+    fakeApi({
+      'GET /api/info': { name: 'Realm Weaver', version: '1.0.0' },
+      'GET /api/players': [player],
+      'GET /api/settings': { playersCanSelfAssign: true, playerCatalog: 'held' },
+      'GET /api/components': { items: [], page: 1, pageSize: 50, totalCount: 0 },
+    })
+    const user = userEvent.setup()
+    renderApp('/components')
+
+    const title = await screen.findByText('Player settings')
+    expect(title.closest('details')).not.toHaveAttribute('open')
+    await user.click(title)
+    expect(title.closest('details')).toHaveAttribute('open')
+    expect(screen.getByRole('combobox', { name: 'Players can browse' })).toBeInTheDocument()
   })
 })
