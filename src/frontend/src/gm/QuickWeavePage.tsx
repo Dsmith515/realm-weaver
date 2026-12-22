@@ -24,7 +24,7 @@ type Picks = Partial<Record<Slot, Component>>
 const slots: Slot[] = ['needle', 'thread', 'coating', 'map']
 /** What each component decides about the realm, shown on its fold so a GM knows which one to open. */
 const slotHints: Record<Slot, string> = {
-  needle: 'Sets the difficulty tier and the abilities it grants',
+  needle: 'Sets the difficulty tier',
   thread: 'Sets the biome and element',
   coating: 'Sets the monsters, realm kind and dungeon floors',
   map: 'Sets the size, events and settlements',
