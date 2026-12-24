@@ -25,6 +25,12 @@
   <ItemGroup>
     <PackageReference Include="Aspire.Hosting.JavaScript" Version="13.6.5" />
     <PackageReference Include="Aspire.Hosting.PostgreSQL" Version="13.6.5" />
+    <!--
+      Not used directly: pins YamlDotNet past GHSA-r5w3-c3gf-w53h (high; NU1903 fails the restore). Aspire.Hosting and
+      KubernetesClient still pull 18.1.0, up to Aspire 17.0.2. Remove once Aspire depends on 18.1.2 or later; check with
+      `dotnet nuget why src/backend/RealmWeaver.AppHost/RealmWeaver.AppHost.csproj YamlDotNet`.
+    -->
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 
 </Project>
