@@ -498,3 +498,6 @@ samples/
 .codex/hooks.json
 .claude/skills/impeccable/
 .agents/skills/*/scripts/bin/
+
+# Vite dependency cache (also made when a mockup folder is served with Vite)
+.vite/
