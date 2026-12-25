@@ -33,10 +33,10 @@ public class FeatureSymbolTests
                 Assert.InRange(y, box.Y * Tile, (box.Y + box.Height) * Tile);
                 if (y != middle) moved++;
 
-                // Only a box too short to hold the label anywhere else may leave it on a marker.
-                if (box.Height >= 3 && markers.Count(m => Inside(box, m)) == 1)
+                // Only a one-row box may leave its label on a marker.
+                if (box.Height >= 2 && markers.Count(m => Inside(box, m)) == 1)
                 {
-                    Assert.DoesNotContain(markers, m => Math.Abs((m.X * Tile) + 10 - x) < 8 && Math.Abs((m.Y * Tile) + 10 - y) < 8);
+                    Assert.DoesNotContain(markers, m => Math.Abs((m.X * Tile) + 10 - x) < 8 && Math.Abs((m.Y * Tile) + 10 - y) < 13); // half a badge and half a label
                 }
             }
         }
@@ -52,14 +52,30 @@ public class FeatureSymbolTests
         {
             var entrance = area.Features.Single(f => f.Kind == FeatureKind.DungeonEntrance).Position;
             var host = area.Events.Single(e => e.Footprint.Center == entrance && e.Category == EventCategory.Structure);
-            if (host.Footprint.Height < 3) continue;
-
             var label = Group(svg, "event-labels").Elements(Ns + "text").Single(t => t.Value == host.Id);
             Assert.True(Math.Abs(Number(label, "y") - 4 - ((entrance.Y * Tile) + 10)) >= 13, $"{host.Id} is still under its entrance");
             checkedHosts++;
         }
 
         Assert.True(checkedHosts > 0);
+    }
+
+    [Theory]
+    [InlineData(2, 4, 110)] // Codex's case: a cave mouth on V5-X6 with its entrance on W5, so the label takes row 6
+    [InlineData(2, 5, 90)]
+    [InlineData(3, 5, 90)]
+    [InlineData(4, 5, 130)]
+    public void A_label_takes_the_nearest_clear_row(int height, int markerRow, int expectedMiddle)
+    {
+        var realm = RealmGenerator.Generate(new GenerationRequest { Seed = 3, Width = 40, Height = 40, EventCount = 5, Biome = Biome.Swamp, MobTags = ["beast"] });
+        var area = realm.Areas[0];
+        var e = area.Events[0] with { Footprint = new Grid.GridRect(21, 4, 3, height) };
+        var entrance = new PlacedFeature("X1", FeatureKind.DungeonEntrance, new Grid.GridPoint(22, markerRow), "Way down");
+        realm = realm with { Areas = [area with { Spawn = null, Events = [e], Features = [entrance] }] };
+
+        var label = Group(XDocument.Parse(SvgExporter.Render(realm)), "event-labels").Elements(Ns + "text").Single();
+
+        Assert.Equal(expectedMiddle, Number(label, "y") - 4);
     }
 
     [Fact]

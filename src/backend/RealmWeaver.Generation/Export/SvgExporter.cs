@@ -302,24 +302,22 @@ public static class SvgExporter
         $"<path d=\"{symbol.Path}\" transform=\"translate({x:0.##} {y:0.##}) scale({scale:0.###})\" fill=\"none\" stroke=\"{symbol.Ink}\" stroke-width=\"{strokeWidth}\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>");
 
     /// <summary>
-    /// Where an event's label goes: the middle of its box, or the nearest whole tile above or below that no marker covers.
-    /// A cave mouth's entrance always sits in the middle, so its label always moves. It never leaves the event's box; in
-    /// a box with no free tile it stays in the middle, drawn over the marker.
+    /// Where an event's label goes: the middle of its box or, when a marker covers that, the middle of the nearest row
+    /// that's clear (the upper one of two as near). A box with an even number of rows has its middle on a grid line, so
+    /// the rows are tried by their own centers. A label never leaves its event's box; with no clear row it stays in the
+    /// middle, drawn over the marker.
     /// </summary>
     private static (int X, int Y) LabelCenter(PlacedEvent e, RealmArea area)
     {
         var r = e.Footprint;
         var x = (r.X * Tile) + (r.Width * Tile / 2);
         var middle = (r.Y * Tile) + (r.Height * Tile / 2);
-        for (var step = 0; step < r.Height; step++)
+        var rows = Enumerable.Range(r.Y, r.Height).Select(row => (row * Tile) + (Tile / 2)).OrderBy(y => Math.Abs(y - middle));
+        foreach (var y in rows.Prepend(middle))
         {
-            foreach (var y in new[] { middle - (step * Tile), middle + (step * Tile) })
+            if (!IsCovered(x, y, e.Id.Length, area))
             {
-                var inside = y - (Tile / 2) >= r.Y * Tile && y + (Tile / 2) <= (r.Y + r.Height) * Tile;
-                if (inside && !IsCovered(x, y, e.Id.Length, area))
-                {
-                    return (x, y);
-                }
+                return (x, y);
             }
         }
 
