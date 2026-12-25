@@ -20,6 +20,8 @@ import { RealmBriefing } from './RealmBriefing'
 import { RealmMirrors } from './RealmMirrors'
 import { RealmObjectives } from './RealmObjectives'
 import { readRealmList, writeRealmList, type RealmListFilters, type RealmListView } from './realmListAddress'
+import { FeatureSymbol } from './FeatureSymbol'
+import { symbolKey, symbolName } from './featureSymbols'
 import { componentsLine, realmTitle, sourceOf } from './realmText'
 import { SvgViewer } from './SvgViewer'
 
@@ -360,7 +362,8 @@ function PlacementList({ placements, highlight, onPick }: { placements: Placemen
       {placements.map((p) => (
         <li key={p.id} className={p.isEntry ? 'placements__entry' : undefined}>
           <button type="button" aria-pressed={highlight === p.id} onClick={() => onPick(p.id)}>
-            <strong>{p.id}</strong> {p.name} <span className="muted">{p.location}</span>
+            {p.symbol ? <FeatureSymbol symbol={p.symbol} /> : <strong>{p.id}</strong>} {p.name}{' '}
+            <span className="muted">{p.symbol && p.symbol !== 'spawn' ? `${p.id} · ${p.location}` : p.location}</span>
             {p.objective && <span className="badge badge--ok" title={`Objective: ${p.objective}`}>Objective</span>}
           </button>
           {p.detail && <span className="placements__mobs">{p.detail}</span>}
@@ -392,6 +395,8 @@ function PanelIcon({ open }: { open: boolean }) {
 
 interface Placement {
   id: string
+  /** The picture the map marks it with, shown in place of the id. Events have none: the map labels them by id. */
+  symbol?: string
   name: string
   location: string
   detail?: string
@@ -420,7 +425,7 @@ function structureLines(structures: PlacedStructure[]): string[] {
 /** Events and features for the placements list, with the ways in first so they're easy to find. */
 function placementsOf(area: RealmArea, objectives: RealmObjective[]): Placement[] {
   const spawn: Placement[] = area.spawn
-    ? [{ id: 'S', name: 'Spawn point', location: tileLabel(area.spawn.x ?? 0, area.spawn.y ?? 0), isEntry: true }]
+    ? [{ id: 'S', symbol: 'spawn', name: symbolName('spawn'), location: tileLabel(area.spawn.x ?? 0, area.spawn.y ?? 0), isEntry: true }]
     : []
   const events: Placement[] = area.events.map((e) => {
     const mobs = e.mobs && e.mobs.length > 0 ? e.mobs.map((m) => `${m.count}× ${m.name}`).join(', ') : undefined
@@ -436,13 +441,17 @@ function placementsOf(area: RealmArea, objectives: RealmObjective[]): Placement[
       objective: objective?.title,
     }
   })
-  const features: Placement[] = (area.features ?? []).map((f) => ({
-    id: f.id,
-    name: label(f.kind),
-    location: f.location ?? '',
-    detail: f.description,
-    isEntry: entryFeatures.has(f.kind),
-  }))
+  const features: Placement[] = (area.features ?? []).map((f) => {
+    const symbol = symbolKey(f.kind, area.kind)
+    return {
+      id: f.id,
+      symbol,
+      name: symbolName(symbol),
+      location: f.location ?? '',
+      detail: f.description,
+      isEntry: entryFeatures.has(f.kind),
+    }
+  })
   const all = [...events, ...features]
   return [...spawn, ...all.filter((p) => p.isEntry), ...all.filter((p) => !p.isEntry)]
 }

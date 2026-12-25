@@ -23,6 +23,15 @@ public static class SvgExporter
     /// </summary>
     private const double LegendCharWidth = 7.2;
 
+    /// <summary>The map's background, which event labels also use for their halo.</summary>
+    private const string Paper = "#fbf8f1";
+
+    /// <summary>Half the side (px) of a marker's square badge.</summary>
+    private const int MarkerHalf = 8;
+
+    /// <summary>The radius (px) of the small portal on a marker's top-right corner, when the party arrives there.</summary>
+    private const double PipRadius = 6.5;
+
     public static string Render(RealmDocument realm, string? areaId = null, RenderOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(realm);
@@ -49,7 +58,7 @@ public static class SvgExporter
         var svg = new StringBuilder();
         Append(svg, $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{totalWidth}\" height=\"{totalHeight}\" viewBox=\"0 0 {totalWidth} {totalHeight}\" font-family=\"Segoe UI, Roboto, sans-serif\">");
         Append(svg, $"<title>{Escape(area.Name)}{(gm ? $" - seed {realm.Seed}" : "")}</title>");
-        Append(svg, $"<rect width=\"{totalWidth}\" height=\"{totalHeight}\" fill=\"#fbf8f1\"/>");
+        Append(svg, $"<rect width=\"{totalWidth}\" height=\"{totalHeight}\" fill=\"{Paper}\"/>");
 
         // Terrain
         Append(svg, $"<g id=\"terrain\" transform=\"translate({LeftGutter},{TopGutter})\" shape-rendering=\"crispEdges\">");
@@ -140,24 +149,37 @@ public static class SvgExporter
                 Append(svg, $"<g data-structure-id=\"{b.Id}\" data-template=\"{Escape(b.TemplateId)}\"><title>{b.Id} {Escape(b.Name)}{(b.Ruined ? " (ruined)" : "")} ({b.Location})</title><rect x=\"{(f.X * Tile) + 3}\" y=\"{(f.Y * Tile) + 3}\" width=\"{(f.Width * Tile) - 6}\" height=\"{(f.Height * Tile) - 6}\" fill=\"#efe6d2\" stroke=\"#5b4636\" stroke-width=\"1.5\"{ruined}/><text x=\"{(f.X * Tile) + (f.Width * Tile / 2)}\" y=\"{(f.Y * Tile) + (f.Height * Tile / 2) + 3}\" font-size=\"8\" fill=\"#3b2f23\" text-anchor=\"middle\">{b.Id}</text></g>");
             }
 
-            Append(svg, $"<text x=\"{(r.X * Tile) + (r.Width * Tile / 2)}\" y=\"{(r.Y * Tile) + (r.Height * Tile / 2) + 4}\" font-size=\"10\" font-weight=\"700\" fill=\"#111\" text-anchor=\"middle\">{e.Id}</text>");
             AppendRaw(svg, "</g>");
         }
 
-        if (area.Spawn is { } spawn)
+        // On a dungeon floor the party arrives on the stairs, so the two share one badge: the stairs, with a small portal
+        // on the corner.
+        var arrival = area.Features.FirstOrDefault(f => f.Position == area.Spawn);
+        if (area.Spawn is { } spawn && arrival is null)
         {
-            var cx = (spawn.X * Tile) + (Tile / 2);
-            var cy = (spawn.Y * Tile) + (Tile / 2);
-            Append(svg, $"<g id=\"spawn\" data-feature-id=\"S\"><title>Spawn ({spawn})</title><circle cx=\"{cx}\" cy=\"{cy}\" r=\"8\" fill=\"#ffffff\" stroke=\"#111\" stroke-width=\"2\"/><text x=\"{cx}\" y=\"{cy + 4}\" font-size=\"10\" font-weight=\"700\" text-anchor=\"middle\">S</text></g>");
+            Append(svg, $"<g id=\"spawn\" data-feature-id=\"S\"><title>Spawn ({spawn})</title>{Marker(FeatureSymbols.Spawn, Center(spawn))}</g>");
         }
 
         foreach (var f in area.Features)
         {
-            var (symbol, color) = FeatureMarker(f.Kind);
-            var fx = (f.Position.X * Tile) + (Tile / 2);
-            var fy = (f.Position.Y * Tile) + (Tile / 2);
-            Append(svg, $"<g data-feature-id=\"{f.Id}\" data-kind=\"{f.Kind}\"><title>{f.Id} {Escape(f.Description)} ({f.Location})</title><rect x=\"{fx - 7}\" y=\"{fy - 7}\" width=\"14\" height=\"14\" rx=\"2\" fill=\"{color}\" stroke=\"#111\"/><text x=\"{fx}\" y=\"{fy + 4}\" font-size=\"10\" font-weight=\"700\" fill=\"#fff\" text-anchor=\"middle\">{Escape(symbol)}</text></g>");
+            var center = Center(f.Position);
+            Append(svg, $"<g data-feature-id=\"{f.Id}\" data-kind=\"{f.Kind}\"><title>{f.Id} {Escape(f.Description)} ({f.Location})</title>{Marker(FeatureSymbols.For(f.Kind, area.Kind), center)}</g>");
+            if (ReferenceEquals(f, arrival))
+            {
+                Append(svg, $"<g id=\"spawn\" data-feature-id=\"S\"><title>Spawn ({f.Location})</title>{ArrivalPip(center)}</g>");
+            }
         }
+
+        // Labels go above every marker, with a halo so they read on any tile. They ignore the pointer, so hovering one
+        // still shows the title of what's under it.
+        AppendRaw(svg, "<g id=\"event-labels\" font-size=\"10\" font-weight=\"700\" text-anchor=\"middle\" pointer-events=\"none\">");
+        foreach (var e in area.Events)
+        {
+            var (x, y) = LabelCenter(e, area);
+            Append(svg, $"<text data-event-label=\"{e.Id}\" x=\"{x}\" y=\"{y + 4}\" fill=\"#111\" stroke=\"{Paper}\" stroke-opacity=\".85\" stroke-width=\"3\" paint-order=\"stroke\">{e.Id}</text>");
+        }
+
+        AppendRaw(svg, "</g>");
 
         AppendRaw(svg, "</g>");
 
@@ -203,8 +225,8 @@ public static class SvgExporter
 
         if (area.Spawn is { } s)
         {
-            Measure(LeftGutter, $"S  Spawn point: {s}");
-            Append(svg, $"<text x=\"{LeftGutter}\" y=\"{line}\">S  Spawn point: {s}</text>");
+            Measure(LeftGutter + 18, $"Spawn point: {s}");
+            Append(svg, $"{LegendSymbol(FeatureSymbols.Spawn, line)}<text x=\"{LeftGutter + 18}\" y=\"{line}\">Spawn point: {s}</text>");
             line += LegendLine;
         }
 
@@ -213,7 +235,7 @@ public static class SvgExporter
             var mobs = e.Mobs.Count == 0 ? "" : " - " + string.Join(", ", e.Mobs.Select(m => $"{m.Count}x {m.Name}"));
             var population = e.Population is { } p ? $" [{p}]" : "";
             Measure(LeftGutter, $"{e.Id} {e.Name}{population} ({e.Location}){mobs}");
-            Append(svg, $"<text x=\"{LeftGutter}\" y=\"{line}\"><tspan font-weight=\"700\" fill=\"{CategoryColor(e.Category)}\">{e.Id}</tspan> {Escape(e.Name)}{population} ({e.Location}){Escape(mobs)}</text>");
+            Append(svg, $"<text x=\"{LeftGutter}\" y=\"{line}\"><tspan font-weight=\"700\" fill=\"{CategoryTextColor(e.Category)}\">{e.Id}</tspan> {Escape(e.Name)}{population} ({e.Location}){Escape(mobs)}</text>");
             line += LegendLine;
             foreach (var b in e.Structures)
             {
@@ -225,8 +247,9 @@ public static class SvgExporter
 
         foreach (var f in area.Features)
         {
-            Measure(LeftGutter, $"{f.Id} {f.Kind} ({f.Location}) {f.Description}");
-            Append(svg, $"<text x=\"{LeftGutter}\" y=\"{line}\">{f.Id} {f.Kind} ({f.Location}) {Escape(f.Description)}</text>");
+            var symbol = FeatureSymbols.For(f.Kind, area.Kind);
+            Measure(LeftGutter + 18, $"{f.Id} {symbol.Name} ({f.Location}) {f.Description}");
+            Append(svg, $"{LegendSymbol(symbol, line)}<text x=\"{LeftGutter + 18}\" y=\"{line}\">{f.Id} {symbol.Name} ({f.Location}) {Escape(f.Description)}</text>");
             line += LegendLine;
         }
 
@@ -245,16 +268,83 @@ public static class SvgExporter
         _ => "#333333",
     };
 
-    public static (string Symbol, string Color) FeatureMarker(FeatureKind kind) => kind switch
+    /// <summary>
+    /// The category's color as legend text. Gold and orange are too faint to read on the light paper, so they're darkened
+    /// here; the boxes on the map keep theirs.
+    /// </summary>
+    public static string CategoryTextColor(EventCategory category) => category switch
     {
-        FeatureKind.Trap => ("!", "#c0392b"),
-        FeatureKind.Chest => ("$", "#b7950b"),
-        FeatureKind.SecretDoor => ("?", "#6c3483"),
-        FeatureKind.StairsDown => (">", "#1f618d"),
-        FeatureKind.StairsUp => ("<", "#1f618d"),
-        FeatureKind.DungeonEntrance => ("@", "#117a65"),
-        _ => ("*", "#555555"),
+        EventCategory.Landmark => "#7d6400",
+        EventCategory.Hazard => "#a84300",
+        _ => CategoryColor(category),
     };
+
+    private static (int X, int Y) Center(GridPoint tile) => ((tile.X * Tile) + (Tile / 2), (tile.Y * Tile) + (Tile / 2));
+
+    private static string Marker(FeatureSymbol symbol, (int X, int Y) at) => string.Create(CultureInfo.InvariantCulture,
+        $"<rect x=\"{at.X - MarkerHalf}\" y=\"{at.Y - MarkerHalf}\" width=\"{MarkerHalf * 2}\" height=\"{MarkerHalf * 2}\" rx=\"3\" fill=\"{symbol.Color}\" stroke=\"#111\"/>{Drawing(symbol, at.X - 6, at.Y - 6, 0.5, 2.6)}");
+
+    /// <summary>
+    /// The spawn's half of a shared badge. Its invisible box covers the whole marker, so highlighting the spawn outlines
+    /// the same place as highlighting the stairs.
+    /// </summary>
+    private static string ArrivalPip((int X, int Y) at)
+    {
+        var (x, y) = (at.X + MarkerHalf, at.Y - MarkerHalf);
+        return string.Create(CultureInfo.InvariantCulture,
+            $"<rect x=\"{at.X - MarkerHalf}\" y=\"{at.Y - MarkerHalf}\" width=\"{MarkerHalf * 2}\" height=\"{MarkerHalf * 2}\" rx=\"3\" fill=\"none\" stroke=\"none\"/><circle cx=\"{x}\" cy=\"{y}\" r=\"{PipRadius}\" fill=\"{FeatureSymbols.Spawn.Color}\" stroke=\"#111\"/>{Drawing(FeatureSymbols.Spawn, x - 5.4, y - 5.4, 0.45, 2)}");
+    }
+
+    private static string LegendSymbol(FeatureSymbol symbol, int line) => string.Create(CultureInfo.InvariantCulture,
+        $"<rect x=\"{LeftGutter}\" y=\"{line - 11}\" width=\"14\" height=\"14\" rx=\"3\" fill=\"{symbol.Color}\" stroke=\"#111\"/>{Drawing(symbol, LeftGutter + 2, line - 9, 10 / 24.0, 2.6)}");
+
+    private static string Drawing(FeatureSymbol symbol, double x, double y, double scale, double strokeWidth) => string.Create(CultureInfo.InvariantCulture,
+        $"<path d=\"{symbol.Path}\" transform=\"translate({x:0.##} {y:0.##}) scale({scale:0.###})\" fill=\"none\" stroke=\"{symbol.Ink}\" stroke-width=\"{strokeWidth}\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>");
+
+    /// <summary>
+    /// Where an event's label goes: the middle of its box or, when a marker covers that, the middle of the nearest row
+    /// that's clear (the upper one of two as near). A box with an even number of rows has its middle on a grid line, so
+    /// the rows are tried by their own centers. A label never leaves its event's box; with no clear row it stays in the
+    /// middle, drawn over the marker.
+    /// </summary>
+    private static (int X, int Y) LabelCenter(PlacedEvent e, RealmArea area)
+    {
+        var r = e.Footprint;
+        var x = (r.X * Tile) + (r.Width * Tile / 2);
+        var middle = (r.Y * Tile) + (r.Height * Tile / 2);
+        var rows = Enumerable.Range(r.Y, r.Height).Select(row => (row * Tile) + (Tile / 2)).OrderBy(y => Math.Abs(y - middle));
+        foreach (var y in rows.Prepend(middle))
+        {
+            if (!IsCovered(x, y, e.Id.Length, area))
+            {
+                return (x, y);
+            }
+        }
+
+        return (x, middle);
+    }
+
+    private static bool IsCovered(int x, int y, int characters, RealmArea area)
+    {
+        // Half the size (px) of a 10px bold label.
+        var halfWidth = characters * 3.5;
+        const int halfHeight = 5;
+        bool Hits(double cx, double cy, double half) => Math.Abs(cx - x) < half + halfWidth && Math.Abs(cy - y) < half + halfHeight;
+
+        var spots = area.Features.Select(f => f.Position).ToList();
+        if (area.Spawn is { } spawn)
+        {
+            var (sx, sy) = Center(spawn);
+            if (spots.Contains(spawn) && Hits(sx + MarkerHalf, sy - MarkerHalf, PipRadius))
+            {
+                return true;
+            }
+
+            spots.Add(spawn);
+        }
+
+        return spots.Select(Center).Any(c => Hits(c.X, c.Y, MarkerHalf));
+    }
 
     private static void Append(StringBuilder sb, FormattableString text) => AppendRaw(sb, text.ToString(CultureInfo.InvariantCulture));
 

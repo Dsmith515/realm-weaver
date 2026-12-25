@@ -405,7 +405,7 @@ describe('Realm pages', () => {
 
     const placements = await screen.findByRole('complementary', { name: 'Placements' })
     const buttons = await within(within(placements).getAllByRole('list')[0]).findAllByRole('button')
-    expect(buttons[0]).toHaveAccessibleName(/S Spawn point C12/)
+    expect(buttons[0]).toHaveAccessibleName('Spawn point C12')
 
     const svg = await screen.findByTestId('realm-svg')
     await waitFor(() => expect(svg.querySelector('[data-feature-id="S"]')).not.toBeNull())
@@ -426,7 +426,7 @@ describe('Realm pages', () => {
     expect(svg.querySelector('[data-event-id="E1"]')).toHaveClass('rw-highlight')
     expect(within(placements).getByText('3× Grey wolf')).toBeInTheDocument()
 
-    await user.click(within(placements).getByRole('button', { name: /T1 Trap/ }))
+    await user.click(within(placements).getByRole('button', { name: 'Trap T1 · F6' }))
     expect(svg.querySelector('[data-feature-id="T1"]')).toHaveClass('rw-highlight')
     expect(svg.querySelector('[data-event-id="E1"]')).not.toHaveClass('rw-highlight')
   })
