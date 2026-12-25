@@ -81,11 +81,9 @@ b{color:#f1ede6}
 .tabs button{font:inherit;font-size:var(--fs-sm);font-weight:600;white-space:nowrap;min-height:40px;padding:0 14px;border:1px solid var(--border-strong);border-bottom:0;border-radius:9px 9px 0 0;background:var(--surface);color:var(--muted);cursor:pointer}
 .tabs button:hover{color:var(--text)}
 .tabs button[aria-selected=true]{background:var(--map-paper);color:var(--text);box-shadow:inset 0 2px 0 var(--accent),0 1px 0 var(--map-paper)}
-/* a phone: the tabs share the full width (at most four: the field and three floors), and the frame's top corners square off under them */
+/* a phone: the tabs keep the desktop inset (10px, the frame's corner radius, so none sits on the curve) and the frame keeps its rounded corners; only the tabs' padding tightens so four fit */
 @container app (max-width:560px){
-  .tabs{padding:0;gap:2px}
-  .tabs button{flex:1 0 auto;padding:0 8px}
-  .mframe{border-top-left-radius:0;border-top-right-radius:0}
+  .tabs button{padding:0 10px}
 }
 
 /* the map frame */
@@ -325,7 +323,7 @@ b{color:#f1ede6}
       <li><b>The completion roster carries over as it is:</b> search, "Include players who completed it and hold the map", the Player, Done and Map columns with the ✓ and ✗ circles, select everyone on the page, the selected count with Clear, the hand-over switch, the Unique keeper choice, <b>Complete objective</b> and <b>Assign map (n)</b>, and the result banners. <b>Player completion</b> (who completed, and the history) folds at the foot of the Objectives list. The mockup's roster is narrower than today's, so it's the same component in a slimmer place.</li>
       <li><b>Touch:</b> one finger pans, except at the frame's width or less, where one finger scrolls the page and two fingers move the map, with a short message.</li>
       <li><b>Moving the map without dragging.</b> Click or tap a spot while zoomed in and it moves to the centre. With the map focused, the arrow keys move it (Shift for bigger steps), + and − zoom, and 0 resets. At the frame's width, the map leaves a strip on the right for the zoom buttons, so they never cover a marker.</li>
-      <li><b>Folder tabs</b> with the accent line, sharing the full width on a phone.</li>
+      <li><b>Folder tabs</b> with the accent line, set in from the frame's rounded corners on a phone as on a desktop.</li>
       <li><b>All maps (zip)</b> in Export, with each area's SVG and image prompt. Downloads keep the light paper.</li>
       <li><b>The GM pin</b> shows as a small tag with a pushpin on its row, in Objectives and in Key. Today it's "(GM pin)" in the dropdown. The pushpin is drawn for this project, so the real site can use it as it is.</li>
       <li><b>A whole-realm objective</b> ("Chart every floor" here) has no event, so <b>Show on map</b> becomes <b>Show the whole map</b>, which fits the area you're on. In Key it does the same.</li>
