@@ -95,7 +95,7 @@ ul.how b,ol.decide b{color:#f1ede6}
 .portal i+i{inset:16px;opacity:.55;animation:turn 6s linear infinite reverse}
 @keyframes turn{to{transform:rotate(360deg)}}
 @keyframes breathe{0%,100%{opacity:.35;transform:scale(.85)}50%{opacity:.9;transform:scale(1.08)}}
-@media (prefers-reduced-motion:reduce){.portal::before,.portal i{animation:none}}
+@media (prefers-reduced-motion:reduce){.portal::before,.portal i,.portal i+i{animation:none}}
 .note.ok .btn{justify-self:start}
 .stage footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:14px 16px}
 .stage footer .hint{margin-left:auto;font-size:var(--fs-sm);color:var(--muted)}

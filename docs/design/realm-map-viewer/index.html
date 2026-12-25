@@ -91,6 +91,7 @@ b{color:#f1ede6}
 /* the map frame */
 .mframe{position:relative;height:58vh;max-height:760px;min-height:300px;overflow:hidden;border:1px solid var(--border-strong);border-radius:var(--r-card);background:var(--map-paper);cursor:grab;user-select:none;-webkit-user-select:none}
 .device[data-width=desktop] .mframe{height:min(72vh,760px)}
+.mframe:focus-visible{outline:2px solid var(--focus-ring, var(--accent));outline-offset:-3px}
 .mframe:active{cursor:grabbing}
 .mcontent{position:absolute;left:0;top:0;transform-origin:0 0;width:max-content}
 .mcontent.glide{transition:transform .35s ease}
@@ -106,6 +107,9 @@ b{color:#f1ede6}
 .app:not([data-theme=parchment]) .mcontent #legend tspan[fill="#b7950b"]{fill:#e3c454}
 .app:not([data-theme=parchment]) .mcontent #legend tspan[fill="#d35400"]{fill:#f0995a}
 .app:not([data-theme=parchment]) .mcontent #legend tspan[fill="#34495e"]{fill:#9fb3c6}
+/* Parchment: gold and orange are too faint as text on light paper, so the legend darkens them (5.4:1 and 5.7:1). Marker fills keep their colours. */
+.app[data-theme=parchment] .mcontent #legend tspan[fill="#b7950b"]{fill:#7d6400}
+.app[data-theme=parchment] .mcontent #legend tspan[fill="#d35400"]{fill:#a84300}
 .mcontent .rw-highlight rect,.mcontent .rw-highlight circle{stroke:var(--highlight);stroke-width:4;fill-opacity:.6}
 .zoom{position:absolute;right:10px;bottom:10px;display:grid;gap:6px;justify-items:center}
 .zoom .stack{display:grid;border:1px solid var(--border-strong);border-radius:12px;overflow:hidden;background:var(--surface);box-shadow:var(--shadow-raised)}
@@ -131,7 +135,6 @@ b{color:#f1ede6}
 .sym{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:4px;border:1px solid #111;margin-top:1px}
 .paprow{display:flex;flex-wrap:wrap;gap:10px 18px;color:#d0c9bd;font-size:var(--fs-sm)}.pap{display:inline-flex;align-items:center;gap:0}.pap i{width:26px;height:26px;border:1px solid #46464f}.pap i+i{margin-right:8px;border-left:0}
 .symrow{display:flex;flex-wrap:wrap;gap:10px 18px;color:#d0c9bd;font-size:var(--fs-sm)}.symrow span.k{display:inline-flex;align-items:center;gap:6px}
-body:not([data-spawn=arch]) .sv-arch,body:not([data-spawn=flag]) .sv-flag,body:not([data-spawn=portal]) .sv-portal{display:none}
 .pick small{grid-column:2;color:var(--muted)}
 .pick[aria-expanded=true]{background:var(--surface-2)}
 .pick .state{grid-column:2;font-size:var(--fs-xs);color:var(--accent-2-text)}
@@ -183,7 +186,8 @@ body:not([data-spawn=arch]) .sv-arch,body:not([data-spawn=flag]) .sv-flag,body:n
 /* on a phone, after a list sends you to the map: the way back */
 .backchip{position:absolute;left:10px;top:10px;z-index:2;font:inherit;font-size:var(--fs-sm);display:none;align-items:center;gap:8px;min-height:40px;padding:0 14px 0 10px;border-radius:var(--r-pill);border:1px solid var(--border-strong);background:var(--surface);color:var(--text);box-shadow:var(--shadow-raised);cursor:pointer;max-width:calc(100% - 80px)}
 .backchip.show{display:inline-flex}
-.backchip small{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.backchip>span{flex:none;white-space:nowrap}
+.backchip small{min-width:0;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* sheets over the page: Map details, and on a phone the panel */
 .sheet{position:fixed;inset:0;z-index:10;display:none;place-items:end center;background:rgb(0 0 0/.55)}
@@ -217,7 +221,7 @@ body:not([data-spawn=arch]) .sv-arch,body:not([data-spawn=flag]) .sv-flag,body:n
 @media (prefers-reduced-motion:reduce){.mcontent.glide,.mob summary .chev,.pick .chev,.hint,.switch input::after{transition:none}}
 </style>
 </head>
-<body data-spawn="portal">
+<body>
 <header class="top">
   <div class="wrap">
     <h1>The realm page, map first</h1>
@@ -233,8 +237,7 @@ body:not([data-spawn=arch]) .sv-arch,body:not([data-spawn=flag]) .sv-flag,body:n
     <div class="knobs">
       <div class="knob">Touch<div data-knob="gesture"><button data-v="one" aria-pressed="true">One finger, two when zoomed out</button><button data-v="two" aria-pressed="false">Always two fingers</button></div></div>
       <div class="knob">Theme<div data-knob="theme"><button data-v="ember" aria-pressed="true">Ink &amp; Ember</button><button data-v="parchment" aria-pressed="false">Parchment</button></div></div>
-      <div class="knob">Spawn symbol<div data-knob="spawn"><button data-v="portal" aria-pressed="true">Portal</button><button data-v="arch" aria-pressed="false">Archway</button><button data-v="flag" aria-pressed="false">Flag</button></div></div>
-      <div class="knob">Width<div data-knob="width"><button data-v="phone" aria-pressed="true">Phone</button><button data-v="desktop" aria-pressed="false">Desktop</button></div></div>
+            <div class="knob">Width<div data-knob="width"><button data-v="phone" aria-pressed="true">Phone</button><button data-v="desktop" aria-pressed="false">Desktop</button></div></div>
     </div>
 
     <div class="device" id="device" data-width="phone">
@@ -270,7 +273,8 @@ body:not([data-spawn=arch]) .sv-arch,body:not([data-spawn=flag]) .sv-flag,body:n
               </div>
             </div>
             <div class="tabs" role="tablist" aria-label="Areas" id="tabs"></div>
-            <div class="mframe" id="frame" aria-label="Map">
+            <div class="mframe" id="frame" role="group" tabindex="0" aria-label="Map" aria-describedby="map-keys">
+              <span id="map-keys" hidden>Arrow keys move the map, plus and minus zoom, 0 resets. Click or tap a spot to bring it to the centre.</span>
               <div class="mcontent" id="content"></div>
               <button class="backchip" type="button" id="backchip"><span aria-hidden="true">‹</span> <span id="back-to"></span> <small id="back-what"></small></button>
               <div class="hint" id="hint"><span id="hint-text">Use two fingers to move the map</span></div>
@@ -320,6 +324,7 @@ body:not([data-spawn=arch]) .sv-arch,body:not([data-spawn=flag]) .sv-flag,body:n
       <li><b>Objectives manage, Key finds.</b> Opening an objective shows its form in place, with a <b>Show on map</b> link (the location pin). Key starts with the objectives, then the area's spawn, events and features, and choosing one goes to the map. On a phone, a <b>Back to …</b> button on the map reopens the list where you were.</li>
       <li><b>The completion roster carries over as it is:</b> search, "Include players who completed it and hold the map", the Player, Done and Map columns with the ✓ and ✗ circles, select everyone on the page, the selected count with Clear, the hand-over switch, the Unique keeper choice, <b>Complete objective</b> and <b>Assign map (n)</b>, and the result banners. <b>Player completion</b> (who completed, and the history) folds at the foot of the Objectives list. The mockup's roster is narrower than today's, so it's the same component in a slimmer place.</li>
       <li><b>Touch:</b> one finger pans, except at the frame's width or less, where one finger scrolls the page and two fingers move the map, with a short message.</li>
+      <li><b>Moving the map without dragging.</b> Click or tap a spot while zoomed in and it moves to the centre. With the map focused, the arrow keys move it (Shift for bigger steps), + and − zoom, and 0 resets. At the frame's width, the map leaves a strip on the right for the zoom buttons, so they never cover a marker.</li>
       <li><b>Folder tabs</b> with the accent line, sharing the full width on a phone.</li>
       <li><b>All maps (zip)</b> in Export, with each area's SVG and image prompt. Downloads keep the light paper.</li>
       <li><b>The GM pin</b> shows as a small tag with a pushpin on its row, in Objectives and in Key. Today it's "(GM pin)" in the dropdown. The pushpin is drawn for this project, so the real site can use it as it is.</li>
@@ -339,7 +344,8 @@ body:not([data-spawn=arch]) .sv-arch,body:not([data-spawn=flag]) .sv-flag,body:n
     </ul>
     <p><b>Symbols that match the Key.</b> The map drew a feature as a keyboard character (@ for an entrance, ! for a trap, $ for a chest) while the Key listed it by id (X1, T2, C1), so nothing on the map matched its Key row. Now each kind of feature gets a small drawn picture, and the Key shows that same picture in place of the id:</p>
     <p class="symrow" id="symrow"></p>
-    <p>The spawn point gets a symbol too; try the three with the <b>Spawn symbol</b> control above the map. Decided: the <b>portal</b>, a simple drawing after the ritual icon: the party arrives through the ritual's portal, so the start point and the ritual share a picture. It's white, as the spawn circle is now, so it stands apart from every coloured marker. The archway reads as "a door in", and the flag as "start here", but neither ties back to the ritual.</p>
+    <p>The spawn point gets a symbol too: a <b>portal</b>, a simple drawing after the ritual icon. The party arrives through the ritual's portal, so the start point and the ritual share a picture. It's white, as the spawn circle is now, so it stands apart from every coloured marker.</p>
+    <p><b>On a dungeon floor, the spawn and the stairs up share a tile</b>, because that's where you arrive. The generator does this on every floor. They get one badge: the stairs, with a small portal on its corner. Choosing Spawn or the stairs (X1 on Floor 1, U1 below it) in the Key highlights that tile.</p>
     <ul class="how">
       <li>Every way between areas is a staircase: down on the field and up on Floor 1 (where it's the way back out), and the same for the stairs between floors. The entrance keeps its green, so the way out of the dungeon still stands apart.</li>
       <li>The ids stay, smaller, beside the location in the Key (they're in the Placement sheet and the JSON). The map's hover text still names them, and choosing a Key row still highlights its marker.</li>
@@ -884,7 +890,7 @@ body:not([data-spawn=arch]) .sv-arch,body:not([data-spawn=flag]) .sv-flag,body:n
 <rect x="661" y="501" width="18" height="18" rx="3" fill="#c0392b" fill-opacity="0.35" stroke="#c0392b" stroke-width="2"/>
 
 </g>
-<g id="spawn" data-feature-id="S"><title>Spawn (AE33)</title><g class="sv sv-arch"><rect x="602" y="642" width="16" height="16" rx="3" fill="#ffffff" stroke="#111"/><path d="M5 21V11a7 7 0 0 1 14 0v10M2.5 21h19" transform="translate(604 644) scale(.5)" fill="none" stroke="#111" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sv sv-flag"><rect x="602" y="642" width="16" height="16" rx="3" fill="#ffffff" stroke="#111"/><path d="M6 21.5V3M6 4h12l-3.5 4 3.5 4H6" transform="translate(604 644) scale(.5)" fill="none" stroke="#111" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sv sv-portal"><rect x="602" y="642" width="16" height="16" rx="3" fill="#ffffff" stroke="#111"/><path d="M12 7l1.2 3.8L17 12l-3.8 1.2L12 17l-1.2-3.8L7 12l3.8-1.2zM12 3.5a8.5 8.5 0 0 1 8.5 8.5M12 20.5A8.5 8.5 0 0 1 3.5 12" transform="translate(604 644) scale(.5)" fill="none" stroke="#111" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+<g id="spawn" data-feature-id="S"><title>Spawn (AE33)</title><g><rect x="602" y="642" width="16" height="16" rx="3" fill="#ffffff" stroke="#111"/><path d="M12 7l1.2 3.8L17 12l-3.8 1.2L12 17l-1.2-3.8L7 12l3.8-1.2zM12 3.5a8.5 8.5 0 0 1 8.5 8.5M12 20.5A8.5 8.5 0 0 1 3.5 12" transform="translate(604 644) scale(.5)" fill="none" stroke="#111" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g></g>
 <g data-feature-id="X1" data-kind="DungeonEntrance"><title>X1 Way down into the castle's depths (AE17)</title><g><rect x="602" y="322" width="16" height="16" rx="3" fill="#117a65" stroke="#111"/><path d="M3 21h6v-5h6v-5h6M6 3v8M3 8l3 3 3-3" transform="translate(604 324) scale(.5)" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g></g>
 <g id="event-labels"><text data-event-label="E1" x="70" y="174" font-size="10" font-weight="700" fill="#111" text-anchor="middle" stroke="#fbf8f1" stroke-opacity=".85" stroke-width="3" paint-order="stroke">E1</text><text data-event-label="E2" x="40" y="254" font-size="10" font-weight="700" fill="#111" text-anchor="middle" stroke="#fbf8f1" stroke-opacity=".85" stroke-width="3" paint-order="stroke">E2</text><text data-event-label="E3" x="750" y="254" font-size="10" font-weight="700" fill="#111" text-anchor="middle" stroke="#fbf8f1" stroke-opacity=".85" stroke-width="3" paint-order="stroke">E3</text><text data-event-label="E4" x="610" y="314" font-size="10" font-weight="700" fill="#111" text-anchor="middle" stroke="#fbf8f1" stroke-opacity=".85" stroke-width="3" paint-order="stroke">E4</text><text data-event-label="E5" x="450" y="294" font-size="10" font-weight="700" fill="#111" text-anchor="middle" stroke="#fbf8f1" stroke-opacity=".85" stroke-width="3" paint-order="stroke">E5</text><text data-event-label="E6" x="670" y="514" font-size="10" font-weight="700" fill="#111" text-anchor="middle" stroke="#fbf8f1" stroke-opacity=".85" stroke-width="3" paint-order="stroke">E6</text></g></g>
 <g id="legend" font-size="12" fill="#222">
@@ -1402,8 +1408,8 @@ body:not([data-spawn=arch]) .sv-arch,body:not([data-spawn=flag]) .sv-flag,body:n
 <rect x="321" y="521" width="58" height="118" rx="3" fill="#c0392b" fill-opacity="0.35" stroke="#c0392b" stroke-width="2"/>
 
 </g>
-<g id="spawn" data-feature-id="S"><title>Spawn (AE17)</title><g class="sv sv-arch"><rect x="602" y="322" width="16" height="16" rx="3" fill="#ffffff" stroke="#111"/><path d="M5 21V11a7 7 0 0 1 14 0v10M2.5 21h19" transform="translate(604 324) scale(.5)" fill="none" stroke="#111" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sv sv-flag"><rect x="602" y="322" width="16" height="16" rx="3" fill="#ffffff" stroke="#111"/><path d="M6 21.5V3M6 4h12l-3.5 4 3.5 4H6" transform="translate(604 324) scale(.5)" fill="none" stroke="#111" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sv sv-portal"><rect x="602" y="322" width="16" height="16" rx="3" fill="#ffffff" stroke="#111"/><path d="M12 7l1.2 3.8L17 12l-3.8 1.2L12 17l-1.2-3.8L7 12l3.8-1.2zM12 3.5a8.5 8.5 0 0 1 8.5 8.5M12 20.5A8.5 8.5 0 0 1 3.5 12" transform="translate(604 324) scale(.5)" fill="none" stroke="#111" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g></g>
-<g data-feature-id="X1" data-kind="DungeonEntrance"><title>X1 Stairs up to the castle on the field (AE17) (AE17)</title><g><rect x="602" y="322" width="16" height="16" rx="3" fill="#117a65" stroke="#111"/><path d="M3 21h6v-5h6v-5h6M6 11V3M3 6l3-3 3 3" transform="translate(604 324) scale(.5)" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+
+<g data-feature-id="X1" data-kind="DungeonEntrance"><title>X1 Stairs up to the castle on the field (AE17) (AE17)</title><g><rect x="602" y="322" width="16" height="16" rx="3" fill="#117a65" stroke="#111"/><path d="M3 21h6v-5h6v-5h6M6 11V3M3 6l3-3 3 3" transform="translate(604 324) scale(.5)" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g></g><g id="spawn" data-feature-id="S"><title>Spawn (AE17)</title><rect x="602" y="322" width="16" height="16" rx="3" fill="none" stroke="none"/><circle cx="618" cy="322" r="6.5" fill="#fff" stroke="#111"/><path d="M12 7l1.2 3.8L17 12l-3.8 1.2L12 17l-1.2-3.8L7 12l3.8-1.2zM12 3.5a8.5 8.5 0 0 1 8.5 8.5M12 20.5A8.5 8.5 0 0 1 3.5 12" transform="translate(612.6 316.6) scale(.45)" fill="none" stroke="#111" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
 <g data-feature-id="H1" data-kind="SecretDoor"><title>H1 Hidden door into R7 (C24)</title><g><rect x="42" y="462" width="16" height="16" rx="3" fill="#6c3483" stroke="#111"/><path d="M6 21V4h12v17M3 21h18M14.5 12.5h.01" transform="translate(44 464) scale(.5)" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g></g>
 <g data-feature-id="H2" data-kind="SecretDoor"><title>H2 Hidden door into R10 (W5)</title><g><rect x="442" y="82" width="16" height="16" rx="3" fill="#6c3483" stroke="#111"/><path d="M6 21V4h12v17M3 21h18M14.5 12.5h.01" transform="translate(444 84) scale(.5)" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g></g>
 <g data-feature-id="D1" data-kind="StairsDown"><title>D1 Stairs down to floor 2 (AJ25)</title><g><rect x="702" y="482" width="16" height="16" rx="3" fill="#1f618d" stroke="#111"/><path d="M3 21h6v-5h6v-5h6M6 3v8M3 8l3 3 3-3" transform="translate(704 484) scale(.5)" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g></g>
@@ -1935,8 +1941,8 @@ body:not([data-spawn=arch]) .sv-arch,body:not([data-spawn=flag]) .sv-flag,body:n
 <rect x="161" y="501" width="98" height="118" rx="3" fill="#c0392b" fill-opacity="0.35" stroke="#c0392b" stroke-width="2"/>
 
 </g>
-<g id="spawn" data-feature-id="S"><title>Spawn (AJ25)</title><g class="sv sv-arch"><rect x="702" y="482" width="16" height="16" rx="3" fill="#ffffff" stroke="#111"/><path d="M5 21V11a7 7 0 0 1 14 0v10M2.5 21h19" transform="translate(704 484) scale(.5)" fill="none" stroke="#111" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sv sv-flag"><rect x="702" y="482" width="16" height="16" rx="3" fill="#ffffff" stroke="#111"/><path d="M6 21.5V3M6 4h12l-3.5 4 3.5 4H6" transform="translate(704 484) scale(.5)" fill="none" stroke="#111" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sv sv-portal"><rect x="702" y="482" width="16" height="16" rx="3" fill="#ffffff" stroke="#111"/><path d="M12 7l1.2 3.8L17 12l-3.8 1.2L12 17l-1.2-3.8L7 12l3.8-1.2zM12 3.5a8.5 8.5 0 0 1 8.5 8.5M12 20.5A8.5 8.5 0 0 1 3.5 12" transform="translate(704 484) scale(.5)" fill="none" stroke="#111" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g></g>
-<g data-feature-id="U1" data-kind="StairsUp"><title>U1 Stairs up to floor 1 (AJ25)</title><g><rect x="702" y="482" width="16" height="16" rx="3" fill="#1f618d" stroke="#111"/><path d="M3 21h6v-5h6v-5h6M6 11V3M3 6l3-3 3 3" transform="translate(704 484) scale(.5)" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+
+<g data-feature-id="U1" data-kind="StairsUp"><title>U1 Stairs up to floor 1 (AJ25)</title><g><rect x="702" y="482" width="16" height="16" rx="3" fill="#1f618d" stroke="#111"/><path d="M3 21h6v-5h6v-5h6M6 11V3M3 6l3-3 3 3" transform="translate(704 484) scale(.5)" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g></g><g id="spawn" data-feature-id="S"><title>Spawn (AJ25)</title><rect x="702" y="482" width="16" height="16" rx="3" fill="none" stroke="none"/><circle cx="718" cy="482" r="6.5" fill="#fff" stroke="#111"/><path d="M12 7l1.2 3.8L17 12l-3.8 1.2L12 17l-1.2-3.8L7 12l3.8-1.2zM12 3.5a8.5 8.5 0 0 1 8.5 8.5M12 20.5A8.5 8.5 0 0 1 3.5 12" transform="translate(712.6 476.6) scale(.45)" fill="none" stroke="#111" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
 <g data-feature-id="D1" data-kind="StairsDown"><title>D1 Stairs down to floor 3 (E5)</title><g><rect x="82" y="82" width="16" height="16" rx="3" fill="#1f618d" stroke="#111"/><path d="M3 21h6v-5h6v-5h6M6 3v8M3 8l3 3 3-3" transform="translate(84 84) scale(.5)" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g></g>
 <g data-feature-id="H1" data-kind="SecretDoor"><title>H1 Hidden door into R14 (AG4)</title><g><rect x="642" y="62" width="16" height="16" rx="3" fill="#6c3483" stroke="#111"/><path d="M6 21V4h12v17M3 21h18M14.5 12.5h.01" transform="translate(644 64) scale(.5)" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g></g>
 <g data-feature-id="C1" data-kind="Chest"><title>C1 Hidden chest (rare) (AI2)</title><g><rect x="682" y="22" width="16" height="16" rx="3" fill="#b7950b" stroke="#111"/><path d="M2.5 11h19v9h-19zM2.5 11V9a4 4 0 0 1 4-4h11a4 4 0 0 1 4 4v2M10.5 11v3h3v-3" transform="translate(684 24) scale(.5)" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g></g>
@@ -2473,8 +2479,8 @@ body:not([data-spawn=arch]) .sv-arch,body:not([data-spawn=flag]) .sv-flag,body:n
 <rect x="581" y="541" width="118" height="98" rx="3" fill="#b7950b" fill-opacity="0.35" stroke="#b7950b" stroke-width="2"/>
 
 </g>
-<g id="spawn" data-feature-id="S"><title>Spawn (E5)</title><g class="sv sv-arch"><rect x="82" y="82" width="16" height="16" rx="3" fill="#ffffff" stroke="#111"/><path d="M5 21V11a7 7 0 0 1 14 0v10M2.5 21h19" transform="translate(84 84) scale(.5)" fill="none" stroke="#111" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sv sv-flag"><rect x="82" y="82" width="16" height="16" rx="3" fill="#ffffff" stroke="#111"/><path d="M6 21.5V3M6 4h12l-3.5 4 3.5 4H6" transform="translate(84 84) scale(.5)" fill="none" stroke="#111" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g><g class="sv sv-portal"><rect x="82" y="82" width="16" height="16" rx="3" fill="#ffffff" stroke="#111"/><path d="M12 7l1.2 3.8L17 12l-3.8 1.2L12 17l-1.2-3.8L7 12l3.8-1.2zM12 3.5a8.5 8.5 0 0 1 8.5 8.5M12 20.5A8.5 8.5 0 0 1 3.5 12" transform="translate(84 84) scale(.5)" fill="none" stroke="#111" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g></g>
-<g data-feature-id="U1" data-kind="StairsUp"><title>U1 Stairs up to floor 2 (E5)</title><g><rect x="82" y="82" width="16" height="16" rx="3" fill="#1f618d" stroke="#111"/><path d="M3 21h6v-5h6v-5h6M6 11V3M3 6l3-3 3 3" transform="translate(84 84) scale(.5)" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+
+<g data-feature-id="U1" data-kind="StairsUp"><title>U1 Stairs up to floor 2 (E5)</title><g><rect x="82" y="82" width="16" height="16" rx="3" fill="#1f618d" stroke="#111"/><path d="M3 21h6v-5h6v-5h6M6 11V3M3 6l3-3 3 3" transform="translate(84 84) scale(.5)" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g></g><g id="spawn" data-feature-id="S"><title>Spawn (E5)</title><rect x="82" y="82" width="16" height="16" rx="3" fill="none" stroke="none"/><circle cx="98" cy="82" r="6.5" fill="#fff" stroke="#111"/><path d="M12 7l1.2 3.8L17 12l-3.8 1.2L12 17l-1.2-3.8L7 12l3.8-1.2zM12 3.5a8.5 8.5 0 0 1 8.5 8.5M12 20.5A8.5 8.5 0 0 1 3.5 12" transform="translate(92.6 76.6) scale(.45)" fill="none" stroke="#111" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
 <g data-feature-id="C1" data-kind="Chest"><title>C1 Chest (AG17)</title><g><rect x="642" y="322" width="16" height="16" rx="3" fill="#b7950b" stroke="#111"/><path d="M2.5 11h19v9h-19zM2.5 11V9a4 4 0 0 1 4-4h11a4 4 0 0 1 4 4v2M10.5 11v3h3v-3" transform="translate(644 324) scale(.5)" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g></g>
 <g data-feature-id="C2" data-kind="Chest"><title>C2 Chest (O13)</title><g><rect x="282" y="242" width="16" height="16" rx="3" fill="#b7950b" stroke="#111"/><path d="M2.5 11h19v9h-19zM2.5 11V9a4 4 0 0 1 4-4h11a4 4 0 0 1 4 4v2M10.5 11v3h3v-3" transform="translate(284 244) scale(.5)" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g></g>
 <g data-feature-id="T1" data-kind="Trap"><title>T1 Hidden pit (M16)</title><g><rect x="242" y="302" width="16" height="16" rx="3" fill="#c0392b" stroke="#111"/><path d="M12 3.5 21.5 20h-19zM12 9.5v4.5M12 17h.01" transform="translate(244 304) scale(.5)" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g></g>
@@ -2541,23 +2547,24 @@ const PINNED = DATA.objectives[0].id;
 const SYMBOLS = {"DungeonEntrance": {"label": "Dungeon entrance", "color": "#117a65", "d": "M3 21h6v-5h6v-5h6M6 3v8M3 8l3 3 3-3"}, "StairsDown": {"label": "Stairs down", "color": "#1f618d", "d": "M3 21h6v-5h6v-5h6M6 3v8M3 8l3 3 3-3"}, "StairsUp": {"label": "Stairs up", "color": "#1f618d", "d": "M3 21h6v-5h6v-5h6M6 11V3M3 6l3-3 3 3"}, "Chest": {"label": "Chest", "color": "#b7950b", "d": "M2.5 11h19v9h-19zM2.5 11V9a4 4 0 0 1 4-4h11a4 4 0 0 1 4 4v2M10.5 11v3h3v-3"}, "Trap": {"label": "Trap", "color": "#c0392b", "d": "M12 3.5 21.5 20h-19zM12 9.5v4.5M12 17h.01"}, "SecretDoor": {"label": "Hidden door", "color": "#6c3483", "d": "M6 21V4h12v17M3 21h18M14.5 12.5h.01"}, "DungeonEntranceUp": {"label": "Dungeon entrance", "color": "#117a65", "d": "M3 21h6v-5h6v-5h6M6 11V3M3 6l3-3 3 3"}, "SpawnArch": {"label": "Spawn point", "color": "#ffffff", "ink": "#111", "d": "M5 21V11a7 7 0 0 1 14 0v10M2.5 21h19"}, "SpawnFlag": {"label": "Spawn point", "color": "#ffffff", "ink": "#111", "d": "M6 21.5V3M6 4h12l-3.5 4 3.5 4H6"}, "SpawnPortal": {"label": "Spawn point", "color": "#ffffff", "ink": "#111", "d": "M12 7l1.2 3.8L17 12l-3.8 1.2L12 17l-1.2-3.8L7 12l3.8-1.2zM12 3.5a8.5 8.5 0 0 1 8.5 8.5M12 20.5A8.5 8.5 0 0 1 3.5 12"}};
 // The same small picture the map draws for each kind of feature, so a Key row and its marker match.
 const symOne = (kind, extra = '') => `<span class="sym${extra}" role="img" aria-label="${SYMBOLS[kind].label}" style="background:${SYMBOLS[kind].color}"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="${SYMBOLS[kind].ink ?? '#fff'}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${SYMBOLS[kind].d}"/></svg></span>`;
-// The spawn point has three candidates; the Spawn knob picks which one shows, on the maps and here.
-const sym = (kind) => kind === 'Spawn' ? ['Arch', 'Flag', 'Portal'].map((v) => symOne(`Spawn${v}`, ` sv sv-${v.toLowerCase()}`)).join('') : symOne(kind);
+const sym = (kind) => symOne(kind === 'Spawn' ? 'SpawnPortal' : kind);
 const PUSHPIN = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l-1 6 4 4H6l4-4z"/><path d="M12 13v8"/></svg>';
 const FRAME = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
 const roster = { sel: new Set(), search: '', all: false };
 
 // ----- the viewer: the prototype for SvgViewer -----
-const fit = () => Math.min(1, frame.clientWidth / content.offsetWidth);
+// The zoom buttons get their own strip on the right at fit, so they never cover a marker.
+const GUTTER = 58;
+const fit = () => Math.min(1, (frame.clientWidth - GUTTER) / content.offsetWidth);
 // Zoomed out to the frame's width or less: one finger scrolls the page, two move the map.
 const zoomedOut = () => st.s <= fit() * 1.02;
 const oneFingerPans = () => st.gesture === 'one' && !zoomedOut();
-function axis(pos, frameLen, mapLen) {
-  if (mapLen <= frameLen) return (frameLen - mapLen) / 2;
+function axis(pos, frameLen, mapLen, gutter = 0) {
+  if (mapLen <= frameLen - gutter + 0.5) return Math.max(0, (frameLen - gutter - mapLen) / 2); // + 0.5: at fit the scaled width can round a hair over
   return Math.min(SLACK, Math.max(frameLen - mapLen - SLACK, pos));
 }
 function apply() {
-  st.x = axis(st.x, frame.clientWidth, content.offsetWidth * st.s);
+  st.x = axis(st.x, frame.clientWidth, content.offsetWidth * st.s, GUTTER);
   st.y = axis(st.y, frame.clientHeight, content.offsetHeight * st.s);
   content.style.transform = `translate(${st.x}px, ${st.y}px) scale(${st.s})`;
   $('scale').textContent = Math.round(st.s * 100) + '%';
@@ -2611,14 +2618,34 @@ frame.addEventListener('wheel', (e) => {
   const r = frame.getBoundingClientRect();
   zoomAt(e.clientX - r.left, e.clientY - r.top, st.s * (e.deltaY < 0 ? 1.15 : 1 / 1.15));
 }, { passive: false });
+// Panning without dragging: arrow keys on the focused map, and a click or tap brings that spot to the centre.
+frame.addEventListener('keydown', (e) => {
+  if (e.target !== frame) return;
+  const step = e.shiftKey ? 180 : 60, moves = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
+  if (moves[e.key]) {
+    const before = [st.x, st.y];
+    st.x += moves[e.key][0]; st.y += moves[e.key][1]; apply();
+    if (st.x !== before[0] || st.y !== before[1]) e.preventDefault(); // nothing to move: let the page scroll
+  } else if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomCentre(1.25); }
+  else if (e.key === '-') { e.preventDefault(); zoomCentre(0.8); }
+  else if (e.key === '0') { e.preventDefault(); glide(reset); }
+});
+let moved = 0;
+frame.addEventListener('click', (e) => {
+  if (moved > 6 || zoomedOut() || e.target.closest('.zoom, .backchip, button')) return;
+  const r = frame.getBoundingClientRect();
+  glide(() => { st.x += frame.clientWidth / 2 - (e.clientX - r.left); st.y += frame.clientHeight / 2 - (e.clientY - r.top); apply(); });
+});
 let drag;
 frame.addEventListener('pointerdown', (e) => {
+  moved = 0;
   if (e.pointerType === 'touch' || e.target.closest('.zoom, .backchip')) return;
   drag = { px: e.clientX, py: e.clientY, x: st.x, y: st.y };
   frame.setPointerCapture(e.pointerId);
 });
 frame.addEventListener('pointermove', (e) => {
   if (!drag) return;
+  moved = Math.max(moved, Math.abs(e.clientX - drag.px) + Math.abs(e.clientY - drag.py));
   st.x = drag.x + e.clientX - drag.px; st.y = drag.y + e.clientY - drag.py; apply();
 });
 ['pointerup', 'pointercancel'].forEach((t) => frame.addEventListener(t, () => (drag = undefined)));
@@ -2631,6 +2658,7 @@ function startTouch(e) {
   if (e.touches.length >= 2) {
     const a = pt(e.touches[0]), b = pt(e.touches[1]);
     pinch = { d: dist(a, b), m: mid(a, b), s: st.s, x: st.x, y: st.y };
+    moved = 99; // a pinch is never a tap
   } else if (e.touches.length === 1 && oneFingerPans()) {
     pan = { p: pt(e.touches[0]), x: st.x, y: st.y };
   } else if (e.touches.length === 1) {
@@ -2653,6 +2681,7 @@ frame.addEventListener('touchmove', (e) => {
     apply();
   } else if (pan) {
     const p = pt(e.touches[0]);
+    moved = Math.max(moved, Math.abs(p.x - pan.p.x) + Math.abs(p.y - pan.p.y));
     st.x = pan.x + p.x - pan.p.x; st.y = pan.y + p.y - pan.p.y;
     apply();
   } else if (hinted && !hinted.done && e.touches.length === 1) {
@@ -2892,7 +2921,6 @@ document.querySelectorAll('[data-knob]').forEach((group) => {
     group.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
     const k = group.dataset.knob, v = b.dataset.v;
     if (k === 'gesture') { st.gesture = v; apply(); note.textContent = touchNote(); }
-    if (k === 'spawn') document.body.dataset.spawn = v;
     if (k === 'theme') { app.dataset.theme = v; details.dataset.theme = v; $('panel-sheet').dataset.theme = v; }
     if (k === 'width') { $('device').dataset.width = v; hideBack(); labels(); layoutPanel(); requestAnimationFrame(reset); }
   });
