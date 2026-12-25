@@ -3,8 +3,11 @@ using RealmWeaver.Generation.Model;
 
 namespace RealmWeaver.Generation.Export;
 
-/// <summary>A mob archetype and how many of it the realm holds, across every area.</summary>
-public sealed record MobTally(string ArchetypeId, string Name, int Count);
+/// <summary>A mob archetype, how many of it the realm holds across every area, and where they are.</summary>
+public sealed record MobTally(string ArchetypeId, string Name, int Count, IReadOnlyList<MobPlacement> Placements);
+
+/// <summary>How many of one mob archetype an event holds, and where the event is.</summary>
+public sealed record MobPlacement(string AreaId, AreaKind AreaKind, int FloorNumber, string EventId, string EventName, string Location, int Count);
 
 /// <summary>One thing worth finding: a chest, a vault, or a resource node, and where it is.</summary>
 public sealed record DigestEntry(string AreaName, string Id, string Name, string Location);
@@ -29,11 +32,13 @@ public sealed record RealmDigest(
     {
         ArgumentNullException.ThrowIfNull(document);
 
+        // An event can hold two groups of the same archetype; they count as one placement.
         var mobs = document.Areas
-            .SelectMany(a => a.Events)
-            .SelectMany(e => e.Mobs)
-            .GroupBy(m => m.ArchetypeId, StringComparer.Ordinal)
-            .Select(g => new MobTally(g.Key, g.First().Name, g.Sum(m => m.Count)))
+            .SelectMany(a => a.Events.SelectMany(e => e.Mobs
+                .GroupBy(m => m.ArchetypeId, StringComparer.Ordinal)
+                .Select(g => (Archetype: g.Key, g.First().Name, Placement: new MobPlacement(a.Id, a.Kind, a.FloorNumber, e.Id, e.Name, e.Location, g.Sum(m => m.Count))))))
+            .GroupBy(m => m.Archetype, StringComparer.Ordinal)
+            .Select(g => new MobTally(g.Key, g.First().Name, g.Sum(m => m.Placement.Count), [.. g.Select(m => m.Placement)]))
             .OrderByDescending(m => m.Count)
             .ThenBy(m => m.Name, StringComparer.Ordinal)
             .ToList();

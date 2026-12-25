@@ -11,6 +11,11 @@ export function componentsLine({ needle, thread, coating }: NonNullable<RealmSum
   return [needle.name, thread.name, coating.name].join(' · ')
 }
 
+/** An area as its tab names it: "Field" or "Floor 2". */
+export function areaLabel(kind: string, floorNumber: number): string {
+  return kind === 'field' ? 'Field' : `Floor ${floorNumber}`
+}
+
 /** Who opened the realm: "Quick Weave", or "Woven by" and the weaver's name as it was then. */
 export function sourceOf(realm: RealmSummary): string {
   if (!realm.playerId) return 'Quick Weave'

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 
 interface ModalProps {
   /** The dialog's accessible name, and its heading unless `heading` is given. */
@@ -19,7 +19,9 @@ interface ModalProps {
 export function Modal({ title, heading, onClose, children }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null)
 
-  useEffect(() => {
+  // A layout effect, so the dialog is already open when an effect inside it moves the focus, and it closes (handing
+  // focus back to its opener) before the page's own effects run.
+  useLayoutEffect(() => {
     const dialog = ref.current
     if (dialog && !dialog.open) dialog.showModal()
     return () => {

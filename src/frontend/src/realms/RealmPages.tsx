@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { errorMessage } from '../api/client'
 import { exportUrl, useRealm, useRealms, useRealmSvg, type RealmRule, type RealmScope } from '../api/queries'
@@ -9,7 +9,7 @@ import { FilterBar } from '../components/FilterBar'
 import { Pager } from '../components/Pager'
 import { useListStart } from '../components/useListStart'
 import { useMediaQuery } from '../components/useMediaQuery'
-import { MapDetailsModal } from '../maps/MapDetailsView'
+import { MapDetailsModal, type MobSpot } from '../maps/MapDetailsView'
 import { usePlayerSelection } from '../player/playerContext'
 import { useRole } from '../player/roleContext'
 import { BackToRealms } from './BackToRealms'
@@ -22,7 +22,7 @@ import { RealmObjectives } from './RealmObjectives'
 import { readRealmList, writeRealmList, type RealmListFilters, type RealmListView } from './realmListAddress'
 import { FeatureSymbol } from './FeatureSymbol'
 import { symbolKey, symbolName } from './featureSymbols'
-import { componentsLine, realmTitle, sourceOf } from './realmText'
+import { areaLabel, componentsLine, realmTitle, sourceOf } from './realmText'
 import { SvgViewer } from './SvgViewer'
 
 const realmsPageSize = 25
@@ -195,6 +195,11 @@ function RealmView({ realm }: { realm: Realm }) {
   const [highlight, setHighlight] = useState<string>()
   const [promptOpen, setPromptOpen] = useState(false)
   const [detailsOpen, setDetailsOpen] = useState(false)
+  // A mob placement chosen in Map details and shown on the map, until the GM goes back to it or moves on.
+  const [jump, setJump] = useState<MobJump>()
+  const [returnTo, setReturnTo] = useState<MobSpot>()
+  const focusedJump = useRef<MobJump>(undefined)
+  const detailsButton = useRef<HTMLButtonElement>(null)
   const [placementsOpen, setPlacementsOpen] = useState(true)
   const [sheetOpen, setSheetOpen] = useState(false)
   // Off by default: image generators add buildings on their own, and a GM may prefer to place them by hand. The switch
@@ -212,6 +217,22 @@ function RealmView({ realm }: { realm: Realm }) {
   const selectArea = (id: string) => {
     setAreaId(id)
     setHighlight(undefined)
+    setJump(undefined)
+  }
+  const pick = (id: string) => {
+    setHighlight(highlight === id ? undefined : id)
+    setJump(undefined)
+  }
+  const openDetails = (spot?: MobSpot) => {
+    setJump(undefined)
+    setReturnTo(spot)
+    setDetailsOpen(true)
+  }
+  const showMob = (spot: MobSpot) => {
+    setDetailsOpen(false)
+    setAreaId(spot.placement.areaId)
+    setHighlight(spot.placement.eventId)
+    setJump({ id: spot.placement.eventId, spot })
   }
 
   return (
@@ -230,7 +251,7 @@ function RealmView({ realm }: { realm: Realm }) {
       )}
       {summary.components && <p>{componentsLine(summary.components)}</p>}
       <div className="actions">
-        <button type="button" onClick={() => setDetailsOpen(true)}>
+        <button ref={detailsButton} type="button" onClick={() => openDetails()}>
           Map details
         </button>
         {!summary.isMirror && <RealmMirrors original={summary} name={realmTitle(summary)} />}
@@ -239,10 +260,15 @@ function RealmView({ realm }: { realm: Realm }) {
         <MapDetailsModal
           mapId={summary.mapComponentId}
           name={summary.components?.mapName ?? realmTitle(summary)}
-          fromRealm={{ id: summary.id, isMirror: !!summary.isMirror }}
+          fromRealm={summary}
+          onShowMob={showMob}
+          returnTo={returnTo}
           onClose={() => setDetailsOpen(false)}
         />
       )}
+      <p className="visually-hidden" role="status">
+        {jump && `Showing ${spotName(jump.spot)}, ${areaLabel(jump.spot.placement.areaKind, jump.spot.placement.floorNumber)}, on the map.`}
+      </p>
       <p className="muted">
         {label(summary.kind)} · Seed {summary.seed} · {summary.width}×{summary.height} · threat {summary.threat}
         {summary.dangerModifier > 0 && ` (mismatch danger +${summary.dangerModifier})`} · generator {summary.generatorVersion}
@@ -258,6 +284,7 @@ function RealmView({ realm }: { realm: Realm }) {
           if (!objective.eventId) return
           if (objective.areaId) setAreaId(objective.areaId)
           setHighlight(objective.eventId)
+          setJump(undefined)
         }}
       />
 
@@ -265,7 +292,7 @@ function RealmView({ realm }: { realm: Realm }) {
         <div role="tablist" aria-label="Areas" className="tabs">
           {summary.areas.map((a) => (
             <button key={a.id} role="tab" type="button" aria-selected={a.id === areaId} onClick={() => selectArea(a.id)}>
-              {a.kind === 'field' ? 'Field' : `Floor ${a.floorNumber}`}
+              {areaLabel(a.kind, a.floorNumber)}
             </button>
           ))}
         </div>
@@ -279,6 +306,20 @@ function RealmView({ realm }: { realm: Realm }) {
             <SvgViewer
               svg={svg.data}
               highlight={highlight}
+              target={jump}
+              overlay={
+                jump && (
+                  <BackToDetails
+                    jump={jump}
+                    focusedRef={focusedJump}
+                    onBack={() => {
+                      // Closing the details later returns focus to what had it when they opened, and this button is about to go.
+                      detailsButton.current?.focus({ preventScroll: true })
+                      openDetails(jump.spot)
+                    }}
+                  />
+                )
+              }
               tools={
                 phone ? (
                   <button type="button" aria-haspopup="dialog" aria-expanded={sheetOpen} onClick={() => setSheetOpen(true)}>
@@ -325,7 +366,7 @@ function RealmView({ realm }: { realm: Realm }) {
               placements={placements}
               highlight={highlight}
               onPick={(id) => {
-                setHighlight(highlight === id ? undefined : id)
+                pick(id)
                 setSheetOpen(false)
               }}
             />
@@ -347,11 +388,43 @@ function RealmView({ realm }: { realm: Realm }) {
               <h2>Placements</h2>
             </div>
             <p className="muted">Click one to highlight it on the map.</p>
-            <PlacementList placements={placements} highlight={highlight} onPick={(id) => setHighlight(highlight === id ? undefined : id)} />
+            <PlacementList placements={placements} highlight={highlight} onPick={pick} />
           </aside>
         )}
       </div>
     </section>
+  )
+}
+
+/** A mob placement being shown on the map. `id` is its event, for the viewer to centre. */
+interface MobJump {
+  id: string
+  spot: MobSpot
+}
+
+function spotName({ placement }: MobSpot): string {
+  return `${placement.eventId} ${placement.eventName}`
+}
+
+/**
+ * Over the map after a jump from Map details: returns to the row it came from. It takes the focus and brings the map into
+ * view once per jump, which `focusedRef` remembers: the viewer remounts whenever the map is redrawn, and by then the GM may
+ * be using something else.
+ */
+function BackToDetails({ jump, focusedRef, onBack }: { jump: MobJump; focusedRef: RefObject<MobJump | undefined>; onBack: () => void }) {
+  const button = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (focusedRef.current === jump) return
+    focusedRef.current = jump
+    button.current?.focus({ preventScroll: true })
+    button.current?.closest('.svg-viewer')?.scrollIntoView?.({ block: 'center' })
+  }, [jump, focusedRef])
+  return (
+    <button ref={button} type="button" className="back-chip" onClick={onBack}>
+      <span aria-hidden="true">‹</span>
+      <span className="back-chip__to">Back to Map details</span>{' '}
+      <small>{spotName(jump.spot)}</small>
+    </button>
   )
 }
 

@@ -5,6 +5,10 @@ interface SvgViewerProps {
   svg: string
   /** The id of an event (`E3`) or feature (`T1`) to highlight. The exporter tags them with data attributes. */
   highlight?: string
+  /** An event or feature to bring to the middle of the frame, once per target object. */
+  target?: { id: string }
+  /** Controls laid over the map's top-left corner. */
+  overlay?: ReactNode
   /** Extra controls at the right end of the zoom toolbar. */
   tools?: ReactNode
 }
@@ -26,7 +30,7 @@ interface View {
  * space. On a touch screen zoomed out to 65% or less, a vertical swipe scrolls the page and a sideways one pans the
  * map; any closer, every touch pans the map.
  */
-export function SvgViewer({ svg, highlight, tools }: SvgViewerProps) {
+export function SvgViewer({ svg, highlight, target, overlay, tools }: SvgViewerProps) {
   const frame = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const drag = useRef<{ pointerX: number; pointerY: number; x: number; y: number } | undefined>(undefined)
@@ -70,6 +74,21 @@ export function SvgViewer({ svg, highlight, tools }: SvgViewerProps) {
     }
   }, [svg, highlight])
 
+  // Pans to a new target as soon as its area is drawn. Remembering the last one keeps a redraw from undoing a drag.
+  const centred = useRef<{ id: string } | undefined>(undefined)
+  useEffect(() => {
+    const box = frame.current
+    if (!box || !target || centred.current === target || !/^[\w-]+$/.test(target.id)) return
+    const element = content.current?.querySelector(`[data-event-id="${target.id}"], [data-feature-id="${target.id}"]`)
+    if (!element) return
+    centred.current = target
+    const from = box.getBoundingClientRect()
+    const to = element.getBoundingClientRect()
+    setView((v) =>
+      clamp({ ...v, x: v.x + from.left + from.width / 2 - (to.left + to.width / 2), y: v.y + from.top + from.height / 2 - (to.top + to.height / 2) }),
+    )
+  }, [svg, target])
+
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     drag.current = { pointerX: event.clientX, pointerY: event.clientY, x: view.x, y: view.y }
     event.currentTarget.setPointerCapture?.(event.pointerId)
@@ -98,21 +117,24 @@ export function SvgViewer({ svg, highlight, tools }: SvgViewerProps) {
         <span className="muted">{Math.round(view.scale * 100)}%</span>
         {tools && <span className="svg-viewer__extra">{tools}</span>}
       </div>
-      <div
-        ref={frame}
-        className={`svg-viewer__frame${view.scale > pageScrollScale ? ' svg-viewer__frame--grabs-touch' : ''}`}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={endDrag}
-        onPointerCancel={endDrag}
-      >
+      <div className="svg-viewer__stage">
+        {overlay}
         <div
-          ref={content}
-          className="svg-viewer__content"
-          data-testid="realm-svg"
-          style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
-          dangerouslySetInnerHTML={{ __html: svg }}
-        />
+          ref={frame}
+          className={`svg-viewer__frame${view.scale > pageScrollScale ? ' svg-viewer__frame--grabs-touch' : ''}`}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={endDrag}
+          onPointerCancel={endDrag}
+        >
+          <div
+            ref={content}
+            className="svg-viewer__content"
+            data-testid="realm-svg"
+            style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
+            dangerouslySetInnerHTML={{ __html: svg }}
+          />
+        </div>
       </div>
     </div>
   )

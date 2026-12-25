@@ -855,6 +855,76 @@ select:not(:disabled) {
   font-size: var(--fs-sm);
 }
 
+.map-details__facts-heading {
+  margin: 0.75rem 0 0.25rem;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+/* Map details, for the GM: each mob opens to the events that hold it. */
+.mobs,
+.mobs ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mobs > li + li {
+  border-top: 1px solid var(--border);
+}
+
+.mobs__mob > summary {
+  min-height: 44px;
+  padding: 0 0.8rem;
+}
+
+.mobs__mob > summary:focus-visible,
+button.mobs__placement:focus-visible {
+  outline-offset: -2px;
+}
+
+.mobs__area {
+  padding: 0 0.4rem 0.4rem 1.6rem;
+}
+
+.mobs__area h4 {
+  margin: 0.2rem 0 0;
+  padding: 0 0.4rem;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.mobs__placement {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 0.4rem;
+  font-size: var(--fs-sm);
+  text-align: left;
+}
+
+/* A narrow row wraps the event's name, never its place. */
+.mobs__placement .muted {
+  flex: none;
+}
+
+button.mobs__placement {
+  border-color: transparent;
+  background: none;
+}
+
+.mobs__count {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.mobs__go {
+  font-size: var(--fs-xs);
+  color: var(--accent-2-text);
+}
+
 .item--needle {
   border-left-color: var(--kind-needle);
 }
@@ -1503,6 +1573,36 @@ select:not(:disabled) {
 
 .svg-viewer__extra {
   margin-left: auto;
+}
+
+.svg-viewer__stage {
+  position: relative;
+}
+
+/* Over the map after a jump to it: the way back to the list. The description gives way first. */
+.back-chip {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
+  max-width: calc(100% - 20px);
+  min-height: 40px;
+  border-color: var(--border-strong);
+  border-radius: var(--r-pill);
+  font-size: var(--fs-sm);
+  box-shadow: var(--shadow-raised);
+}
+
+.back-chip__to {
+  flex: none;
+}
+
+.back-chip small {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .svg-viewer__frame {
