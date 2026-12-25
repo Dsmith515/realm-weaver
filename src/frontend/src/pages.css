@@ -1583,6 +1583,10 @@ select:not(:disabled) {
   box-shadow: inset 3px 0 0 var(--highlight);
 }
 
+.feature-symbol {
+  flex: none;
+}
+
 .placements__entry button {
   border-left: 4px solid var(--accent);
 }
