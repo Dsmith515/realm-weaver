@@ -4373,7 +4373,8 @@
       "RealmDto": {
         "required": [
           "summary",
-          "document"
+          "document",
+          "digest"
         ],
         "type": "object",
         "properties": {
@@ -4382,6 +4383,9 @@
           },
           "document": {
             "$ref": "#/components/schemas/RealmDocument"
+          },
+          "digest": {
+            "$ref": "#/components/schemas/RealmDigest"
           }
         }
       },

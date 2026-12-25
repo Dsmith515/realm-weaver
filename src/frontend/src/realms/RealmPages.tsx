@@ -260,7 +260,7 @@ function RealmView({ realm }: { realm: Realm }) {
         <MapDetailsModal
           mapId={summary.mapComponentId}
           name={summary.components?.mapName ?? realmTitle(summary)}
-          fromRealm={summary}
+          fromRealm={realm}
           onShowMob={showMob}
           returnTo={returnTo}
           onClose={() => setDetailsOpen(false)}

@@ -70,7 +70,8 @@ public sealed record RealmSummaryDto(
 /// <summary>One exportable map in a realm: the field, or a dungeon floor.</summary>
 public sealed record RealmAreaSummaryDto(string Id, AreaKind Kind, string Name, int FloorNumber);
 
-public sealed record RealmDto(RealmSummaryDto Summary, RealmDocument Document);
+/// <summary>A realm with its document, and a digest of what this realm holds: a mirror's is its own, not its original's.</summary>
+public sealed record RealmDto(RealmSummaryDto Summary, RealmDocument Document, Generation.Export.RealmDigest Digest);
 
 /// <summary>
 /// The GM marking an objective complete for a group of players. A realm can be completed any number of times, by the

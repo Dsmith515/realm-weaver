@@ -1177,6 +1177,7 @@ export interface components {
         RealmDto: {
             summary: components["schemas"]["RealmSummaryDto"];
             document: components["schemas"]["RealmDocument"];
+            digest: components["schemas"]["RealmDigest"];
         };
         /** @enum {unknown} */
         RealmKind: "field" | "dungeon" | "fieldWithDungeon";
