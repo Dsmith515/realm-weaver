@@ -324,7 +324,17 @@ function drawInv() {
     const items = INV.filter((i) => i.type === s);
     return items.length ? `<h3>${LABEL[s]}s</h3><ul class="chips">${items.map(chip).join('')}</ul>` : '';
   }).join('');
-  $('inv').innerHTML = (f ? `<p style="margin:0;font-size:var(--fs-sm);color:var(--muted)">Showing ${f}s for the ${f} slot.<button class="showall" type="button" id="showall">Show all</button></p>` : '') + groups;
+  $('inv').innerHTML = groups;
+  if (f) {
+    // Built as text, not HTML: the filter's value never becomes markup.
+    const note = document.createElement('p');
+    note.style.cssText = 'margin:0;font-size:var(--fs-sm);color:var(--muted)';
+    note.textContent = `Showing ${f}s for the ${f} slot.`;
+    const all = document.createElement('button');
+    Object.assign(all, { className: 'showall', type: 'button', id: 'showall', textContent: 'Show all' });
+    note.append(all);
+    $('inv').prepend(note);
+  }
 }
 function pick(id) {
   const i = byId(id);

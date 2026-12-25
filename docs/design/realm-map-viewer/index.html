@@ -2596,6 +2596,8 @@ function highlight(id) {
   });
 }
 function show(areaId, id) {
+  // A whole-realm objective has no area: stay where you are and fit it, as Show the whole map does.
+  if (!areaId) { highlight(null); frame.scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }); glide(reset); return; }
   if (areaId !== st.area) showArea(areaId);
   frame.scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' });
   requestAnimationFrame(() => highlight(id));
@@ -2792,8 +2794,7 @@ function goToMap(areaId, id, label) {
     $('back-what').textContent = label;
     $('backchip').classList.add('show');
   }
-  // A whole-realm objective has no one place: fit the area you're on, so the whole map is in view.
-  if (!areaId) { highlight(null); frame.scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }); glide(reset); return; }
+  // A whole-realm objective has no one place: show() fits the area you're on, so the whole map is in view.
   show(areaId, id);
 }
 function hideBack() { $('backchip').classList.remove('show'); }
@@ -2811,8 +2812,11 @@ function onPanelClick(e) {
   }
   const o = e.target.closest('[data-objective]');
   if (o) {
-    st.picked = st.picked === o.dataset.objective ? null : o.dataset.objective;
+    const key = o.dataset.objective;
+    st.picked = st.picked === key ? null : key;
     drawPanel();
+    // The panel was redrawn, so put focus back on the row you opened; Tab then continues into its form.
+    e.currentTarget.querySelector(`[data-objective="${CSS.escape(key)}"]`)?.focus();
     // On a wide screen the map is beside the list, so it can follow along without taking you anywhere.
     const obj = DATA.objectives.find((x) => x.id === st.picked);
     if (obj && isWide()) show(obj.areaId, obj.eventId);
