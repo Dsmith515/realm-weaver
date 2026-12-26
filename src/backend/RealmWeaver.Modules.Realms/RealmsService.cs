@@ -65,7 +65,8 @@ internal sealed class RealmsService(RealmsDbContext db, TimeProvider clock) : IR
             return null;
         }
 
-        return new RealmDto(await SummaryOfAsync(entity, cancellationToken), RealmJson.Deserialize(entity.Document));
+        var document = RealmJson.Deserialize(entity.Document);
+        return new RealmDto(await SummaryOfAsync(entity, cancellationToken), document, RealmDigest.From(document));
     }
 
     public async Task<RealmDigestDto?> GetOriginalDigestAsync(Guid mapComponentId, CancellationToken cancellationToken = default)
@@ -84,7 +85,7 @@ internal sealed class RealmsService(RealmsDbContext db, TimeProvider clock) : IR
 
     public async Task<RealmBriefingDto?> GetBriefingAsync(Guid realmId, bool holdsMap, CancellationToken cancellationToken = default)
     {
-        if (await GetAsync(realmId, cancellationToken) is not { Summary: var summary, Document: var document })
+        if (await GetAsync(realmId, cancellationToken) is not { Summary: var summary, Document: var document, Digest: var digest })
         {
             return null;
         }
@@ -113,7 +114,7 @@ internal sealed class RealmsService(RealmsDbContext db, TimeProvider clock) : IR
             summary.CompletionCount,
             objectives,
             holdsMap,
-            holdsMap ? FindsOf(RealmDigest.From(document)) : null,
+            holdsMap ? FindsOf(digest) : null,
             holdsMap ? summary.Areas : null);
     }
 

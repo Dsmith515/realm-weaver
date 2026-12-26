@@ -1,10 +1,11 @@
-import type { ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { errorMessage } from '../api/client'
 import { useMapDetails } from '../api/queries'
-import type { DigestEntry, MapDetails, SettlementEntry } from '../api/types'
+import type { DigestEntry, MapDetails, MobPlacement, MobTally, Realm, SettlementEntry } from '../api/types'
 import { label } from '../api/types'
 import { Modal } from '../components/Modal'
+import { areaLabel, componentsLine, sourceOf } from '../realms/realmText'
 import { tagHelp } from './tagHelp'
 
 /**
@@ -34,34 +35,44 @@ export function MapTags({ flags }: { flags: Flags | null | undefined }) {
   )
 }
 
-/** The realm the details were opened from, if any: its own page doesn't need a link back to itself. */
-export interface FromRealm {
-  id: string
-  isMirror: boolean
+/** One mob's placement: enough to find it on the map, and to find its row again. */
+export interface MobSpot {
+  archetypeId: string
+  placement: MobPlacement
 }
 
 interface MapDetailsViewProps {
   mapId: string
   audience: Audience
-  fromRealm?: FromRealm
+  /** The realm whose page the details were opened from, if any: they then say what that realm holds, mirror or not. */
+  fromRealm?: Realm
+  /** Shows a mob's placement on the page's map. Without it, placements are only listed. */
+  onShowMob?: (spot: MobSpot) => void
+  /** The placement to come back to: its mob starts open and its row takes the focus. */
+  returnTo?: MobSpot
 }
 
-/** A map's seed, recipe and contents, loaded by id. */
-export function MapDetailsView({ mapId, audience, fromRealm }: MapDetailsViewProps) {
+/** A map's seed, recipe and contents, loaded by id. The contents are its original realm's unless a realm is given. */
+export function MapDetailsView({ mapId, ...view }: MapDetailsViewProps) {
   const details = useMapDetails(mapId)
   if (details.isPending) return <p className="muted">Loading the map…</p>
   if (details.isError) return <p className="error-text">{errorMessage(details.error)}</p>
-  return <MapDetailsBody details={details.data} audience={audience} fromRealm={fromRealm} />
+  return <MapDetailsBody details={details.data} {...view} />
 }
 
-function MapDetailsBody({ details, audience, fromRealm }: { details: MapDetails; audience: Audience; fromRealm?: FromRealm }) {
+function MapDetailsBody({ details, audience, fromRealm, onShowMob, returnTo }: Omit<MapDetailsViewProps, 'mapId'> & { details: MapDetails }) {
   const { map, needle, thread, coating, originalRealm } = details
   const gm = audience === 'gm'
   const recipe = map.map?.recipe
-  const digest = originalRealm?.digest
-  const objectives = map.map?.objectives ?? []
+  // A mirror rerolls its encounters from its own components, so from a realm page everything below is that realm's.
+  const digest = fromRealm?.digest ?? originalRealm?.digest
+  const threat = fromRealm?.summary.threat ?? map.map?.threat ?? originalRealm?.threat
+  const objectives = (fromRealm ? fromRealm.document.objectives : map.map?.objectives) ?? []
+  const wovenFrom = fromRealm?.summary.components
+    ? componentsLine(fromRealm.summary.components)
+    : [needle?.name, thread?.name, coating?.name].filter(Boolean).join(' · ')
   // From a realm page, only a mirror links on: to the realm it mirrors (same seed, the recorded encounters).
-  const linkOriginal = gm && !!originalRealm && (!fromRealm || (fromRealm.isMirror && fromRealm.id !== originalRealm.realmId))
+  const originalId = fromRealm ? fromRealm.summary.originalRealmId : originalRealm?.realmId
   return (
     <div className="map-details">
       <MapTags flags={map.map?.flags} />
@@ -71,14 +82,15 @@ function MapDetailsBody({ details, audience, fromRealm }: { details: MapDetails;
         <dt>Realm kind</dt>
         <dd>{recipe ? `${label(recipe.kind)}${recipe.floorCount > 0 ? ` (${recipe.floorCount} floor${recipe.floorCount > 1 ? 's' : ''})` : ''}` : '—'}</dd>
         <dt>Threat</dt>
-        <dd>{map.map?.threat ?? originalRealm?.threat ?? '—'}</dd>
+        <dd>{threat ?? '—'}</dd>
         <dt>Woven from</dt>
-        <dd>{[needle?.name, thread?.name, coating?.name].filter(Boolean).join(' · ') || '—'}</dd>
+        <dd>{wovenFrom || '—'}</dd>
       </dl>
+      {gm && fromRealm && <ThisRealm realm={fromRealm} />}
 
       {objectives.length > 0 && (
         <DetailsSection title="Objectives" note="complete any one" open>
-          <ul className="digest" aria-label="Recorded objectives">
+          <ul className="digest" aria-label="Objectives">
             {objectives.map((o) => (
               <li key={o.key}>
                 <span>{o.title}</span> {gm && <span className="muted">{o.eventId ? `${o.eventName}, ${o.location}` : 'whole realm'}</span>}
@@ -88,16 +100,23 @@ function MapDetailsBody({ details, audience, fromRealm }: { details: MapDetails;
         </DetailsSection>
       )}
 
-      {!originalRealm && <p className="muted">No realm has been opened from this map yet.</p>}
+      {!digest && <p className="muted">No realm has been opened from this map yet.</p>}
       {digest && (
         <>
           <DetailsSection title={gm ? 'Mobs' : 'Creatures'} count={gm ? digest.mobs.reduce((n, m) => n + m.count, 0) : undefined} open>
             {digest.mobs.length === 0 ? (
               <p className="muted">None.</p>
+            ) : gm ? (
+              <MobBreakdown
+                mobs={digest.mobs}
+                byArea={!recipe || recipe.kind === 'fieldWithDungeon' || recipe.floorCount > 1}
+                onShow={onShowMob}
+                returnTo={returnTo}
+              />
             ) : (
-              <ul className="digest" aria-label={gm ? 'Mobs' : 'Creatures'}>
+              <ul className="digest" aria-label="Creatures">
                 {digest.mobs.map((m) => (
-                  <li key={m.archetypeId}>{gm ? `${m.count}× ${m.name}` : m.name}</li>
+                  <li key={m.archetypeId}>{m.name}</li>
                 ))}
               </ul>
             )}
@@ -105,14 +124,136 @@ function MapDetailsBody({ details, audience, fromRealm }: { details: MapDetails;
           <DigestList title="Potential loot" entries={digest.loot} gm={gm} />
           <DigestList title="Resource nodes" entries={digest.resourceNodes} gm={gm} />
           {gm && <SettlementList settlements={digest.settlements ?? []} />}
-          {linkOriginal && (
+          {gm && originalId && (
             <p>
-              <Link to={`/realms/${originalRealm.realmId}`}>{fromRealm ? 'Open the realm this mirrors' : 'Open the original realm'}</Link>
+              <Link to={`/realms/${originalId}`}>{fromRealm ? 'Open the realm this mirrors' : 'Open the original realm'}</Link>
             </p>
           )}
         </>
       )}
     </div>
+  )
+}
+
+/** Facts about the opened realm rather than its map: its biome and element, who opened it and when, its size and its generator. */
+function ThisRealm({ realm: { summary, document } }: { realm: Realm }) {
+  const heading = useId()
+  return (
+    <section aria-labelledby={heading}>
+      <h3 id={heading} className="map-details__facts-heading">
+        This realm
+      </h3>
+      <dl className="facts">
+        <dt>Biome</dt>
+        <dd>
+          {label(summary.biome)}
+          {/* The biome shapes the terrain, so a mirror keeps it. The element comes from the mirror's own thread. */}
+          {summary.isMirror && <span className="muted"> (kept from the original)</span>}
+        </dd>
+        <dt>Element</dt>
+        <dd>{label(document.request.element ?? 'none')}</dd>
+        <dt>Opened</dt>
+        <dd>
+          {sourceOf(summary)}, {new Date(summary.createdAt).toLocaleString()}
+        </dd>
+        <dt>Size</dt>
+        <dd>
+          {summary.width} × {summary.height}
+        </dd>
+        <dt>Generator</dt>
+        <dd>{summary.generatorVersion}</dd>
+      </dl>
+    </section>
+  )
+}
+
+interface MobBreakdownProps {
+  mobs: MobTally[]
+  /** Group the placements by area. Off for a realm with one area. */
+  byArea: boolean
+  onShow?: (spot: MobSpot) => void
+  returnTo?: MobSpot
+}
+
+/** GM: each mob with its total, opening to where they are. */
+function MobBreakdown({ mobs, byArea, onShow, returnTo }: MobBreakdownProps) {
+  return (
+    <ul className="mobs" aria-label="Mobs">
+      {mobs.map((mob) => {
+        const areas = byArea ? [...new Set(mob.placements.map((p) => p.areaId))] : [undefined]
+        return (
+          <li key={mob.archetypeId}>
+            <details className="fold mobs__mob" open={returnTo?.archetypeId === mob.archetypeId}>
+              <summary>
+                <span>
+                  <strong>{mob.count}×</strong> {mob.name}
+                </span>
+              </summary>
+              {areas.map((areaId) => {
+                const placements = mob.placements.filter((p) => !areaId || p.areaId === areaId)
+                const area = areaLabel(placements[0].areaKind, placements[0].floorNumber)
+                return (
+                  <div key={areaId ?? 'all'} className="mobs__area">
+                    {byArea && <h4>{area}</h4>}
+                    <ul aria-label={`${mob.name}, ${area}`}>
+                      {placements.map((placement) => (
+                        <li key={placement.eventId}>
+                          <MobPlacementRow
+                            placement={placement}
+                            onShow={onShow && (() => onShow({ archetypeId: mob.archetypeId, placement }))}
+                            takesFocus={
+                              returnTo?.archetypeId === mob.archetypeId && returnTo.placement.areaId === placement.areaId && returnTo.placement.eventId === placement.eventId
+                            }
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )
+              })}
+            </details>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+/** One event holding a mob. A button when it can be shown on the map: named for the event, described by count and place. */
+function MobPlacementRow({ placement, onShow, takesFocus }: { placement: MobPlacement; onShow?: () => void; takesFocus: boolean }) {
+  const id = useId()
+  const button = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (takesFocus) button.current?.focus()
+  }, [takesFocus])
+
+  const event = `${placement.eventId} ${placement.eventName}`
+  const row = (
+    <>
+      <span>{event}</span>
+      <span className="muted" id={`${id}-place`}>
+        {placement.location}
+      </span>
+      <span className="mobs__count" id={`${id}-count`}>
+        {placement.count}×
+      </span>
+    </>
+  )
+  if (!onShow) return <span className="mobs__placement">{row}</span>
+  return (
+    <button
+      ref={button}
+      type="button"
+      className="mobs__placement"
+      aria-label={`Show ${event}, ${areaLabel(placement.areaKind, placement.floorNumber)}, on the map`}
+      aria-describedby={`${id}-count ${id}-place`}
+      onClick={onShow}
+    >
+      {row}
+      <span className="mobs__go" aria-hidden="true">
+        Show
+      </span>
+    </button>
   )
 }
 
@@ -202,15 +343,17 @@ function SettlementList({ settlements }: { settlements: SettlementEntry[] }) {
 interface MapDetailsModalProps {
   mapId: string
   name: string
-  fromRealm?: FromRealm
+  fromRealm?: Realm
+  onShowMob?: (spot: MobSpot) => void
+  returnTo?: MobSpot
   onClose: () => void
 }
 
 /** GM: a quick look at what a map holds, from anywhere on the GM side. */
-export function MapDetailsModal({ mapId, name, fromRealm, onClose }: MapDetailsModalProps) {
+export function MapDetailsModal({ mapId, name, onClose, ...view }: MapDetailsModalProps) {
   return (
     <Modal title={`${name} details`} heading={name} onClose={onClose}>
-      <MapDetailsView mapId={mapId} audience="gm" fromRealm={fromRealm} />
+      <MapDetailsView mapId={mapId} audience="gm" {...view} />
       <div className="actions">
         <button type="button" className="button--quiet" onClick={onClose}>
           Close

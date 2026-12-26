@@ -210,7 +210,7 @@ describe('Components page', () => {
           needle: null,
           thread: null,
           coating: null,
-          originalRealm: { realmId: 'realm-1', threat: 2, digest: { mobs: [{ archetypeId: 'wolf', name: 'Grey wolf', count: 5 }], loot: [], resourceNodes: [], settlements: [] } },
+          originalRealm: { realmId: 'realm-1', threat: 2, digest: { mobs: [{ archetypeId: 'wolf', name: 'Grey wolf', count: 5, placements: [{ areaId: 'field', areaKind: 'field', floorNumber: 0, eventId: 'E1', eventName: 'Wolf den', location: 'B2-C3', count: 5 }] }], loot: [], resourceNodes: [], settlements: [] } },
         },
       }),
     )
@@ -220,7 +220,11 @@ describe('Components page', () => {
     await user.click(await screen.findByRole('button', { name: forestMap.name }))
     const dialog = screen.getByRole('dialog', { name: `Edit ${forestMap.name}` })
     expect(within(dialog).getByRole('tab', { name: 'Map details' })).toHaveAttribute('aria-selected', 'true')
-    expect(await within(dialog).findByText('5× Grey wolf')).toBeInTheDocument()
+    const mobs = await within(dialog).findByRole('list', { name: 'Mobs' })
+    expect(within(mobs).getByText('Grey wolf').closest('summary')).toHaveTextContent('5× Grey wolf')
+    // No map on this page, so the placements are only listed.
+    expect(within(mobs).getByText('E1 Wolf den')).toBeInTheDocument()
+    expect(within(mobs).queryByRole('button')).not.toBeInTheDocument()
     expect(within(dialog).getByRole('link', { name: 'Open the original realm' })).toHaveAttribute('href', '/realms/realm-1')
 
     await user.click(within(dialog).getByRole('tab', { name: 'Edit' }))

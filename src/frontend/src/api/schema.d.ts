@@ -876,6 +876,17 @@ export interface components {
             /** Format: int32 */
             count: number;
         };
+        MobPlacement: {
+            areaId: string;
+            areaKind: components["schemas"]["AreaKind"];
+            /** Format: int32 */
+            floorNumber: number;
+            eventId: string;
+            eventName: string;
+            location: string;
+            /** Format: int32 */
+            count: number;
+        };
         /** @enum {unknown} */
         MobRole: "minion" | "brute" | "skirmisher" | "caster" | "leader" | "boss";
         MobTally: {
@@ -883,6 +894,7 @@ export interface components {
             name: string;
             /** Format: int32 */
             count: number;
+            placements: components["schemas"]["MobPlacement"][];
         };
         NameSuffixesDto: {
             needle: string[];
@@ -1165,6 +1177,7 @@ export interface components {
         RealmDto: {
             summary: components["schemas"]["RealmSummaryDto"];
             document: components["schemas"]["RealmDocument"];
+            digest: components["schemas"]["RealmDigest"];
         };
         /** @enum {unknown} */
         RealmKind: "field" | "dungeon" | "fieldWithDungeon";

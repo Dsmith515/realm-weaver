@@ -56,13 +56,37 @@ function area(id: string, eventId: string, eventName: string): RealmArea {
   }
 }
 
+const digest = {
+  mobs: [
+    {
+      archetypeId: 'wolf',
+      name: 'Wolf',
+      count: 4,
+      placements: [
+        { areaId: 'field', areaKind: 'field' as const, floorNumber: 0, eventId: 'E1', eventName: 'Wolf den', location: 'B2-C3', count: 3 },
+        { areaId: 'floor-1', areaKind: 'dungeonFloor' as const, floorNumber: 1, eventId: 'E2', eventName: 'Guard post', location: 'D4', count: 1 },
+      ],
+    },
+  ],
+  loot: [
+    { areaName: 'Field', id: 'F1', name: 'Chest', location: 'C4' },
+    { areaName: 'Floor 1', id: 'F2', name: 'Chest', location: 'A2' },
+    { areaName: 'Field', id: 'F3', name: 'Chest', location: 'D9' },
+  ],
+  resourceNodes: [],
+  settlements: [
+    { areaName: 'Field', id: 'E2', name: 'Village', location: 'D2-F5', population: 'bustling' as const, wealth: 'prosperous' as const },
+    { areaName: 'Field', id: 'E4', name: 'Hamlet', location: 'J8-K9', population: 'sparse' as const, wealth: 'poor' as const },
+  ],
+}
+
 const realm = {
   summary,
   document: {
     generatorVersion: '0.3.0',
     seed: summary.seed,
     threat: 2,
-    request: {},
+    request: { element: 'nature' },
     theme: null,
     areas: [area('field', 'E1', 'Wolf den'), area('floor-1', 'E2', 'Guard post')],
     objectives: [
@@ -70,6 +94,7 @@ const realm = {
       { id: 'O2', key: 'realm/clear-the-realm', templateId: 'clear-the-realm', title: 'Clear the realm', description: 'Every hostile group.', scope: 'realm' },
     ],
   },
+  digest,
 } as unknown as Realm
 
 const candidates = [
@@ -104,19 +129,7 @@ const mapDetails = {
   originalRealm: {
     realmId: 'realm-1',
     threat: 2,
-    digest: {
-      mobs: [{ archetypeId: 'wolf', name: 'Wolf', count: 4 }],
-      loot: [
-        { areaName: 'Field', id: 'F1', name: 'Chest', location: 'C4' },
-        { areaName: 'Floor 1', id: 'F2', name: 'Chest', location: 'A2' },
-        { areaName: 'Field', id: 'F3', name: 'Chest', location: 'D9' },
-      ],
-      resourceNodes: [],
-      settlements: [
-        { areaName: 'Field', id: 'E2', name: 'Village', location: 'D2-F5', population: 'bustling' as const, wealth: 'prosperous' as const },
-        { areaName: 'Field', id: 'E4', name: 'Hamlet', location: 'J8-K9', population: 'sparse' as const, wealth: 'poor' as const },
-      ],
-    },
+    digest,
   },
 }
 
@@ -637,7 +650,7 @@ describe('Realm pages', () => {
   })
 
   it('notes that a mirror’s objectives may differ and explains realms without objectives', async () => {
-    fakeApi({ ...routes(), 'GET /api/realms/:id': { summary: mirror, document: { ...realm.document, objectives: [] } } })
+    fakeApi({ ...routes(), 'GET /api/realms/:id': { ...realm, summary: mirror, document: { ...realm.document, objectives: [] } } })
     renderApp('/realms/realm-2')
 
     const objectives = await screen.findByRole('region', { name: 'Objectives' })
@@ -913,7 +926,12 @@ describe('Realm pages', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Map details' }))
     const dialog = await screen.findByRole('dialog', { name: 'Forest field + dungeon details' })
-    expect(await within(dialog).findByText('4× Wolf')).toBeInTheDocument()
+    const mobs = await within(dialog).findByRole('list', { name: 'Mobs' })
+    const wolf = within(mobs).getByText('Wolf').closest('details')!
+    expect(wolf.querySelector('summary')).toHaveTextContent('4× Wolf')
+    expect(wolf).not.toHaveAttribute('open')
+    expect(within(dialog).getByRole('region', { name: 'This realm' })).toHaveTextContent(`${summary.width} × ${summary.height}`)
+    expect(within(dialog).getByRole('region', { name: 'This realm' })).toHaveTextContent(summary.generatorVersion)
     expect(within(dialog).getByText('Map required')).toHaveAttribute('data-tip', expect.stringMatching(/only players holding this map/))
 
     // Each part folds on its own. The long lists start closed, with a count in the title.
@@ -944,13 +962,85 @@ describe('Realm pages', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('links a mirror’s map details to the realm it mirrors', async () => {
-    fakeApi({ ...routes(), 'GET /api/realms/:id': { summary: mirror, document: realm.document } })
+  it('shows a mob’s placement on the map, and goes back to its row in Map details', async () => {
+    fakeApi(routes())
+    const user = userEvent.setup()
+    renderApp('/realms/realm-1')
+
+    const opener = await screen.findByRole('button', { name: 'Map details' })
+    await user.click(opener)
+    const row = { name: 'Show E2 Guard post, Floor 1, on the map' }
+    await user.click(within(await screen.findByRole('list', { name: 'Mobs' })).getByText('Wolf'))
+    expect(within(screen.getByRole('list', { name: 'Mobs' })).getByRole('heading', { name: 'Floor 1' })).toBeInTheDocument()
+    expect(screen.getByRole('button', row)).toHaveAccessibleDescription('1× D4')
+    await user.click(screen.getByRole('button', row))
+
+    // The details close, the map changes area and highlights the event, and the change is announced.
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Floor 1' })).toHaveAttribute('aria-selected', 'true')
+    const back = await screen.findByRole('button', { name: 'Back to Map details E2 Guard post' })
+    expect(back).toHaveFocus()
+    expect(screen.getByTestId('realm-svg').querySelector('[data-event-id="E2"]')).toHaveClass('rw-highlight')
+    expect(screen.getByText('Showing E2 Guard post, Floor 1, on the map.')).toHaveAttribute('role', 'status')
+
+    // Back reopens the details with the mob open and the focus on the row. The opener, which gets the focus when they
+    // close, is allowed to scroll into view.
+    const focusOpener = vi.spyOn(opener, 'focus')
+    await user.click(back)
+    expect(focusOpener).toHaveBeenCalledWith()
+    expect(await screen.findByRole('button', row)).toHaveFocus()
+    expect(screen.getByRole('button', row).closest('details')).toHaveAttribute('open')
+    expect(screen.queryByRole('button', { name: /^Back to Map details/ })).not.toBeInTheDocument()
+  })
+
+  it('drops the way back once the GM moves on', async () => {
+    fakeApi(routes())
+    const user = userEvent.setup()
+    renderApp('/realms/realm-1')
+
+    await user.click(await screen.findByRole('button', { name: 'Map details' }))
+    await user.click(within(await screen.findByRole('list', { name: 'Mobs' })).getByText('Wolf'))
+    await user.click(screen.getByRole('button', { name: 'Show E1 Wolf den, Field, on the map' }))
+    expect(await screen.findByRole('button', { name: /^Back to Map details/ })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: 'Floor 1' }))
+    expect(screen.queryByRole('button', { name: /^Back to Map details/ })).not.toBeInTheDocument()
+  })
+
+  it('describes a mirror by its own contents, and links to the realm it mirrors', async () => {
+    const own = {
+      ...realm,
+      summary: { ...mirror, threat: 7 },
+      document: { ...realm.document, request: { ...realm.document.request, element: 'fire' as const }, objectives: [{ ...realm.document.objectives![1], title: 'Rout the bandits' }] },
+      digest: {
+        mobs: [{ archetypeId: 'bandit', name: 'Bandit', count: 2, placements: [{ areaId: 'floor-1', areaKind: 'dungeonFloor' as const, floorNumber: 1, eventId: 'E2', eventName: 'Bandit camp', location: 'D4', count: 2 }] }],
+        loot: [],
+        resourceNodes: [],
+        settlements: [],
+      },
+    }
+    fakeApi({ ...routes(), 'GET /api/realms/:id': own })
     const user = userEvent.setup()
     renderApp(`/realms/${mirror.id}`)
 
     await user.click(await screen.findByRole('button', { name: 'Map details' }))
     const dialog = await screen.findByRole('dialog')
     expect(await within(dialog).findByRole('link', { name: 'Open the realm this mirrors' })).toHaveAttribute('href', '/realms/realm-1')
+    expect(within(dialog).getByText("Beginner's Needle · Wheatgold Thread · Beastward Wax")).toBeInTheDocument()
+    expect(within(dialog).getByText('Threat').nextElementSibling).toHaveTextContent('7')
+    expect(within(within(dialog).getByRole('list', { name: 'Objectives' })).getByText('Rout the bandits')).toBeInTheDocument()
+
+    // The biome shapes the shared layout, so it's the original's; the element is the mirror's own.
+    const facts = within(dialog).getByRole('region', { name: 'This realm' })
+    expect(within(facts).getByText('Biome').nextElementSibling).toHaveTextContent('Forest (kept from the original)')
+    expect(within(facts).getByText('Element').nextElementSibling).toHaveTextContent('Fire')
+
+    // Its own mobs, not the original's wolves, and they can be shown on its map.
+    const mobs = within(dialog).getByRole('list', { name: 'Mobs' })
+    expect(within(mobs).queryByText('Wolf')).not.toBeInTheDocument()
+    await user.click(within(mobs).getByText('Bandit'))
+    await user.click(within(mobs).getByRole('button', { name: 'Show E2 Bandit camp, Floor 1, on the map' }))
+    expect(await screen.findByRole('button', { name: 'Back to Map details E2 Bandit camp' })).toHaveFocus()
+    expect(screen.getByRole('tab', { name: 'Floor 1' })).toHaveAttribute('aria-selected', 'true')
   })
 })

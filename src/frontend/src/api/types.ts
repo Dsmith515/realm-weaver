@@ -82,6 +82,8 @@ export type SettlementEntry = Schemas['SettlementEntry']
 export type QuickWeaveLimits = Schemas['QuickWeaveLimits']
 export type QuickWeavePreview = Schemas['QuickWeavePreviewDto']
 export type DigestEntry = Schemas['DigestEntry']
+export type MobTally = Schemas['MobTally']
+export type MobPlacement = Schemas['MobPlacement']
 
 const labels: Record<string, string> = {
   fieldWithDungeon: 'Field + Dungeon',

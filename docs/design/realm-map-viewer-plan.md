@@ -87,6 +87,7 @@ Codex reviewed `54a40d6` (report in `.local/reviews/pr-152-realm-map-viewer.md`)
 | Names drop count and location (P2) | A mob placement's button is named for the event and gets "4×, AA14–AI20" as its description; the Key's spawn row doesn't repeat "Spawn point". | 1, 3 |
 | Zoom focus ring clipped (P2) | Focus is drawn inside each 44px zoom button. | 2 |
 | Focus lost on redraw (P2) | Choosing a roster player, re-rolling a slot or filtering by a ritual knot keeps focus on that control (stable keys, no rebuilt markup). | 3, 4, 5 |
+| Zoom lost on a floor's first load (PR 1's review) | The viewer unmounts while an unvisited floor is drawn, so its zoom goes back to 100%. It stays mounted, or remembers its view, so a first jump behaves like a later one. | 2 |
 | Back's label (preference) | *Back to …* keeps its text; the description truncates first. | 3 |
 
 Kept as designed, as the review recommended: both structures switches, and Back at the top left.
