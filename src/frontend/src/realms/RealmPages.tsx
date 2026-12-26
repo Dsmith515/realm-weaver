@@ -314,7 +314,8 @@ function RealmView({ realm }: { realm: Realm }) {
                     focusedRef={focusedJump}
                     onBack={() => {
                       // Closing the details later returns focus to what had it when they opened, and this button is about to go.
-                      detailsButton.current?.focus({ preventScroll: true })
+                      // It scrolls into view too, behind the details, so the focus can be seen once they close.
+                      detailsButton.current?.focus()
                       openDetails(jump.spot)
                     }}
                   />

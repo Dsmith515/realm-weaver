@@ -905,9 +905,18 @@ button.mobs__placement:focus-visible {
   text-align: left;
 }
 
-/* A narrow row wraps the event's name, never its place. */
-.mobs__placement .muted {
-  flex: none;
+/* A narrow row wraps the event's name first, then its place, and never pushes out the count or "Show". */
+.mobs__placement > span {
+  flex: 0 1000 auto;
+}
+
+.mobs__placement > .muted {
+  flex-shrink: 1;
+}
+
+.mobs__placement > .mobs__count,
+.mobs__placement > .mobs__go {
+  flex-shrink: 0;
 }
 
 button.mobs__placement {

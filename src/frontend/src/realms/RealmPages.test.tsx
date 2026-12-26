@@ -983,8 +983,11 @@ describe('Realm pages', () => {
     expect(screen.getByTestId('realm-svg').querySelector('[data-event-id="E2"]')).toHaveClass('rw-highlight')
     expect(screen.getByText('Showing E2 Guard post, Floor 1, on the map.')).toHaveAttribute('role', 'status')
 
-    // Back reopens the details with the mob open and the focus on the row.
+    // Back reopens the details with the mob open and the focus on the row. The opener, which gets the focus when they
+    // close, is allowed to scroll into view.
+    const focusOpener = vi.spyOn(opener, 'focus')
     await user.click(back)
+    expect(focusOpener).toHaveBeenCalledWith()
     expect(await screen.findByRole('button', row)).toHaveFocus()
     expect(screen.getByRole('button', row).closest('details')).toHaveAttribute('open')
     expect(screen.queryByRole('button', { name: /^Back to Map details/ })).not.toBeInTheDocument()
