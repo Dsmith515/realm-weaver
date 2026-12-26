@@ -106,18 +106,20 @@ public class QuickWeaveEndpointTests(RealmWeaverApiFactory factory)
     }
 
     [Fact]
-    public async Task Weaving_a_gm_map_again_rebuilds_the_same_realm_and_it_can_be_assigned()
+    public async Task Weaving_a_gm_map_again_opens_the_same_realm_and_it_can_be_assigned()
     {
         using var client = factory.CreateClient();
         var first = await WeaveOkAsync(client, new QuickWeaveRequest(BeginnerNeedle, MossgreenThread, BrigandsPitch, Width: 24, Height: 20));
 
-        var again = await WeaveOkAsync(client, new QuickWeaveRequest(MapId: first.MapId));
+        var preview = await PreviewAsync(client, new QuickWeaveRequest(MapId: first.MapId));
+        var again = await OpenOkAsync(client, new QuickWeaveRequest(MapId: first.MapId));
 
+        Assert.True(first.RealmCreated);
+        Assert.Equal(first.RealmId, preview.ExistingRealmId);
+        Assert.False(again.RealmCreated);
         Assert.False(again.MapCreated);
         Assert.False(again.IsMismatch);
-        Assert.Equal(
-            (await GetRealmAsync(client, first.RealmId)).Document.GetProperty("areas").GetRawText(),
-            (await GetRealmAsync(client, again.RealmId)).Document.GetProperty("areas").GetRawText());
+        Assert.Equal(first.RealmId, again.RealmId);
 
         var player = await CreatePlayerWithAsync(client);
         var assign = await client.PostJsonAsync($"/api/components/{first.MapId}/assign", new AssignComponentInput(player.Id));
@@ -162,10 +164,9 @@ public class QuickWeaveEndpointTests(RealmWeaverApiFactory factory)
         Assert.Equal(SettlementPopulation.Abandoned, map.Map!.Recipe!.SettlementPopulation);
         Assert.Equal(SettlementRule.OnField, map.Map.Recipe.Settlements);
 
-        // Weaving the recorded map again uses its recipe, not the request's defaults.
-        var again = await WeaveOkAsync(client, new QuickWeaveRequest(MapId: first.MapId));
-        var areas = (await GetRealmAsync(client, again.RealmId)).Document.GetProperty("areas");
-        Assert.Equal((await GetRealmAsync(client, first.RealmId)).Document.GetProperty("areas").GetRawText(), areas.GetRawText());
+        // A mirror of the recorded map uses the settings in its recipe, not the request's defaults.
+        var mirror = await WeaveOkAsync(client, new QuickWeaveRequest(ThreadId: WheatgoldThread, MapId: first.MapId));
+        var areas = (await GetRealmAsync(client, mirror.RealmId)).Document.GetProperty("areas");
 
         var settlements = areas.EnumerateArray()
             .SelectMany(a => a.GetProperty("events").EnumerateArray())
@@ -176,11 +177,87 @@ public class QuickWeaveEndpointTests(RealmWeaverApiFactory factory)
         Assert.All(settlements.Where(e => e.GetProperty("structures").GetArrayLength() > 0), e => Assert.All(e.GetProperty("structures").EnumerateArray(), b => Assert.True(b.GetProperty("ruined").GetBoolean())));
     }
 
+    [Fact]
+    public async Task A_mirror_is_stored_once_and_other_components_make_another()
+    {
+        using var client = factory.CreateClient();
+        var first = await WeaveOkAsync(client, new QuickWeaveRequest(BeginnerNeedle, MossgreenThread, BrigandsPitch, Width: 24, Height: 20));
+        var request = new QuickWeaveRequest(ThreadId: WheatgoldThread, MapId: first.MapId);
+
+        Assert.Null((await PreviewAsync(client, request)).ExistingRealmId);
+        var mirror = await WeaveOkAsync(client, request);
+        var again = await OpenOkAsync(client, request);
+        var other = await WeaveOkAsync(client, request with { CoatingId = BeastwardWax });
+
+        Assert.True(mirror.IsMismatch);
+        Assert.Equal(mirror.RealmId, again.RealmId);
+        Assert.Equal(3, new[] { first.RealmId, mirror.RealmId, other.RealmId }.Distinct().Count());
+    }
+
+    [Fact]
+    public async Task Weaving_the_same_mirror_at_the_same_time_stores_one_realm()
+    {
+        using var client = factory.CreateClient();
+        var first = await WeaveOkAsync(client, new QuickWeaveRequest(BeginnerNeedle, MossgreenThread, BrigandsPitch, Width: 24, Height: 20));
+        var request = new QuickWeaveRequest(ThreadId: WheatgoldThread, MapId: first.MapId);
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 6).Select(async _ =>
+        {
+            var response = await client.PostJsonAsync("/api/gm/weave", request);
+            Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+            return await response.ReadJsonAsync<QuickWeaveResultDto>();
+        }));
+
+        Assert.Single(results.Select(r => r.RealmId).Distinct());
+        Assert.Single(results, r => r.RealmCreated);
+    }
+
+    [Fact]
+    public async Task The_same_components_without_a_map_make_a_new_realm_every_time()
+    {
+        using var client = factory.CreateClient();
+        var request = new QuickWeaveRequest(BeginnerNeedle, MossgreenThread, BrigandsPitch, Width: 24, Height: 20);
+
+        var first = await WeaveOkAsync(client, request);
+        var second = await WeaveOkAsync(client, request);
+
+        Assert.True(second.MapCreated);
+        Assert.NotEqual(first.RealmId, second.RealmId);
+        Assert.NotEqual(first.MapId, second.MapId);
+    }
+
+    [Fact]
+    public async Task Random_slots_roll_within_the_limits_on_a_chosen_map_and_the_rest_keep_its_components()
+    {
+        using var client = factory.CreateClient();
+        var first = await WeaveOkAsync(client, new QuickWeaveRequest(BeginnerNeedle, MossgreenThread, BrigandsPitch, Width: 24, Height: 20));
+        var request = new QuickWeaveRequest(MapId: first.MapId, Limits: new(Biomes: [Biome.Plains]), RandomSlots: [RitualSlot.Thread]);
+
+        var preview = await PreviewAsync(client, request);
+
+        Assert.Equal(SlotSource.Random, preview.Thread!.Source);
+        Assert.Equal(Biome.Plains, preview.Thread.Component.Thread!.Biome);
+        Assert.Equal((SlotSource.FromMap, BrigandsPitch), (preview.Coating!.Source, preview.Coating.Component.Id));
+        Assert.Equal([RitualSlot.Thread], preview.MismatchedSlots);
+
+        // A slot picked by hand is never rolled over.
+        var picked = await PreviewAsync(client, request with { ThreadId = WheatgoldThread });
+        Assert.Equal((SlotSource.Selected, WheatgoldThread), (picked.Thread!.Source, picked.Thread.Component.Id));
+    }
+
     private static async Task<QuickWeavePreviewDto> PreviewAsync(HttpClient client, QuickWeaveRequest request)
     {
         var response = await client.PostJsonAsync("/api/gm/weave/preview", request);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return await response.ReadJsonAsync<QuickWeavePreviewDto>();
+    }
+
+    /// <summary>Weaves something already woven: 200 with the stored realm, not 201.</summary>
+    private static async Task<QuickWeaveResultDto> OpenOkAsync(HttpClient client, QuickWeaveRequest request)
+    {
+        var response = await client.PostJsonAsync("/api/gm/weave", request);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await response.ReadJsonAsync<QuickWeaveResultDto>();
     }
 
     private static async Task<QuickWeaveResultDto> WeaveOkAsync(HttpClient client, QuickWeaveRequest request)

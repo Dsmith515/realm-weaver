@@ -30,7 +30,16 @@ internal sealed class QuickWeaveService(ICatalogModule catalog, IRealmsModule re
         var coating = Selected(RitualSlot.Coating, ComponentType.Coating, request.CoatingId);
         var map = Selected(RitualSlot.Map, ComponentType.Map, request.MapId);
 
-        // A chosen map fills empty slots with what it was woven from; a different component in a slot makes a mirror.
+        // A chosen map fills empty slots with what it was woven from, except those asked to be random; a different
+        // component in a slot makes a mirror. Random slots are picked first, so they're compared with the recipe too.
+        var randomSlots = request.RandomSlots ?? [];
+        if (map is not null && !issues.Any(i => i.Slot is null))
+        {
+            needle ??= randomSlots.Contains(RitualSlot.Needle) ? await RandomNeedleAsync() : null;
+            thread ??= randomSlots.Contains(RitualSlot.Thread) ? await RandomThreadAsync() : null;
+            coating ??= randomSlots.Contains(RitualSlot.Coating) ? await RandomCoatingAsync() : null;
+        }
+
         var mismatched = new List<RitualSlot>();
         MapRecipe? recipe = null;
         if (map?.Component.Map is { } details)
@@ -49,14 +58,9 @@ internal sealed class QuickWeaveService(ICatalogModule catalog, IRealmsModule re
         // Anything still empty is picked at random within the limits. Issues from earlier checks win.
         if (!issues.Any(i => i.Slot is null))
         {
-            needle ??= await RandomAsync(RitualSlot.Needle, ComponentType.Needle, c =>
-                (limits.MinTier is not { } min || c.Needle!.DifficultyTier >= min) && (limits.MaxTier is not { } max || c.Needle!.DifficultyTier <= max));
-            thread ??= await RandomAsync(RitualSlot.Thread, ComponentType.Thread, c =>
-                (limits.Biomes is not { Count: > 0 } biomes || biomes.Contains(c.Thread!.Biome))
-                && (limits.Elements is not { Count: > 0 } elements || elements.Contains(c.Thread!.Element)));
-            coating ??= await RandomAsync(RitualSlot.Coating, ComponentType.Coating, c =>
-                (limits.Kinds is not { Count: > 0 } kinds || kinds.Contains(c.Coating!.RealmKind))
-                && (limits.MobTypes is not { Count: > 0 } mobTypes || c.Coating!.MobTypes.Any(m => mobTypes.Contains(m, StringComparer.Ordinal))));
+            needle ??= await RandomNeedleAsync();
+            thread ??= await RandomThreadAsync();
+            coating ??= await RandomCoatingAsync();
         }
 
         if (sizeCap.Check(map?.Component) is { } tooLarge)
@@ -69,6 +73,10 @@ internal sealed class QuickWeaveService(ICatalogModule catalog, IRealmsModule re
             CheckAdvanced(coating.Component);
         }
 
+        Guid? existingRealmId = map is not null && issues.Count == 0
+            ? await realms.FindWovenAsync(KeyOf(map.Component.Id, mismatched.Count > 0, needle!.Component, thread!.Component, coating!.Component), cancellationToken)
+            : null;
+
         var preview = new QuickWeavePreviewDto(
             needle,
             thread,
@@ -78,7 +86,8 @@ internal sealed class QuickWeaveService(ICatalogModule catalog, IRealmsModule re
             mismatched,
             RitualResolver.DangerFor(mismatched.Count),
             CreatesNewMap: map is null,
-            issues);
+            issues,
+            existingRealmId);
         return new QuickWeaveResolution(preview, recipe);
 
         SlotPreview? Selected(RitualSlot slot, ComponentType type, Guid? id)
@@ -122,6 +131,17 @@ internal sealed class QuickWeaveService(ICatalogModule catalog, IRealmsModule re
 
             return current;
         }
+
+        Task<SlotPreview?> RandomNeedleAsync() => RandomAsync(RitualSlot.Needle, ComponentType.Needle, c =>
+            (limits.MinTier is not { } min || c.Needle!.DifficultyTier >= min) && (limits.MaxTier is not { } max || c.Needle!.DifficultyTier <= max));
+
+        Task<SlotPreview?> RandomThreadAsync() => RandomAsync(RitualSlot.Thread, ComponentType.Thread, c =>
+            (limits.Biomes is not { Count: > 0 } biomes || biomes.Contains(c.Thread!.Biome))
+            && (limits.Elements is not { Count: > 0 } elements || elements.Contains(c.Thread!.Element)));
+
+        Task<SlotPreview?> RandomCoatingAsync() => RandomAsync(RitualSlot.Coating, ComponentType.Coating, c =>
+            (limits.Kinds is not { Count: > 0 } kinds || kinds.Contains(c.Coating!.RealmKind))
+            && (limits.MobTypes is not { Count: > 0 } mobTypes || c.Coating!.MobTypes.Any(m => mobTypes.Contains(m, StringComparer.Ordinal))));
 
         async Task<SlotPreview?> RandomAsync(RitualSlot slot, ComponentType type, Func<ComponentDto, bool> fits)
         {
@@ -194,6 +214,11 @@ internal sealed class QuickWeaveService(ICatalogModule catalog, IRealmsModule re
         var thread = preview.Thread!.Component;
         var coating = preview.Coating!.Component;
         var existingMap = preview.Map?.Component;
+        if (existingMap is not null && preview.ExistingRealmId is { } existingRealmId)
+        {
+            return Result(existingRealmId, existingMap.Id, realmCreated: false);
+        }
+
         var variant = RitualResolver.EncounterVariantFor(preview.IsMismatch, needle.Id, thread.Id, coating.Id);
         var generation = sizeCap.Apply(RitualService.BuildRequest(
             existingMap?.Map,
@@ -222,11 +247,13 @@ internal sealed class QuickWeaveService(ICatalogModule catalog, IRealmsModule re
 
         var mapId = existingMap?.Id ?? Guid.CreateVersion7();
         var realmId = Guid.CreateVersion7();
-        await unitOfWork.ExecuteAsync(
+        var storedId = await unitOfWork.ExecuteAsync(
             async ct =>
             {
                 var map = existingMap ?? await catalog.CreateMapAsync(RitualService.NewMapFor(mapId, document, needle, thread, coating, playerId: null), ct);
-                await realms.SaveAsync(
+
+                // Another weave may have stored this realm since the preview looked: then that one is opened.
+                return await realms.SaveOnceAsync(
                     new NewRealm(
                         realmId,
                         PlayerId: null,
@@ -236,13 +263,17 @@ internal sealed class QuickWeaveService(ICatalogModule catalog, IRealmsModule re
                         document,
                         new RealmComponentsDto(map.Name, new(needle.Id, needle.Name), new(thread.Id, thread.Name), new(coating.Id, coating.Name))),
                     ct);
-                return map;
             },
             cancellationToken);
 
-        return new QuickWeaveOutcome.Woven(new QuickWeaveResultDto(
-            realmId, mapId, existingMap is null, needle.Id, thread.Id, coating.Id, preview.IsMismatch, preview.DangerModifier));
+        return Result(storedId, mapId, realmCreated: storedId == realmId);
+
+        QuickWeaveOutcome.Woven Result(Guid realm, Guid map, bool realmCreated) => new(new QuickWeaveResultDto(
+            realm, map, existingMap is null, needle.Id, thread.Id, coating.Id, preview.IsMismatch, preview.DangerModifier, realmCreated));
     }
+
+    private static WovenRealmKey KeyOf(Guid mapId, bool isMismatch, ComponentDto needle, ComponentDto thread, ComponentDto coating) =>
+        new(mapId, RitualResolver.EncounterVariantFor(isMismatch, needle.Id, thread.Id, coating.Id), needle.Id, thread.Id, coating.Id);
 
     private static string FieldOf(RitualSlot slot) => slot switch
     {

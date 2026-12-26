@@ -17,6 +17,9 @@ internal sealed class RealmsService(RealmsDbContext db, TimeProvider clock) : IR
 {
     public const int MaxListSize = 100;
 
+    /// <summary>The first key of the advisory lock that serializes saving one map's realms once; the second is a hash of the map's id.</summary>
+    private const int WovenRealmLock = 0x5257_4D52;
+
     public async Task<RealmSummaryDto> SaveAsync(NewRealm realm, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(realm);
@@ -52,6 +55,38 @@ internal sealed class RealmsService(RealmsDbContext db, TimeProvider clock) : IR
         db.Realms.Add(entity);
         await db.SaveChangesAsync(cancellationToken);
         return await SummaryOfAsync(entity, cancellationToken);
+    }
+
+    public async Task<Guid?> FindWovenAsync(WovenRealmKey key, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        var realms = db.Realms.AsNoTracking().Where(r => r.MapComponentId == key.MapComponentId && r.EncounterVariant == key.EncounterVariant);
+        if (key.EncounterVariant != 0)
+        {
+            realms = realms.Where(r => r.NeedleId == key.NeedleId && r.ThreadId == key.ThreadId && r.CoatingId == key.CoatingId);
+        }
+
+        return await realms.OrderBy(r => r.CreatedAt).ThenBy(r => r.Id).Select(r => (Guid?)r.Id).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<Guid> SaveOnceAsync(NewRealm realm, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(realm);
+        if (realm.Components is not { } components)
+        {
+            throw new ArgumentException("Saving a realm once needs its components.", nameof(realm));
+        }
+
+        // A transaction-level lock outside a transaction would be released at once and guard nothing.
+        if (db.Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException("SaveOnceAsync must run in a unit of work.");
+        }
+
+        await db.Database.ExecuteSqlAsync(
+            $"SELECT pg_advisory_xact_lock({WovenRealmLock}, hashtext({realm.MapComponentId.ToString()}))", cancellationToken);
+        var key = new WovenRealmKey(realm.MapComponentId, realm.EncounterVariant, components.Needle.Id, components.Thread.Id, components.Coating.Id);
+        return await FindWovenAsync(key, cancellationToken) ?? (await SaveAsync(realm, cancellationToken)).Id;
     }
 
     public async Task<RealmSummaryDto?> GetSummaryAsync(Guid realmId, CancellationToken cancellationToken = default) =>
