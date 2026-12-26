@@ -22,6 +22,8 @@ type Slot = 'needle' | 'thread' | 'coating' | 'map'
 type Picks = Partial<Record<Slot, Component>>
 
 const slots: Slot[] = ['needle', 'thread', 'coating', 'map']
+/** The slots a roll can fill. A map is only ever chosen. */
+const rollable = ['needle', 'thread', 'coating'] as const
 /** What each component decides about the realm, shown on its fold so a GM knows which one to open. */
 const slotHints: Record<Slot, string> = {
   needle: 'Sets the difficulty tier',
@@ -51,7 +53,6 @@ export function QuickWeavePage() {
   const [settlements, setSettlements] = useState<SettlementRule>('random')
   // The updater form, so two quick changes each build on the latest state rather than the one from the last render.
   const limit = (change: Partial<QuickWeaveLimits>) => setLimits((current) => ({ ...current, ...change }))
-  const pick = (slot: Slot) => (component: Component | undefined) => setPicks((current) => ({ ...current, [slot]: component }))
   const generator = useGeneratorLimits()
   const mobTypes = useMobTypes().data ?? []
   const preview = useQuickWeavePreview()
@@ -68,7 +69,8 @@ export function QuickWeavePage() {
   // back if they pick a coating with a field. (The generator falls back to a floor too.)
   const rule: SettlementRule = dungeonOnly && settlements === 'onField' ? 'anywhere' : settlements
 
-  const request = (chosen: Picks): QuickWeaveRequest => ({
+  /** `random` names the slots to roll even on a chosen map, which would otherwise fill them with its own components. */
+  const request = (chosen: Picks, random: readonly Slot[] = []): QuickWeaveRequest => ({
     needleId: chosen.needle?.id ?? null,
     threadId: chosen.thread?.id ?? null,
     coatingId: chosen.coating?.id ?? null,
@@ -79,14 +81,33 @@ export function QuickWeavePage() {
     eventCount: toNumber(size.eventCount),
     population: rule === 'none' ? null : population || null,
     settlements: rule,
+    randomSlots: [...random],
   })
 
-  const roll = () => preview.mutate(request(picks))
+  // With a map chosen, the card always shows what weaving it now would open: its own components at first, then each
+  // change by hand. Without one, picks wait for the next roll, as the limits do.
+  const pick = (slot: Slot) => (component: Component | undefined) => {
+    setPicks((current) => ({ ...current, [slot]: component }))
+    if (slot === 'map') {
+      if (component) preview.mutate(request({ ...picks, map: component }))
+      else preview.reset()
+    } else if (picks.map) {
+      preview.mutate(request({ ...(rolled ? pinned(rolled) : picks), map: picks.map, [slot]: component }))
+    }
+  }
+  const restoreMapsOwn = () => {
+    setPicks({ map: picks.map })
+    preview.mutate(request({ map: picks.map }))
+  }
+
+  const unpicked = rollable.filter((slot) => !picks[slot])
+  const roll = () => preview.mutate(request(picks, unpicked))
   // From the bottom of Advanced options: roll, then bring the result (just under the top buttons) into view.
-  const rollAndShow = () => preview.mutate(request(picks), { onSuccess: () => top.current?.scrollIntoView?.({ block: 'start' }) })
-  const reroll = (slot: Slot) => rolled && preview.mutate(request({ ...pinned(rolled), [slot]: picks[slot] }))
+  const rollAndShow = () => preview.mutate(request(picks, unpicked), { onSuccess: () => top.current?.scrollIntoView?.({ block: 'start' }) })
+  const reroll = (slot: Slot) => rolled && preview.mutate(request({ ...pinned(rolled), [slot]: undefined }, [slot]))
+  const existing = rolled?.existingRealmId
   const weaveIt = () =>
-    rolled && weave.mutate(request(pinned(rolled)), { onSuccess: (result) => void navigate(`/realms/${result.realmId}`) })
+    rolled && !existing && weave.mutate(request(pinned(rolled)), { onSuccess: (result) => void navigate(`/realms/${result.realmId}`) })
 
   return (
     <section>
@@ -100,8 +121,8 @@ export function QuickWeavePage() {
         <button type="button" onClick={roll} disabled={preview.isPending}>
           Roll
         </button>
-        <button type="button" className="button--primary" onClick={weaveIt} disabled={!rolled?.canWeave || weave.isPending}>
-          Weave
+        <button type="button" className="button--primary" onClick={existing ? () => void navigate(`/realms/${existing}`) : weaveIt} disabled={!rolled?.canWeave || weave.isPending}>
+          {existing ? 'Open this realm' : 'Weave'}
         </button>
       </div>
       {preview.isError && <p className="error-text">{errorMessage(preview.error)}</p>}
@@ -110,7 +131,7 @@ export function QuickWeavePage() {
           {errorMessage(weave.error)}
         </p>
       )}
-      {rolled && <Rolled preview={rolled} canReroll={(slot) => !picks[slot] && slot !== 'map'} onReroll={reroll} />}
+      {rolled && <Rolled preview={rolled} canReroll={(slot) => !picks[slot] && slot !== 'map'} onReroll={reroll} onRestoreMapsOwn={restoreMapsOwn} />}
 
       <section className="card quick-weave__advanced" aria-label="Advanced options">
         <details className="fold fold--top">
@@ -269,7 +290,7 @@ function SlotFold({ slot, picked, onPick, note, children }: { slot: Slot; picked
         />
         {picked ? (
           <p className="muted quick-weave__picked">
-            {slot === 'map' ? 'A recorded map keeps its own size and settlements.' : 'Picked by hand, so the limits for this slot don’t apply.'}
+            {slot === 'map' ? 'A recorded map keeps its own layout, biome and settlements, and opens the realm already woven from it. Roll to put other components on it: a mirror.' : 'Picked by hand, so the limits for this slot don’t apply.'}
           </p>
         ) : (
           children
@@ -347,11 +368,28 @@ function Chips<T extends string>({
   )
 }
 
-function Rolled({ preview, canReroll, onReroll }: { preview: QuickWeavePreview; canReroll: (slot: Slot) => boolean; onReroll: (slot: Slot) => void }) {
+/** What the components would lead to: something new, or a realm already woven from the chosen map. */
+function rolledHeading({ createsNewMap, isMismatch, existingRealmId }: QuickWeavePreview): string {
+  if (createsNewMap) return 'A new map from'
+  if (existingRealmId) return isMismatch ? 'A mirror already woven' : 'A realm already woven'
+  return isMismatch ? 'A new mirror from' : 'Reweaving a map'
+}
+
+interface RolledProps {
+  preview: QuickWeavePreview
+  canReroll: (slot: Slot) => boolean
+  onReroll: (slot: Slot) => void
+  /** Drops every other component for the ones the chosen map was woven from. */
+  onRestoreMapsOwn: () => void
+}
+
+function Rolled({ preview, canReroll, onReroll, onRestoreMapsOwn }: RolledProps) {
   return (
     <section className="card" aria-label="Rolled components">
-      <h2>{preview.createsNewMap ? 'A new map from' : 'Reweaving a map'}</h2>
-      {preview.isMismatch && <p className="banner banner--warn">A mirror: different components on a recorded map (danger +{preview.dangerModifier}).</p>}
+      <h2>{rolledHeading(preview)}</h2>
+      {preview.isMismatch && (
+        <p className="banner banner--warn">A mirror: different components on a recorded map (danger +{preview.dangerModifier}). The layout and biome stay the map’s.</p>
+      )}
       <ul className="rolled">
         {slots.map((slot) => {
           const filled = preview[slot]
@@ -370,6 +408,11 @@ function Rolled({ preview, canReroll, onReroll }: { preview: QuickWeavePreview; 
           )
         })}
       </ul>
+      {preview.isMismatch && (
+        <button type="button" className="button--quiet" onClick={onRestoreMapsOwn}>
+          Use the map’s own components
+        </button>
+      )}
       {preview.issues.length > 0 && (
         <ul className="error-text" role="alert">
           {preview.issues.map((i) => (

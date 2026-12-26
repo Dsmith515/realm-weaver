@@ -20,6 +20,21 @@ const rolled = (threadPick = moss): QuickWeavePreview => ({
   canWeave: true,
 })
 
+const oldMap = component('map', 'Mossy Hollow', { id: 'map-1' })
+/** What the server answers for a chosen map: its own components, or a mirror with another thread. */
+const onMap = (threadPick = moss, existingRealmId: string | null = null): QuickWeavePreview => ({
+  ...rolled(threadPick),
+  needle: slot(needle, 'fromMap', 0),
+  thread: slot(threadPick, threadPick === moss ? 'fromMap' : 'random', 0),
+  coating: slot(wax, 'fromMap', 0),
+  map: slot(oldMap, 'selected', 0),
+  isMismatch: threadPick !== moss,
+  mismatchedSlots: threadPick === moss ? [] : ['thread'],
+  dangerModifier: threadPick === moss ? 0 : 1,
+  createsNewMap: false,
+  existingRealmId,
+})
+
 const cavePitch = component('coating', 'Cave Pitch', { id: 'coating-cave', coating: { mobTypes: ['beast'], realmKind: 'dungeon', floorCount: 2 } })
 
 function routes(previews: QuickWeavePreview[]) {
@@ -31,11 +46,11 @@ function routes(previews: QuickWeavePreview[]) {
     'GET /api/components': (call: ApiCall) => {
       // The server searches names and descriptions; here, names are enough.
       const search = call.query.get('search')?.toLowerCase()
-      const items = [needle, moss, wheat, wax, cavePitch].filter((c) => c.type === call.query.get('type') && (!search || c.name.toLowerCase().includes(search)))
+      const items = [needle, moss, wheat, wax, cavePitch, oldMap].filter((c) => c.type === call.query.get('type') && (!search || c.name.toLowerCase().includes(search)))
       return { items, page: 1, pageSize: 50, totalCount: items.length }
     },
     'POST /api/gm/weave/preview': () => previews[Math.min(call++, previews.length - 1)],
-    'POST /api/gm/weave': () => json({ realmId: 'realm-9', mapId: 'map-9', mapCreated: true, needleId: needle.id, threadId: moss.id, coatingId: wax.id, isMismatch: false, dangerModifier: 0 }, 201),
+    'POST /api/gm/weave': () => json({ realmId: 'realm-9', mapId: 'map-9', mapCreated: true, needleId: needle.id, threadId: moss.id, coatingId: wax.id, isMismatch: false, dangerModifier: 0, realmCreated: true }, 201),
     'GET /api/realms/:id': () => json({ status: 404, title: 'Not found' }, 404),
   }
 }
@@ -249,6 +264,51 @@ describe('Quick Weave page', () => {
     await user.click(biomeGroup.getByRole('button', { name: 'Unselect all' }))
     expect(biomeGroup.queryAllByRole('button', { pressed: true })).toHaveLength(0)
     expect(biomeGroup.getByRole('button', { name: 'Select all' })).toBeInTheDocument()
+  })
+
+  it('opens the realm a chosen map already made instead of weaving a copy', async () => {
+    const api = fakeApi(routes([onMap(moss, 'realm-1')]))
+    const user = userEvent.setup()
+    renderApp('/weave/quick')
+    await screen.findByRole('region', { name: 'Advanced options' })
+
+    // Choosing the map is enough: its own components show without a roll.
+    await pick(user, 'Map', 'mossy', /^Mossy Hollow/)
+    const result = await screen.findByRole('region', { name: 'Rolled components' })
+    expect(within(result).getByRole('heading', { name: 'A realm already woven' })).toBeInTheDocument()
+    expect(api.callsTo('POST', '/api/gm/weave/preview')[0].body).toMatchObject({ mapId: 'map-1', threadId: null, randomSlots: [] })
+
+    await user.click(screen.getByRole('button', { name: 'Open this realm' }))
+    await waitFor(() => expect(api.callsTo('GET', '/api/realms/realm-1')).not.toHaveLength(0))
+    expect(api.callsTo('POST', '/api/gm/weave')).toHaveLength(0)
+  })
+
+  it('rolls and re-rolls the other slots on a chosen map, and goes back to its own components', async () => {
+    const api = fakeApi(routes([onMap(moss, 'realm-1'), onMap(wheat)]))
+    const user = userEvent.setup()
+    renderApp('/weave/quick')
+    await screen.findByRole('region', { name: 'Advanced options' })
+    const last = () => api.callsTo('POST', '/api/gm/weave/preview').at(-1)?.body
+
+    await pick(user, 'Map', 'mossy', /^Mossy Hollow/)
+    await screen.findByRole('heading', { name: 'A realm already woven' })
+    await user.click(roll())
+    expect(await screen.findByRole('heading', { name: 'A new mirror from' })).toBeInTheDocument()
+    expect(last()).toMatchObject({ mapId: 'map-1', needleId: null, threadId: null, coatingId: null, randomSlots: ['needle', 'thread', 'coating'] })
+    expect(within(screen.getByRole('main')).getByRole('button', { name: 'Weave' })).toBeEnabled()
+
+    // Re-roll keeps the rest of the card, and names the slot, so the map doesn't fill it back in.
+    await user.click(screen.getByRole('button', { name: 'Re-roll thread' }))
+    await waitFor(() => expect(last()).toMatchObject({ mapId: 'map-1', needleId: needle.id, threadId: null, coatingId: wax.id, randomSlots: ['thread'] }))
+
+    // A component picked by hand shows at once, on top of what was rolled.
+    await pick(user, 'Coating', 'cave', /^Cave Pitch/)
+    await waitFor(() => expect(last()).toMatchObject({ mapId: 'map-1', threadId: wheat.id, coatingId: cavePitch.id, randomSlots: [] }))
+
+    await user.click(screen.getByRole('button', { name: 'Use the map’s own components' }))
+    await waitFor(() => expect(last()).toMatchObject({ mapId: 'map-1', needleId: null, threadId: null, coatingId: null, randomSlots: [] }))
+    expect(screen.getByRole('combobox', { name: 'Coating' })).toHaveValue('')
+    expect(screen.getByRole('combobox', { name: 'Map' })).toHaveValue('Mossy Hollow')
   })
 
   it('shows why nothing can be woven', async () => {

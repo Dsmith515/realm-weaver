@@ -1762,7 +1762,7 @@
         "tags": [
           "GM"
         ],
-        "description": "Resolves a Quick Weave without saving anything: chosen slots as given, empty ones picked at random within the limits.",
+        "description": "Resolves a Quick Weave without saving anything: chosen slots as given, empty ones picked at random within the limits (or taken from the chosen map, unless randomSlots names them). existingRealmId is set when this would open a realm already woven.",
         "operationId": "PreviewQuickWeave",
         "requestBody": {
           "content": {
@@ -1793,7 +1793,7 @@
         "tags": [
           "GM"
         ],
-        "description": "Generates a realm from the whole catalog with no inventory checks and nothing consumed. Without a map it records a new, unowned map that can then be assigned to players. Send the ids a preview resolved to weave exactly what was previewed.",
+        "description": "Generates a realm from the whole catalog with no inventory checks and nothing consumed. Without a map it records a new, unowned map that can then be assigned to players. Send the ids a preview resolved to weave exactly what was previewed. 200 instead of 201: that map was already woven with these components, so its realm is returned and nothing is stored.",
         "operationId": "QuickWeave",
         "requestBody": {
           "content": {
@@ -1808,6 +1808,16 @@
         "responses": {
           "201": {
             "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuickWeaveResultDto"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -3843,6 +3853,13 @@
               "$ref": "#/components/schemas/RitualIssue"
             }
           },
+          "existingRealmId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
           "canWeave": {
             "type": "boolean"
           }
@@ -3922,6 +3939,15 @@
           },
           "settlements": {
             "$ref": "#/components/schemas/SettlementRule"
+          },
+          "randomSlots": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/RitualSlot"
+            }
           }
         }
       },
@@ -3934,7 +3960,8 @@
           "threadId",
           "coatingId",
           "isMismatch",
-          "dangerModifier"
+          "dangerModifier",
+          "realmCreated"
         ],
         "type": "object",
         "properties": {
@@ -3967,6 +3994,9 @@
           "dangerModifier": {
             "type": "integer",
             "format": "int32"
+          },
+          "realmCreated": {
+            "type": "boolean"
           }
         }
       },

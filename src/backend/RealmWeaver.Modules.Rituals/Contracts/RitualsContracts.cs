@@ -105,8 +105,9 @@ public sealed record QuickWeaveLimits(
 
 /// <summary>
 /// A GM weaving from the whole catalog: no inventory, nothing consumed. A chosen slot is used as is; an empty one is
-/// picked at random within <see cref="Limits"/>. With a Map the realm reuses its seed (a mirror if the slots differ);
-/// without one a new, unowned Map is recorded. <see cref="Population"/> (null means rolled per settlement) and
+/// picked at random within <see cref="Limits"/>. With a Map an empty slot takes the map's recorded component instead,
+/// unless <see cref="RandomSlots"/> asks for a random one, and the realm reuses the map's seed (a mirror if the slots
+/// differ). A realm already woven that way is opened, not stored again. Without a Map a new, unowned one is recorded. <see cref="Population"/> (null means rolled per settlement) and
 /// <see cref="Settlements"/> (rolled, none, or at least one anywhere or on the field) apply to new maps; a recorded map
 /// keeps the settings in its recipe. Settlement buildings are always placed; whether a map shows them is chosen when
 /// it's exported.
@@ -121,8 +122,10 @@ public sealed record QuickWeaveRequest(
     int? Height = null,
     int? EventCount = null,
     Generation.Model.SettlementPopulation? Population = null,
-    Generation.Model.SettlementRule Settlements = Generation.Model.SettlementRule.Random);
+    Generation.Model.SettlementRule Settlements = Generation.Model.SettlementRule.Random,
+    IReadOnlyList<RitualSlot>? RandomSlots = null);
 
+/// <summary>What a Quick Weave would make. <see cref="ExistingRealmId"/> is set when it would open a realm already woven.</summary>
 public sealed record QuickWeavePreviewDto(
     SlotPreview? Needle,
     SlotPreview? Thread,
@@ -132,11 +135,13 @@ public sealed record QuickWeavePreviewDto(
     IReadOnlyList<RitualSlot> MismatchedSlots,
     int DangerModifier,
     bool CreatesNewMap,
-    IReadOnlyList<RitualIssue> Issues)
+    IReadOnlyList<RitualIssue> Issues,
+    Guid? ExistingRealmId = null)
 {
     public bool CanWeave => Issues.Count == 0;
 }
 
+/// <summary>The realm a Quick Weave led to. <see cref="RealmCreated"/> is false when it was already woven.</summary>
 public sealed record QuickWeaveResultDto(
     Guid RealmId,
     Guid MapId,
@@ -145,7 +150,8 @@ public sealed record QuickWeaveResultDto(
     Guid ThreadId,
     Guid CoatingId,
     bool IsMismatch,
-    int DangerModifier);
+    int DangerModifier,
+    bool RealmCreated);
 
 public sealed record RitualResultDto(
     Guid RitualId,

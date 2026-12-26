@@ -388,6 +388,11 @@ public class RitualEndpointTests(RealmWeaverApiFactory factory)
         public Task<RealmSummaryDto> SaveAsync(NewRealm realm, CancellationToken cancellationToken = default) =>
             throw new InvalidOperationException("Injected failure while storing the realm.");
 
+        public Task<Guid?> FindWovenAsync(WovenRealmKey key, CancellationToken cancellationToken = default) => Task.FromResult<Guid?>(null);
+
+        public Task<Guid> SaveOnceAsync(NewRealm realm, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("Injected failure while storing the realm.");
+
         public Task<RealmSummaryDto?> GetSummaryAsync(Guid realmId, CancellationToken cancellationToken = default) =>
             Task.FromResult<RealmSummaryDto?>(null);
 

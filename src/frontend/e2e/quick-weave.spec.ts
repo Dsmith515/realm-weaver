@@ -29,4 +29,17 @@ test('a GM rolls a Quick Weave within limits and weaves the realm that was shown
   await page.getByRole('main').getByRole('button', { name: 'Weave' }).click()
   await expect(page).toHaveURL(/\/realms\/[0-9a-f-]+$/)
   await expectMapDrawn(page)
+
+  // Its map opens the same realm again.
+  const realmUrl = page.url()
+  const mapName = ((await page.getByRole('heading', { level: 1 }).textContent()) ?? '').trim()
+  await page.goto('/weave/quick')
+  await advanced.getByRole('heading', { name: 'Advanced options' }).click()
+  const map = page.getByRole('region', { name: 'Map', exact: true })
+  await map.getByRole('heading', { name: /^Map/ }).click()
+  await map.getByRole('combobox', { name: 'Map' }).fill(mapName)
+  await map.getByRole('option').filter({ hasText: mapName }).first().click()
+  await expect(rolled).toContainText('Thread: Mossgreen Thread')
+  await page.getByRole('button', { name: 'Open this realm' }).click()
+  await expect(page).toHaveURL(realmUrl)
 })
