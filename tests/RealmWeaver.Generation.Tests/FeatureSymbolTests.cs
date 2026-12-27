@@ -144,6 +144,32 @@ public class FeatureSymbolTests
     }
 
     [Fact]
+    public void The_app_can_recolour_the_paper_and_legend_and_downloads_stay_light()
+    {
+        foreach (var (area, svg) in Maps())
+        {
+            var paper = svg.Root!.Elements(Ns + "rect").Single(r => (string?)r.Attribute("id") == "paper");
+            Assert.Equal("#fbf8f1", (string?)paper.Attribute("fill"));
+
+            var legend = Group(svg, "legend");
+            Assert.Single(legend.Elements(Ns + "text"), t => (string?)t.Attribute("class") == "legend-title");
+            foreach (var e in area.Events)
+            {
+                var id = legend.Descendants(Ns + "tspan").Single(t => t.Value == e.Id);
+                Assert.Equal(SvgExporter.CategoryClass(e.Category), (string?)id.Attribute("class"));
+                Assert.Equal(SvgExporter.CategoryTextColor(e.Category), (string?)id.Attribute("fill"));
+            }
+        }
+    }
+
+    [Fact]
+    public void The_app_colours_every_event_category()
+    {
+        var css = File.ReadAllText(Path.Combine(RepositoryRoot(), "src", "frontend", "src", "pages.css"));
+        Assert.All(Enum.GetValues<EventCategory>(), c => Assert.Contains($".{SvgExporter.CategoryClass(c)} {{", css, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void The_key_draws_the_same_symbols_as_the_map()
     {
         var expected = Enum.GetValues<FeatureKind>()

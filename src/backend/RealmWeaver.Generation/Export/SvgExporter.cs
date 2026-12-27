@@ -9,6 +9,8 @@ namespace RealmWeaver.Generation.Export;
 /// <summary>
 /// Renders one area of a realm as a bird's-eye SVG with grid labels, events and a legend. The player view draws only the
 /// terrain, grid and a terrain key, so a player holding the map sees its shape without the GM's placements.
+/// The colors suit light paper, for printing. The app recolors the paper, labels and legend to its theme through their
+/// ids and classes (<c>#paper</c>, <c>#labels</c>, <c>#legend</c>, <c>.legend-title</c>, <c>.event-*</c>; see pages.css).
 /// </summary>
 public static class SvgExporter
 {
@@ -58,7 +60,7 @@ public static class SvgExporter
         var svg = new StringBuilder();
         Append(svg, $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{totalWidth}\" height=\"{totalHeight}\" viewBox=\"0 0 {totalWidth} {totalHeight}\" font-family=\"Segoe UI, Roboto, sans-serif\">");
         Append(svg, $"<title>{Escape(area.Name)}{(gm ? $" - seed {realm.Seed}" : "")}</title>");
-        Append(svg, $"<rect width=\"{totalWidth}\" height=\"{totalHeight}\" fill=\"{Paper}\"/>");
+        Append(svg, $"<rect id=\"paper\" width=\"{totalWidth}\" height=\"{totalHeight}\" fill=\"{Paper}\"/>");
 
         // Terrain
         Append(svg, $"<g id=\"terrain\" transform=\"translate({LeftGutter},{TopGutter})\" shape-rendering=\"crispEdges\">");
@@ -200,7 +202,7 @@ public static class SvgExporter
         AppendRaw(svg, "<g id=\"legend\" font-size=\"12\" fill=\"#222\">");
         var heading = gm ? $"{area.Name} - {area.Width}x{area.Height} - seed {realm.Seed} - threat {realm.Threat}" : $"{area.Name} - {area.Width}x{area.Height}";
         Measure(LeftGutter, heading, factor: 1.1); // bold
-        Append(svg, $"<text x=\"{LeftGutter}\" y=\"{line}\" font-weight=\"700\">{Escape(heading)}</text>");
+        Append(svg, $"<text x=\"{LeftGutter}\" y=\"{line}\" class=\"legend-title\" font-weight=\"700\">{Escape(heading)}</text>");
         line += LegendLine * 2;
 
         foreach (var t in terrains)
@@ -235,7 +237,7 @@ public static class SvgExporter
             var mobs = e.Mobs.Count == 0 ? "" : " - " + string.Join(", ", e.Mobs.Select(m => $"{m.Count}x {m.Name}"));
             var population = e.Population is { } p ? $" [{p}]" : "";
             Measure(LeftGutter, $"{e.Id} {e.Name}{population} ({e.Location}){mobs}");
-            Append(svg, $"<text x=\"{LeftGutter}\" y=\"{line}\"><tspan font-weight=\"700\" fill=\"{CategoryTextColor(e.Category)}\">{e.Id}</tspan> {Escape(e.Name)}{population} ({e.Location}){Escape(mobs)}</text>");
+            Append(svg, $"<text x=\"{LeftGutter}\" y=\"{line}\"><tspan class=\"{CategoryClass(e.Category)}\" font-weight=\"700\" fill=\"{CategoryTextColor(e.Category)}\">{e.Id}</tspan> {Escape(e.Name)}{population} ({e.Location}){Escape(mobs)}</text>");
             line += LegendLine;
             foreach (var b in e.Structures)
             {
@@ -277,6 +279,18 @@ public static class SvgExporter
         EventCategory.Landmark => "#7d6400",
         EventCategory.Hazard => "#a84300",
         _ => CategoryColor(category),
+    };
+
+    /// <summary>The class on a category's legend text, such as <c>event-encounter</c>.</summary>
+    public static string CategoryClass(EventCategory category) => category switch
+    {
+        EventCategory.Encounter => "event-encounter",
+        EventCategory.Settlement => "event-settlement",
+        EventCategory.Social => "event-social",
+        EventCategory.Landmark => "event-landmark",
+        EventCategory.Hazard => "event-hazard",
+        EventCategory.Structure => "event-structure",
+        _ => "event-other",
     };
 
     private static (int X, int Y) Center(GridPoint tile) => ((tile.X * Tile) + (Tile / 2), (tile.Y * Tile) + (Tile / 2));

@@ -1575,13 +1575,9 @@ button.mobs__placement {
 .svg-viewer__tools {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  justify-content: flex-end;
   gap: 0.35rem;
   margin-bottom: 0.4rem;
-}
-
-.svg-viewer__extra {
-  margin-left: auto;
 }
 
 .svg-viewer__stage {
@@ -1614,16 +1610,38 @@ button.mobs__placement {
   white-space: nowrap;
 }
 
+/* SvgViewer sets a shorter height when the fitted map needs less than the tallest. */
 .svg-viewer__frame {
-  height: min(70vh, 720px);
+  --tallest: min(70vh, 720px);
+  position: relative;
+  height: var(--tallest);
+  min-height: min(300px, var(--tallest));
+  max-height: var(--tallest);
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--r-card);
-  background: #fbf8f1;
+  background: var(--map-paper);
   cursor: grab;
-  /* Zoomed out to 65% or less (SvgViewer), a vertical swipe scrolls the page and a sideways one pans the map, so a
-     finger on the map can still scroll past it. Any closer, the map takes every touch for panning. */
+  user-select: none;
+  -webkit-user-select: none;
+  /* At the frame's width or less (SvgViewer), one finger scrolls the page past the map and two move the map. Zoomed in,
+     the map takes every touch. */
   touch-action: pan-y;
+}
+
+/* Drawn over the map, which would cover an inset outline. The paper-coloured edge sets it off from any terrain. */
+.svg-viewer__frame:focus-visible {
+  outline: none;
+}
+
+.svg-viewer__frame:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--accent);
+  border-radius: calc(var(--r-card) - 1px);
+  box-shadow: inset 0 0 0 2px var(--map-paper);
+  pointer-events: none;
 }
 
 .svg-viewer__frame--grabs-touch {
@@ -1633,7 +1651,7 @@ button.mobs__placement {
 /* A phone gets a shorter map box, so there's always page above and below it to scroll by. */
 @media (max-width: 767px) {
   .svg-viewer__frame {
-    height: 50dvh;
+    --tallest: 50dvh;
   }
 }
 
@@ -1646,8 +1664,142 @@ button.mobs__placement {
   width: max-content;
 }
 
+.svg-viewer__content--glides {
+  transition: transform 0.35s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .svg-viewer__content--glides {
+    transition: none;
+  }
+}
+
 .svg-viewer__content svg {
   display: block;
+}
+
+/* The map's paper, grid letters and legend follow the theme. Downloads keep the exporter's own light paper. */
+.svg-viewer__content #paper {
+  fill: var(--map-paper);
+}
+
+.svg-viewer__content :is(#labels, #legend) {
+  fill: var(--text-2);
+}
+
+.svg-viewer__content .legend-title {
+  fill: var(--text);
+}
+
+.svg-viewer__content .event-encounter {
+  fill: var(--event-encounter);
+}
+
+.svg-viewer__content .event-settlement {
+  fill: var(--event-settlement);
+}
+
+.svg-viewer__content .event-social {
+  fill: var(--event-social);
+}
+
+.svg-viewer__content .event-landmark {
+  fill: var(--event-landmark);
+}
+
+.svg-viewer__content .event-hazard {
+  fill: var(--event-hazard);
+}
+
+.svg-viewer__content .event-structure {
+  fill: var(--event-structure);
+}
+
+.svg-viewer__status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  text-align: center;
+}
+
+.svg-viewer__zoom {
+  position: absolute;
+  right: 8px;
+  bottom: 10px;
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+}
+
+.svg-viewer__buttons {
+  display: grid;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  box-shadow: var(--shadow-raised);
+}
+
+.svg-viewer__buttons button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  color: var(--text);
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+.svg-viewer__buttons button + button {
+  border-top: 1px solid var(--border);
+}
+
+.svg-viewer__buttons button:hover {
+  background: var(--surface-hover);
+}
+
+/* Inside the button, or the rounded stack would clip it. */
+.svg-viewer__buttons button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
+
+.svg-viewer__scale {
+  padding: 1px 7px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Shown for a moment when one finger scrolls the page past a zoomed-out map. */
+.svg-viewer__hint {
+  position: absolute;
+  inset: 50% 12px auto;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 8px 14px;
+  background: rgb(0 0 0 / 0.72);
+  border-radius: var(--r-pill);
+  color: #fff;
+  font-size: var(--fs-sm);
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%);
+  transition: opacity 0.25s;
+}
+
+.svg-viewer__hint--shown {
+  opacity: 1;
 }
 
 .svg-viewer__content .rw-highlight rect,

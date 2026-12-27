@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { errorMessage } from '../api/client'
 import { exportUrl, useRealm, useRealms, useRealmSvg, type RealmRule, type RealmScope } from '../api/queries'
@@ -13,6 +13,7 @@ import { MapDetailsModal, type MobSpot } from '../maps/MapDetailsView'
 import { usePlayerSelection } from '../player/playerContext'
 import { useRole } from '../player/roleContext'
 import { BackToRealms } from './BackToRealms'
+import { MapStatus } from './MapStatus'
 import { MirrorBadge } from './MirrorBadge'
 import { PromptDialog } from './PromptDialog'
 import { RealmCard } from './RealmCard'
@@ -198,7 +199,6 @@ function RealmView({ realm }: { realm: Realm }) {
   // A mob placement chosen in Map details and shown on the map, until the GM goes back to it or moves on.
   const [jump, setJump] = useState<MobJump>()
   const [returnTo, setReturnTo] = useState<MobSpot>()
-  const focusedJump = useRef<MobJump>(undefined)
   const detailsButton = useRef<HTMLButtonElement>(null)
   const [placementsOpen, setPlacementsOpen] = useState(true)
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -300,43 +300,39 @@ function RealmView({ realm }: { realm: Realm }) {
 
       <div className={placementsOpen && !phone ? 'realm' : 'realm realm--wide'}>
         <div className="realm__map">
-          {svg.isPending && <p className="muted">Drawing the map…</p>}
-          {svg.isError && <p className="error-text">{errorMessage(svg.error)}</p>}
-          {svg.data && (
-            <SvgViewer
-              svg={svg.data}
-              highlight={highlight}
-              target={jump}
-              overlay={
-                jump && (
-                  <BackToDetails
-                    jump={jump}
-                    focusedRef={focusedJump}
-                    onBack={() => {
-                      // Closing the details later returns focus to what had it when they opened, and this button is about to go.
-                      // It scrolls into view too, behind the details, so the focus can be seen once they close.
-                      detailsButton.current?.focus()
-                      openDetails(jump.spot)
-                    }}
-                  />
-                )
-              }
-              tools={
-                phone ? (
-                  <button type="button" aria-haspopup="dialog" aria-expanded={sheetOpen} onClick={() => setSheetOpen(true)}>
+          <SvgViewer
+            svg={svg.data}
+            status={<MapStatus error={svg.error} />}
+            highlight={highlight}
+            target={jump}
+            overlay={
+              jump && (
+                <BackToDetails
+                  jump={jump}
+                  onBack={() => {
+                    // Closing the details later returns focus to what had it when they opened, and this button is about to go.
+                    // It scrolls into view too, behind the details, so the focus can be seen once they close.
+                    detailsButton.current?.focus()
+                    openDetails(jump.spot)
+                  }}
+                />
+              )
+            }
+            tools={
+              phone ? (
+                <button type="button" aria-haspopup="dialog" aria-expanded={sheetOpen} onClick={() => setSheetOpen(true)}>
+                  Placements
+                </button>
+              ) : (
+                !placementsOpen && (
+                  <button type="button" aria-expanded={false} aria-controls="placements" onClick={() => setPlacementsOpen(true)} title="Show placements">
+                    <PanelIcon open={false} />
                     Placements
                   </button>
-                ) : (
-                  !placementsOpen && (
-                    <button type="button" aria-expanded={false} aria-controls="placements" onClick={() => setPlacementsOpen(true)} title="Show placements">
-                      <PanelIcon open={false} />
-                      Placements
-                    </button>
-                  )
                 )
-              }
-            />
-          )}
+              )
+            }
+          />
           <div className="actions">
             {hasStructures && (
               <label className="checkbox switch" title="Settlement buildings on the map and in the downloads, image prompt, placement sheet and JSON">
@@ -409,17 +405,14 @@ function spotName({ placement }: MobSpot): string {
 
 /**
  * Over the map after a jump from Map details: returns to the row it came from. It takes the focus and brings the map into
- * view once per jump, which `focusedRef` remembers: the viewer remounts whenever the map is redrawn, and by then the GM may
- * be using something else.
+ * view once per jump, and not when the map is redrawn: by then the GM may be using something else.
  */
-function BackToDetails({ jump, focusedRef, onBack }: { jump: MobJump; focusedRef: RefObject<MobJump | undefined>; onBack: () => void }) {
+function BackToDetails({ jump, onBack }: { jump: MobJump; onBack: () => void }) {
   const button = useRef<HTMLButtonElement>(null)
   useEffect(() => {
-    if (focusedRef.current === jump) return
-    focusedRef.current = jump
     button.current?.focus({ preventScroll: true })
     button.current?.closest('.svg-viewer')?.scrollIntoView?.({ block: 'center' })
-  }, [jump, focusedRef])
+  }, [jump])
   return (
     <button ref={button} type="button" className="back-chip" onClick={onBack}>
       <span aria-hidden="true">‹</span>
