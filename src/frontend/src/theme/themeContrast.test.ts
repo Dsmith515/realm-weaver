@@ -10,6 +10,9 @@ const themes = ['ember', 'arcana', 'gilded', 'emerald', 'abyss', 'arcane', 'parc
 /** Where page content sits, at rest. */
 const surfaces = ['bg', 'bar', 'panel', 'surface', 'surface-2']
 
+/** The legend's event colours, on the map's paper. */
+const eventCategories = ['encounter', 'settlement', 'social', 'landmark', 'hazard', 'structure']
+
 const textPairs: [text: string, backgrounds: string[]][] = [
   ['text', [...surfaces, 'surface-hover']],
   ['text-2', [...surfaces, 'surface-hover']],
@@ -20,11 +23,17 @@ const textPairs: [text: string, backgrounds: string[]][] = [
   ['muted', surfaces],
   ['accent-2-text', surfaces],
   ['on-accent', ['accent']],
+  // The map's title, then its grid letters and legend.
+  ['text', ['map-paper']],
+  ['text-2', ['map-paper']],
+  ['muted', ['map-paper']], // "Drawing the map…"
+  ...eventCategories.map((c): [string, string[]] => [`event-${c}`, ['map-paper']]),
   ['on-accent-2', ['accent-2']],
 ]
 
 const edgePairs: [edge: string, backgrounds: string[]][] = [
   ['accent', [...surfaces, 'surface-hover']], // the focus outline
+  ['accent', ['map-paper']], // the focused map
   ['field-border', ['surface']], // a field's edge against its own inside
   ['rarity-common', ['surface']],
   ['rarity-uncommon', ['surface']],
@@ -52,12 +61,14 @@ function expand(pairs: [string, string[]][]): [string, string][] {
   return pairs.flatMap(([colour, backgrounds]) => backgrounds.map((b): [string, string] => [colour, b]))
 }
 
-/** A token's colour in a theme: the theme's own value, else the shared one, following var(--other). */
+/** A token's colour in a theme: the theme's own value, else the shared one, following var(--other) and color-mix(). */
 function colour(theme: string, token: string): string {
   const value = tokens(`[data-theme='${theme}']`).get(token) ?? tokens(':root').get(token)
   if (!value) throw new Error(`--${token} isn't set in the ${theme} theme`)
   const alias = /^var\(--([\w-]+)\)$/.exec(value)
-  return alias ? colour(theme, alias[1]) : value
+  if (alias) return colour(theme, alias[1])
+  const mix = /^color-mix\(in srgb, var\(--([\w-]+)\) (\d+)%, (#[0-9a-f]{6})\)$/.exec(value)
+  return mix ? mixed(colour(theme, mix[1]), Number(mix[2]) / 100, mix[3]) : value
 }
 
 /** The custom properties in the block whose selector ends with `selector` (index.css's own formatting). */
@@ -71,6 +82,12 @@ function tokens(selector: string): Map<string, string> {
     if (token) found.set(token[1], token[2].trim())
   }
   return found
+}
+
+/** `share` of colour `a`, the rest `b`, as color-mix(in srgb) does it. */
+function mixed(a: string, share: number, b: string): string {
+  const channel = (hex: string, i: number) => parseInt(hex.slice(i, i + 2), 16)
+  return `#${[1, 3, 5].map((i) => Math.round(channel(a, i) * share + channel(b, i) * (1 - share)).toString(16).padStart(2, '0')).join('')}`
 }
 
 function contrast(a: string, b: string): number {

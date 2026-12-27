@@ -33,6 +33,14 @@
   --link-hover: var(--info-hover);
   --field-border: var(--faint);
   --rarity-common: var(--muted);
+  /* The realm map in the app: a slightly lighter version of the theme. Downloads keep the exporter's light paper. */
+  --map-paper: color-mix(in srgb, var(--surface) 90%, #ffffff);
+  --event-encounter: #f0806f;
+  --event-settlement: #c99be0;
+  --event-social: #7fb6e0;
+  --event-landmark: #e3c454;
+  --event-hazard: #f0995a;
+  --event-structure: #9fb3c6;
   font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
   color: var(--text);
   background: var(--bg);
@@ -313,6 +321,13 @@
   --kind-coating: #a35b35;
   --kind-map: #7f694b;
   --kind-thimble: #a54870;
+  --map-paper: #fbf8f1;
+  --event-encounter: #c0392b;
+  --event-settlement: #8e44ad;
+  --event-social: #2471a3;
+  --event-landmark: #7d6400;
+  --event-hazard: #a84300;
+  --event-structure: #34495e;
 }
 
 * {

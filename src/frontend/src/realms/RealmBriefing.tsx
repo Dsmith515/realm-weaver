@@ -6,6 +6,7 @@ import { label } from '../api/types'
 import { usePlayerSelection } from '../player/playerContext'
 import { BackToRealms } from './BackToRealms'
 import { MirrorBadge } from './MirrorBadge'
+import { MapStatus } from './MapStatus'
 import { SvgViewer } from './SvgViewer'
 
 /**
@@ -117,9 +118,7 @@ function HeldMap({ briefing }: { briefing: Briefing }) {
         </div>
       )}
       <div className="realm__map">
-        {svg.isPending && <p className="muted">Drawing the map…</p>}
-        {svg.isError && <p className="error-text">{errorMessage(svg.error)}</p>}
-        {svg.data && <SvgViewer svg={svg.data} />}
+        <SvgViewer svg={svg.data} status={<MapStatus error={svg.error} />} />
       </div>
     </>
   )
