@@ -156,11 +156,29 @@ public sealed record RealmListQuery(
 /// <summary>Body for a GM pinning an objective: the <see cref="RealmObjective.Key"/> of a rolled or candidate objective.</summary>
 public sealed record PinObjectiveInput(string Key);
 
+/// <summary>
+/// What makes two weaves of one map the same realm. An original matches by map alone, since any needle of the right base
+/// type opens it; a mirror also needs the same components, because two could share an <paramref name="EncounterVariant"/>.
+/// </summary>
+public sealed record WovenRealmKey(Guid MapComponentId, int EncounterVariant, Guid NeedleId, Guid ThreadId, Guid CoatingId);
+
 /// <summary>The Realms module's public contract for other modules.</summary>
 public interface IRealmsModule
 {
     /// <summary>Stores a realm. Joins the caller's unit of work when one is running.</summary>
     Task<RealmSummaryDto> SaveAsync(NewRealm realm, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The first realm already woven from this map with these encounters, or null: the original for variant 0, otherwise
+    /// the mirror made with exactly these components.
+    /// </summary>
+    Task<Guid?> FindWovenAsync(WovenRealmKey key, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Stores a realm unless <see cref="FindWovenAsync"/> would find one, and returns the stored one's id either way. Must
+    /// run in a unit of work: it holds a lock until the commit, so two weaves at once can't both store the same realm.
+    /// </summary>
+    Task<Guid> SaveOnceAsync(NewRealm realm, CancellationToken cancellationToken = default);
 
     Task<RealmSummaryDto?> GetSummaryAsync(Guid realmId, CancellationToken cancellationToken = default);
 

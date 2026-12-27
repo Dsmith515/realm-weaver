@@ -502,7 +502,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Resolves a Quick Weave without saving anything: chosen slots as given, empty ones picked at random within the limits. */
+        /** @description Resolves a Quick Weave without saving anything: chosen slots as given, empty ones picked at random within the limits (or taken from the chosen map, unless randomSlots names them). existingRealmId is set when this would open a realm already woven. */
         post: operations["PreviewQuickWeave"];
         delete?: never;
         options?: never;
@@ -519,7 +519,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Generates a realm from the whole catalog with no inventory checks and nothing consumed. Without a map it records a new, unowned map that can then be assigned to players. Send the ids a preview resolved to weave exactly what was previewed. */
+        /** @description Generates a realm from the whole catalog with no inventory checks and nothing consumed. Without a map it records a new, unowned map that can then be assigned to players. Send the ids a preview resolved to weave exactly what was previewed. 200 instead of 201: that map was already woven with these components, so its realm is returned and nothing is stored. */
         post: operations["QuickWeave"];
         delete?: never;
         options?: never;
@@ -1037,6 +1037,8 @@ export interface components {
             dangerModifier: number;
             createsNewMap: boolean;
             issues: components["schemas"]["RitualIssue"][];
+            /** Format: uuid */
+            existingRealmId?: null | string;
             canWeave?: boolean;
         };
         QuickWeaveRequest: {
@@ -1057,6 +1059,7 @@ export interface components {
             eventCount?: null | number;
             population?: null | components["schemas"]["SettlementPopulation"];
             settlements?: components["schemas"]["SettlementRule"];
+            randomSlots?: null | components["schemas"]["RitualSlot"][];
         };
         QuickWeaveResultDto: {
             /** Format: uuid */
@@ -1073,6 +1076,7 @@ export interface components {
             isMismatch: boolean;
             /** Format: int32 */
             dangerModifier: number;
+            realmCreated: boolean;
         };
         /** @enum {unknown} */
         Rarity: "common" | "uncommon" | "rare" | "epic" | "legendary";
@@ -2545,6 +2549,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuickWeaveResultDto"];
+                };
+            };
             /** @description Created */
             201: {
                 headers: {

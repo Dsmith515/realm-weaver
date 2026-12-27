@@ -48,14 +48,16 @@ internal static class RitualsEndpoints
         // GM tools. Like the GM catalog there's no access control yet: a TODO for when authentication arrives.
         var gm = app.MapGroup("/api/gm/weave").WithTags("GM");
         gm.MapPost("/preview", QuickWeavePreviewAsync).WithName("PreviewQuickWeave")
-            .WithDescription("Resolves a Quick Weave without saving anything: chosen slots as given, empty ones picked at random within the limits.");
+            .WithDescription("Resolves a Quick Weave without saving anything: chosen slots as given, empty ones picked at random within the limits (or taken from the chosen map, unless randomSlots names them). existingRealmId is set when this would open a realm already woven.");
         gm.MapPost("/", QuickWeaveAsync).WithName("QuickWeave")
             .Produces<QuickWeaveResultDto>(StatusCodes.Status201Created)
+            .Produces<QuickWeaveResultDto>(StatusCodes.Status200OK)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .WithDescription(
                 "Generates a realm from the whole catalog with no inventory checks and nothing consumed. Without a map it records a new, "
-                + "unowned map that can then be assigned to players. Send the ids a preview resolved to weave exactly what was previewed.");
+                + "unowned map that can then be assigned to players. Send the ids a preview resolved to weave exactly what was previewed. "
+                + "200 instead of 201: that map was already woven with these components, so its realm is returned and nothing is stored.");
     }
 
     private static async Task<Results<Ok<RunCompletionDto>, ProblemHttpResult, ValidationProblem>> CompleteAsync(
@@ -96,6 +98,7 @@ internal static class RitualsEndpoints
     private static async Task<IResult> QuickWeaveAsync([FromBody] QuickWeaveRequest request, QuickWeaveService weaver, CancellationToken cancellationToken) =>
         await weaver.WeaveAsync(request, cancellationToken) switch
         {
+            QuickWeaveOutcome.Woven { Result: { RealmCreated: false } opened } => TypedResults.Ok(opened),
             QuickWeaveOutcome.Woven woven => TypedResults.Created($"/api/realms/{woven.Result.RealmId}", woven.Result),
             QuickWeaveOutcome.Invalid invalid => Problems.Validation(invalid.Issues
                 .GroupBy(i => i.Field)

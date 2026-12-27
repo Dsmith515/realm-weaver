@@ -16,6 +16,7 @@ The main goal is a **GM tool**: quick realms for a session, plus a repository of
   - When no map is chosen, the resolver uses a map woven with the same Thread, Coating and needle base type: an owned one first, otherwise the oldest in the catalog (`ICatalogModule.FindMapsByRecipeAsync`, `SlotSource.KnownRecipe`).
   - The ritual reopens it, with the same seed, and records no new map. The player still doesn't get the map.
   - Advanced size options skip the lookup and weave a custom realm.
+  - **Amended 2026-12-25:** this rule is for rituals. In Quick Weave, ingredients without a map always make a new realm. With a map, Quick Weave opens the realm already woven from it (the original, or the mirror made with the same components) and serves its stored document, so it isn't regenerated or stored twice. Whether rituals should change too is #84.
 - **Maps are open by default.** `MapFlags.MapRequired` defaults to `false`. A GM marks a map *Map required* to seal it.
   - When the ingredients point at a sealed map the player doesn't hold, the preview shows `map-required`, and perform returns 409, the same as `not-owned`.
   - A sealed realm is reachable only by its holders. Weaving the same ingredients doesn't quietly make a new one.
