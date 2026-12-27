@@ -20,6 +20,11 @@ import { ComponentCombobox } from '../components/ComponentCombobox'
 
 type Slot = 'needle' | 'thread' | 'coating' | 'map'
 type Picks = Partial<Record<Slot, Component>>
+/** What the card shows or is waiting for: the components asked for, and the slots still to be rolled. */
+interface Selection {
+  chosen: Picks
+  random: readonly Slot[]
+}
 
 const slots: Slot[] = ['needle', 'thread', 'coating', 'map']
 /** The slots a roll can fill. A map is only ever chosen. */
@@ -60,6 +65,9 @@ export function QuickWeavePage() {
   const navigate = useNavigate()
   const top = useRef<HTMLDivElement>(null)
   const rolled = preview.data
+  // Kept apart from `preview.data`, which is empty while a preview is pending or after one fails: a change made then
+  // still builds on everything already rolled.
+  const selection = useRef<Selection>({ chosen: {}, random: [] })
 
   // "On the field" needs a field. The coating's kind decides: a hand-picked coating's, else the last roll's. The realm
   // kind limits only shape a random pick, so they count only while the coating is still random and unrolled.
@@ -84,27 +92,39 @@ export function QuickWeavePage() {
     randomSlots: [...random],
   })
 
+  /** Previews a selection and remembers it, then what it resolved to. Only the latest preview's `onSuccess` runs. */
+  const show = (chosen: Picks, random: readonly Slot[] = [], then?: () => void) => {
+    selection.current = { chosen, random }
+    preview.mutate(request(chosen, random), {
+      onSuccess: (result) => {
+        selection.current = { chosen: pinned(result), random: [] }
+        then?.()
+      },
+    })
+  }
+
   // With a map chosen, the card always shows what weaving it now would open: its own components at first, then each
   // change by hand. Without one, picks wait for the next roll, as the limits do.
   const pick = (slot: Slot) => (component: Component | undefined) => {
     setPicks((current) => ({ ...current, [slot]: component }))
     if (slot === 'map') {
-      if (component) preview.mutate(request({ ...picks, map: component }))
+      if (component) show({ ...picks, map: component })
       else preview.reset()
     } else if (picks.map) {
-      preview.mutate(request({ ...(rolled ? pinned(rolled) : picks), map: picks.map, [slot]: component }))
+      const { chosen, random } = selection.current
+      show({ ...chosen, [slot]: component }, random.filter((s) => s !== slot))
     }
   }
   const restoreMapsOwn = () => {
     setPicks({ map: picks.map })
-    preview.mutate(request({ map: picks.map }))
+    show({ map: picks.map })
   }
 
   const unpicked = rollable.filter((slot) => !picks[slot])
-  const roll = () => preview.mutate(request(picks, unpicked))
+  const roll = () => show(picks, unpicked)
   // From the bottom of Advanced options: roll, then bring the result (just under the top buttons) into view.
-  const rollAndShow = () => preview.mutate(request(picks, unpicked), { onSuccess: () => top.current?.scrollIntoView?.({ block: 'start' }) })
-  const reroll = (slot: Slot) => rolled && preview.mutate(request({ ...pinned(rolled), [slot]: undefined }, [slot]))
+  const rollAndShow = () => show(picks, unpicked, () => top.current?.scrollIntoView?.({ block: 'start' }))
+  const reroll = (slot: Slot) => rolled && show({ ...pinned(rolled), [slot]: undefined }, [slot])
   const existing = rolled?.existingRealmId
   const weaveIt = () =>
     rolled && !existing && weave.mutate(request(pinned(rolled)), { onSuccess: (result) => void navigate(`/realms/${result.realmId}`) })

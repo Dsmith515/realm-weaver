@@ -3,7 +3,7 @@ import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { QuickWeavePreview, QuickWeaveRequest } from '../api/types'
 import { biomes, realmKinds } from '../api/types'
-import { fakeApi, json, type ApiCall } from '../test/fakeApi'
+import { fakeApi, json, problem, type ApiCall } from '../test/fakeApi'
 import { component, moss, needle, player, slot, wax, wheat } from '../test/fixtures'
 import { renderApp } from '../test/render'
 
@@ -309,6 +309,64 @@ describe('Quick Weave page', () => {
     await waitFor(() => expect(last()).toMatchObject({ mapId: 'map-1', needleId: null, threadId: null, coatingId: null, randomSlots: [] }))
     expect(screen.getByRole('combobox', { name: 'Coating' })).toHaveValue('')
     expect(screen.getByRole('combobox', { name: 'Map' })).toHaveValue('Mossy Hollow')
+  })
+
+  it('keeps the rolled components when a second change comes before the first one’s preview', async () => {
+    const pending = new Promise<never>(() => {})
+    const previews = [onMap(moss, 'realm-1'), onMap(wheat), pending]
+    let call = 0
+    const api = fakeApi({ ...routes([]), 'POST /api/gm/weave/preview': () => previews[Math.min(call++, previews.length - 1)] })
+    const user = userEvent.setup()
+    renderApp('/weave/quick')
+    await screen.findByRole('region', { name: 'Advanced options' })
+    const last = () => api.callsTo('POST', '/api/gm/weave/preview').at(-1)?.body
+
+    await pick(user, 'Map', 'mossy', /^Mossy Hollow/)
+    await screen.findByRole('heading', { name: 'A realm already woven' })
+    await user.click(roll())
+    await screen.findByRole('heading', { name: 'A new mirror from' })
+
+    await pick(user, 'Coating', 'cave', /^Cave Pitch/)
+    await pick(user, 'Needle', 'begin', /^Beginner's Needle/)
+    await waitFor(() => expect(api.callsTo('POST', '/api/gm/weave/preview')).toHaveLength(4))
+    expect(last()).toMatchObject({ mapId: 'map-1', needleId: needle.id, threadId: wheat.id, coatingId: cavePitch.id, randomSlots: [] })
+  })
+
+  it('keeps the rolled components after a preview fails', async () => {
+    const previews = [onMap(moss, 'realm-1'), onMap(wheat), problem(500, 'Something broke'), onMap(wheat)]
+    let call = 0
+    const api = fakeApi({ ...routes([]), 'POST /api/gm/weave/preview': () => previews[Math.min(call++, previews.length - 1)] })
+    const user = userEvent.setup()
+    renderApp('/weave/quick')
+    await screen.findByRole('region', { name: 'Advanced options' })
+
+    await pick(user, 'Map', 'mossy', /^Mossy Hollow/)
+    await screen.findByRole('heading', { name: 'A realm already woven' })
+    await user.click(roll())
+    await screen.findByRole('heading', { name: 'A new mirror from' })
+    await pick(user, 'Coating', 'cave', /^Cave Pitch/)
+    await screen.findByText(/Something broke/)
+
+    await pick(user, 'Needle', 'begin', /^Beginner's Needle/)
+    await waitFor(() => expect(api.callsTo('POST', '/api/gm/weave/preview')).toHaveLength(4))
+    expect(api.callsTo('POST', '/api/gm/weave/preview')[3].body).toMatchObject({ needleId: needle.id, threadId: wheat.id, coatingId: cavePitch.id })
+  })
+
+  it('still rolls the other slots when one is picked before the roll returns', async () => {
+    const pending = new Promise<never>(() => {})
+    const previews = [onMap(moss, 'realm-1'), pending]
+    let call = 0
+    const api = fakeApi({ ...routes([]), 'POST /api/gm/weave/preview': () => previews[Math.min(call++, previews.length - 1)] })
+    const user = userEvent.setup()
+    renderApp('/weave/quick')
+    await screen.findByRole('region', { name: 'Advanced options' })
+
+    await pick(user, 'Map', 'mossy', /^Mossy Hollow/)
+    await screen.findByRole('heading', { name: 'A realm already woven' })
+    await user.click(roll())
+    await pick(user, 'Coating', 'cave', /^Cave Pitch/)
+    await waitFor(() => expect(api.callsTo('POST', '/api/gm/weave/preview')).toHaveLength(3))
+    expect(api.callsTo('POST', '/api/gm/weave/preview')[2].body).toMatchObject({ mapId: 'map-1', coatingId: cavePitch.id, randomSlots: ['needle', 'thread'] })
   })
 
   it('shows why nothing can be woven', async () => {
