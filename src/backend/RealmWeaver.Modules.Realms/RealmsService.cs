@@ -17,6 +17,9 @@ internal sealed class RealmsService(RealmsDbContext db, TimeProvider clock) : IR
 {
     public const int MaxListSize = 100;
 
+    /// <summary>The most mirrors a group carries: the newest. Searching finds the rest.</summary>
+    public const int MaxGroupMirrors = 50;
+
     /// <summary>The first key of the advisory lock that serializes saving one map's realms once; the second is a hash of the map's id.</summary>
     private const int WovenRealmLock = 0x5257_4D52;
 
@@ -31,6 +34,8 @@ internal sealed class RealmsService(RealmsDbContext db, TimeProvider clock) : IR
             MapComponentId = realm.MapComponentId,
             Kind = document.Request.Kind,
             Biome = document.Request.Biome,
+            Element = document.Request.Element,
+            MobTypes = [.. document.Request.MobTags],
             Width = document.Areas[0].Width,
             Height = document.Areas[0].Height,
             FloorCount = document.Areas.Count(a => a.Kind == AreaKind.DungeonFloor),
@@ -350,55 +355,154 @@ internal sealed class RealmsService(RealmsDbContext db, TimeProvider clock) : IR
         var realms = Filter(db.Realms.AsNoTracking(), query);
 
         var total = await realms.CountAsync(cancellationToken);
-        var rows = await realms
-            .OrderByDescending(r => r.CreatedAt)
-            .ThenByDescending(r => r.Id)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .Select(r => new
-            {
-                Realm = new Realm
-                {
-                    Id = r.Id,
-                    PlayerId = r.PlayerId,
-                    MapComponentId = r.MapComponentId,
-                    Kind = r.Kind,
-                    Biome = r.Biome,
-                    Width = r.Width,
-                    Height = r.Height,
-                    FloorCount = r.FloorCount,
-                    Threat = r.Threat,
-                    DangerModifier = r.DangerModifier,
-                    EncounterVariant = r.EncounterVariant,
-                    Seed = r.Seed,
-                    GeneratorVersion = r.GeneratorVersion,
-                    Document = string.Empty, // not loaded
-                    Areas = r.Areas,
-                    CreatedAt = r.CreatedAt,
-                    MapName = r.MapName,
-                    NeedleId = r.NeedleId,
-                    NeedleName = r.NeedleName,
-                    ThreadId = r.ThreadId,
-                    ThreadName = r.ThreadName,
-                    CoatingId = r.CoatingId,
-                    CoatingName = r.CoatingName,
-                    WeaverName = r.WeaverName,
-                    PinnedObjective = r.PinnedObjective,
-                },
-                Completions = db.Completions.Count(c => c.MapComponentId == r.MapComponentId),
-                Original = r.EncounterVariant == 0
-                    ? null
-                    : db.Realms
-                        .Where(o => o.MapComponentId == r.MapComponentId && o.EncounterVariant == 0)
-                        .OrderBy(o => o.CreatedAt)
-                        .ThenBy(o => o.Id)
-                        .Select(o => (Guid?)o.Id)
-                        .FirstOrDefault(),
-            })
+        var rows = await Rows(realms
+                .OrderByDescending(r => r.CreatedAt)
+                .ThenByDescending(r => r.Id)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize))
             .ToListAsync(cancellationToken);
 
         return new RealmSummaryPage([.. rows.Select(r => ToSummary(r.Realm, r.Completions, r.Original))], page, pageSize, total);
     }
+
+    public async Task<RealmGroupPage> ListGroupsAsync(RealmListQuery query, RealmListQuery visible, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        ArgumentNullException.ThrowIfNull(visible);
+        var page = Math.Max(1, query.Page);
+        var pageSize = Math.Clamp(query.PageSize, 1, MaxListSize);
+        var seen = Filter(db.Realms.AsNoTracking(), visible);
+        var matching = Filter(seen, query);
+
+        // Grouped before the page is cut, so a group is never split across pages. A mirror goes under its map's oldest
+        // seen realm that isn't a mirror; without one, and for every other realm, the group is the realm's own. The
+        // originals are found once and joined: looking one up per mirror took half a second at 20,000 realms.
+        var unmirrored = seen.Where(r => r.EncounterVariant == 0);
+        var originals = unmirrored.Where(o => !unmirrored.Any(e =>
+            e.MapComponentId == o.MapComponentId && (e.CreatedAt < o.CreatedAt || (e.CreatedAt == o.CreatedAt && e.Id.CompareTo(o.Id) < 0))));
+        var groups = matching
+            .LeftJoin(originals, r => r.MapComponentId, o => o.MapComponentId, (r, o) => new
+            {
+                r.Id,
+                r.CreatedAt,
+                Head = r.EncounterVariant != 0 && o != null ? o.Id : r.Id,
+            })
+            .GroupBy(r => r.Head)
+            .Select(g => new
+            {
+                Head = g.Key,
+                Newest = g.Max(r => r.CreatedAt),
+                Heads = g.Count(r => r.Id == r.Head),
+                Mirrors = g.Count(r => r.Id != r.Head),
+            });
+        var totals = await groups
+            .GroupBy(_ => 1)
+            .Select(all => new { Groups = all.Count(), Mirrors = all.Sum(g => g.Mirrors) })
+            .FirstOrDefaultAsync(cancellationToken);
+        var shown = await groups
+            .OrderByDescending(g => g.Newest)
+            .ThenByDescending(g => g.Head)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        var headIds = shown.Select(g => g.Head).ToList();
+        var heads = await Rows(seen.Where(r => headIds.Contains(r.Id))).ToDictionaryAsync(r => r.Realm.Id, cancellationToken);
+        var mapIds = heads.Values.Where(h => h.Realm.EncounterVariant == 0).Select(h => h.Realm.MapComponentId).Distinct().ToList();
+        var mirrorCounts = await seen
+            .Where(r => mapIds.Contains(r.MapComponentId))
+            .GroupBy(r => r.MapComponentId)
+            .Select(g => new
+            {
+                MapId = g.Key,
+                Mirrors = g.Count(r => r.EncounterVariant != 0),
+                Original = g.Where(r => r.EncounterVariant == 0).OrderBy(r => r.CreatedAt).ThenBy(r => r.Id).Select(r => r.Id).First(),
+            })
+            .ToDictionaryAsync(m => m.Original, m => m.Mirrors, cancellationToken);
+
+        // Only one head per map can have mirrors, so its map finds them.
+        var withMirrors = shown.Where(g => g.Mirrors > 0).Select(g => g.Head).ToList();
+        var mirrors = (await Rows(db.Realms.AsNoTracking()
+                    .Where(h => withMirrors.Contains(h.Id))
+                    .SelectMany(h => matching
+                        .Where(m => m.MapComponentId == h.MapComponentId && m.EncounterVariant != 0)
+                        .OrderByDescending(m => m.CreatedAt)
+                        .ThenByDescending(m => m.Id)
+                        .Take(MaxGroupMirrors)))
+                .ToListAsync(cancellationToken))
+            .ToLookup(m => m.Realm.MapComponentId);
+
+        return new RealmGroupPage(
+            [
+                .. shown.Where(g => heads.ContainsKey(g.Head)).Select(g =>
+                {
+                    var head = heads[g.Head];
+                    return new RealmGroupDto(
+                        ToSummary(head.Realm, head.Completions, null),
+                        g.Heads > 0,
+                        mirrorCounts.GetValueOrDefault(g.Head),
+                        g.Mirrors,
+                        g.Mirrors == 0
+                            ? []
+                            :
+                            [
+                                .. mirrors[head.Realm.MapComponentId]
+                                    .OrderByDescending(m => m.Realm.CreatedAt)
+                                    .ThenByDescending(m => m.Realm.Id)
+                                    .Select(m => ToSummary(m.Realm, m.Completions, m.Original == g.Head ? m.Original : null)),
+                            ]);
+                }),
+            ],
+            page,
+            pageSize,
+            totals?.Groups ?? 0,
+            totals?.Mirrors ?? 0);
+    }
+
+    /// <summary>What a summary needs, without loading documents.</summary>
+    private IQueryable<SummaryRow> Rows(IQueryable<Realm> realms) =>
+        realms.Select(r => new SummaryRow
+        {
+            Realm = new Realm
+            {
+                Id = r.Id,
+                PlayerId = r.PlayerId,
+                MapComponentId = r.MapComponentId,
+                Kind = r.Kind,
+                Biome = r.Biome,
+                Element = r.Element,
+                MobTypes = r.MobTypes,
+                Width = r.Width,
+                Height = r.Height,
+                FloorCount = r.FloorCount,
+                Threat = r.Threat,
+                DangerModifier = r.DangerModifier,
+                EncounterVariant = r.EncounterVariant,
+                Seed = r.Seed,
+                GeneratorVersion = r.GeneratorVersion,
+                Document = string.Empty, // not loaded
+                Areas = r.Areas,
+                CreatedAt = r.CreatedAt,
+                MapName = r.MapName,
+                NeedleId = r.NeedleId,
+                NeedleName = r.NeedleName,
+                ThreadId = r.ThreadId,
+                ThreadName = r.ThreadName,
+                CoatingId = r.CoatingId,
+                CoatingName = r.CoatingName,
+                WeaverName = r.WeaverName,
+                PinnedObjective = r.PinnedObjective,
+            },
+            Completions = db.Completions.Count(c => c.MapComponentId == r.MapComponentId),
+            Original = r.EncounterVariant == 0
+                ? null
+                : db.Realms
+                    .Where(o => o.MapComponentId == r.MapComponentId && o.EncounterVariant == 0)
+                    .OrderBy(o => o.CreatedAt)
+                    .ThenBy(o => o.Id)
+                    .Select(o => (Guid?)o.Id)
+                    .FirstOrDefault(),
+        });
 
     private IQueryable<Realm> Filter(IQueryable<Realm> realms, RealmListQuery query)
     {
@@ -514,6 +618,8 @@ internal sealed class RealmsService(RealmsDbContext db, TimeProvider clock) : IR
         entity.MapComponentId,
         entity.Kind,
         entity.Biome,
+        entity.Element,
+        entity.MobTypes,
         entity.Width,
         entity.Height,
         entity.FloorCount,
@@ -538,6 +644,16 @@ internal sealed class RealmsService(RealmsDbContext db, TimeProvider clock) : IR
                 new ComponentRefDto(threadId, entity.ThreadName ?? string.Empty),
                 new ComponentRefDto(coatingId, entity.CoatingName ?? string.Empty))
             : null;
+}
+
+/// <summary>A realm without its document, and what its summary takes from other rows.</summary>
+internal sealed class SummaryRow
+{
+    public required Realm Realm { get; init; }
+
+    public int Completions { get; init; }
+
+    public Guid? Original { get; init; }
 }
 
 internal abstract record PinOutcome

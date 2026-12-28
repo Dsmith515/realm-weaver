@@ -400,6 +400,9 @@ public class RitualEndpointTests(RealmWeaverApiFactory factory)
         public Task<RealmSummaryPage> ListAsync(RealmListQuery query, CancellationToken cancellationToken = default) =>
             Task.FromResult(new RealmSummaryPage([], query.Page, query.PageSize, 0));
 
+        public Task<RealmGroupPage> ListGroupsAsync(RealmListQuery query, RealmListQuery visible, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new RealmGroupPage([], query.Page, query.PageSize, 0, 0));
+
         public Task<RealmDigestDto?> GetOriginalDigestAsync(Guid mapComponentId, CancellationToken cancellationToken = default) =>
             Task.FromResult<RealmDigestDto?>(null);
 

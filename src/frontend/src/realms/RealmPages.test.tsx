@@ -14,6 +14,8 @@ const summary: RealmSummary = {
   mapComponentId: 'map-1',
   kind: 'fieldWithDungeon',
   biome: 'forest',
+  element: 'earth',
+  mobTypes: ['beast'],
   width: 24,
   height: 20,
   floorCount: 1,

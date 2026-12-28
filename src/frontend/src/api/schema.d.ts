@@ -77,8 +77,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description A page of realm summaries, newest first. scope=all|quick|ritual|assigned|completed (assigned and completed need playerId). playerId alone, or with all or ritual, means realms that player wove. q matches any part of the map or component names, or the whole seed. kind, biome, mirror and rule (mapRequired|noMirrors|unique: the map's current rule flag) narrow it further. */
+        /** @description A page of realm summaries, newest first. scope=all|quick|ritual|assigned|completed (assigned and completed need playerId). playerId alone, or with all or ritual, means realms that player wove. q matches any part of the map or component names, or the whole seed. kind, biome, mirror and rule (mapRequired|noMirrors|unique: the map's current rule flag) narrow it further. With playerId, mobTypes is empty for a realm whose map that player doesn't hold. */
         get: operations["ListRealms"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/realms/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description A page of realms with their mirrors under them, by the newest realm in each group. A realm that doesn't match is still there, with matches=false, when one of its mirrors does. Each group carries its newest 50 matching mirrors. With playerId, only realms in that player's scope are counted, and a mirror whose original isn't among them is a group of its own. scope=all|quick|ritual|assigned|completed (assigned and completed need playerId). playerId alone, or with all or ritual, means realms that player wove. q matches any part of the map or component names, or the whole seed. kind, biome, mirror and rule (mapRequired|noMirrors|unique: the map's current rule flag) narrow it further. With playerId, mobTypes is empty for a realm whose map that player doesn't hold. */
+        get: operations["ListRealmGroups"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1186,6 +1203,30 @@ export interface components {
             document: components["schemas"]["RealmDocument"];
             digest: components["schemas"]["RealmDigest"];
         };
+        RealmGroupDto: {
+            realm: components["schemas"]["RealmSummaryDto"];
+            matches: boolean;
+            /** Format: int32 */
+            mirrorCount: number;
+            /** Format: int32 */
+            matchingMirrorCount: number;
+            mirrors: components["schemas"]["RealmSummaryDto"][];
+        };
+        RealmGroupListPage: {
+            items: components["schemas"]["RealmGroupDto"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            mirrorCount: number;
+            mapFlags: {
+                [key: string]: components["schemas"]["MapFlags"];
+            };
+            heldMapIds: string[];
+        };
         /** @enum {unknown} */
         RealmKind: "field" | "dungeon" | "fieldWithDungeon";
         RealmListPage: {
@@ -1232,6 +1273,8 @@ export interface components {
             mapComponentId: string;
             kind: components["schemas"]["RealmKind"];
             biome: components["schemas"]["Biome"];
+            element: components["schemas"]["Element"];
+            mobTypes: string[];
             /** Format: int32 */
             width: number;
             /** Format: int32 */
@@ -1551,6 +1594,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RealmListPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    ListRealmGroups: {
+        parameters: {
+            query?: {
+                scope?: string;
+                playerId?: string;
+                mapId?: string;
+                q?: string;
+                kind?: string;
+                biome?: string;
+                mirror?: boolean;
+                rule?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RealmGroupListPage"];
                 };
             };
             /** @description Bad Request */
