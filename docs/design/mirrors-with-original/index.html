@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mirrors with their original: proposal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&display=swap" rel="stylesheet">
+<style>
+/* A proposal page for #159, drawn in the app's own tokens (src/index.css). The realms and mirrors are real local Quick Weaves. */
+:root{color-scheme:dark;--bg:#0d0d10;--surface:#19191f;--surface-2:#212128;--hover:#2a2a33;--border:#2e2e37;--border-strong:#46464f;--text:#f1ede6;--text-2:#d0c9bd;--muted:#a19b91;--accent:#e8a33d;--on-accent:#1c1204;--warn:#f0c46a;--link:#f1ede6;--link-hover:#a3d4f4;--completed:#c8ecb8;--completed-edge:#576849;--r-control:6px;--r-card:10px;--r-pill:999px;--fs-xs:.75rem;--fs-sm:.875rem;--display:Cinzel,'Times New Roman',serif}
+[data-theme=parchment]{color-scheme:light;--bg:#f5f0e6;--surface:#fffdf8;--surface-2:#f0e9da;--hover:#e9e0cc;--border:#ddd3bf;--border-strong:#c4b79c;--text:#1f1d1a;--text-2:#3d3830;--muted:#6b665e;--accent:#8f5800;--on-accent:#fff;--warn:#8a5a00;--link:#1f1d1a;--link-hover:#155a80;--completed:#2b6840;--completed-edge:#9dbd9c}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:#0d0d10;color:#f1ede6;font:16px/1.55 system-ui,'Segoe UI',Roboto,sans-serif;overflow-x:clip}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 max(4vw,14px)}
+h1,h2{font-family:var(--display);line-height:1.2;text-wrap:balance;margin:0}
+h1{font-size:clamp(1.6rem,4.5vw,2.4rem)}
+h2{font-size:clamp(1.2rem,2.6vw,1.6rem);margin-bottom:10px}
+.prose p,.prose li{max-width:70ch;color:#d0c9bd}
+.prose b{color:#f1ede6}
+.prose li{margin-bottom:12px}
+.prose ol{padding-left:22px}
+header{padding:36px 0 8px}
+section{padding:26px 0}
+.knobs{display:flex;flex-wrap:wrap;gap:10px 22px;margin:0 0 16px}
+.knob{display:grid;gap:4px;font-size:var(--fs-sm);color:#a19b91}
+.knob div{display:inline-flex;flex-wrap:wrap;justify-self:start;border:1px solid #46464f;border-radius:20px;padding:3px;background:#19191f}
+.knob button{font:inherit;border:0;background:none;color:#d0c9bd;padding:6px 12px;border-radius:var(--r-pill);cursor:pointer;min-height:36px}
+.knob button[aria-pressed=true]{background:#e8a33d;color:#1c1204;font-weight:600}
+.device{margin:0 auto;border:1px solid #46464f;border-radius:12px;padding:10px;background:#000}
+.device[data-width=phone]{max-width:382px;border-radius:22px}
+.app{container:app/inline-size;background:var(--bg);color:var(--text);border-radius:12px;padding:16px 14px}
+.app h3{font:700 1.5rem/1.2 var(--display);margin:0 0 10px}
+.note{margin:0 0 10px;color:var(--muted);font-size:var(--fs-sm)}
+.cards{display:grid;gap:.625rem;margin:0;padding:0;list-style:none;align-items:start}
+@container app (min-width:850px){.cards{grid-template-columns:1fr 1fr}}
+.card{position:relative;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-card);overflow:clip}
+.main{position:relative;padding:.8rem 1rem}
+.main:has(a:hover),.row:hover{background:var(--hover)}
+.main:has(a:hover) .name,.row:hover .what{color:var(--link-hover);text-decoration:underline}
+.card p{margin:0}
+.top,.foot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.25rem .75rem}
+.foot{padding-top:.5rem;border-top:1px solid var(--border)}
+.biome{color:color-mix(in srgb,var(--biome) 65%,var(--text));font-size:var(--fs-sm);font-weight:600;text-transform:uppercase}
+[data-theme=parchment] .biome{color:color-mix(in srgb,var(--biome) 40%,var(--text))}
+.biome::before{content:'';display:inline-block;width:9px;height:9px;margin-right:.45rem;border-radius:50%;background:var(--biome)}
+.name{color:var(--link);font-weight:600;text-decoration:none}
+.name::after{content:'';position:absolute;inset:0}
+.comps{padding-bottom:.6rem;color:var(--muted);font-size:var(--fs-sm)}
+.facts{color:var(--muted);font-size:var(--fs-sm)}
+.facts b{color:var(--text-2);font-weight:600}
+.tag{border:1px solid var(--border-strong);border-radius:var(--r-pill);padding:.05rem .5rem;font-size:var(--fs-xs);white-space:nowrap}
+.tag.done{border-color:var(--completed-edge);color:var(--completed);background:color-mix(in srgb,var(--completed) 10%,var(--surface))}
+.tag.mirror{border-color:var(--warn);color:var(--warn);background:color-mix(in srgb,var(--warn) 16%,var(--surface))}
+/* the mirrors, inside their original's card: the Mirror tag's colour on the bar, and down the edge of the open list */
+.mirrors{background:var(--surface-2)}
+.mirrors ul{margin:0;padding:0;list-style:none}
+[data-colour=edge] .mirrors ul{border-left:4px solid var(--warn)}
+[data-colour=edge] .row{padding-left:calc(1rem - 4px)}
+.row{display:grid;grid-template-columns:1fr auto;gap:0 .75rem;padding:.45rem 1rem;color:inherit;text-decoration:none}
+li+li>.row{border-top:1px solid var(--border)}
+.row .what{color:var(--link);font-size:var(--fs-sm);font-weight:600}
+.row .threat{color:var(--text-2);font-size:var(--fs-sm);font-weight:600;white-space:nowrap}
+.row .with{grid-column:1/-1;color:var(--muted);font-size:var(--fs-sm)}
+.more{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;align-items:center;gap:.75rem;width:100%;min-height:44px;padding:.3rem 1rem;border:0;border-top:1px solid color-mix(in srgb,var(--warn) 45%,var(--surface));background:color-mix(in srgb,var(--warn) 16%,var(--surface));color:var(--warn);font:inherit;font-size:var(--fs-sm);font-weight:600;text-align:left;cursor:pointer}
+.more[aria-expanded=true]{border-bottom:1px solid color-mix(in srgb,var(--warn) 45%,var(--surface))}
+.more:hover{background:color-mix(in srgb,var(--warn) 24%,var(--surface))}
+.more .of{color:var(--text-2);font-weight:400}
+.more:focus-visible,.row:focus-visible{outline-offset:-2px}
+.chev{transition:transform .15s}
+[aria-expanded=true] .chev{transform:rotate(180deg)}
+@media (prefers-reduced-motion:reduce){.chev{transition:none}}
+.pager{margin:14px 0 0;color:var(--muted);font-size:var(--fs-sm);text-align:center}
+.head{display:grid;gap:6px}
+.head h3{margin:0}
+.head .line{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:var(--fs-sm);color:var(--text-2);margin:0}
+.head a{color:var(--link)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="prose">
+<h1>Mirrors with their original</h1>
+<p>A proposal for <b>#159</b>. A mirror shares its original’s name, map and biome, so the list should put them together and say what changed: the element, the monsters and the threat.</p>
+</header>
+
+<section aria-label="The Realms list">
+<div class="knobs" id="knobs"></div>
+<div class="device" id="device"><div class="app" id="app"><h3>Realms</h3><p class="note" id="note"></p><ul class="cards" id="cards"></ul><p class="pager" id="pager"></p></div></div>
+</section>
+
+<section aria-labelledby="page-h">
+<h2 id="page-h">On a mirror’s own page</h2>
+<div class="prose"><p>The same words sit in the header, so a mirror never looks like a copy.</p></div>
+<div class="device" id="device2"><div class="app head">
+<h3>Trailing Warren Beneath Hazelbower</h3>
+<p class="line"><span class="tag mirror">Mirror</span><b>Fire · Elementals</b><span>Same map as <a href="#page-h">the original</a> (Earth · Plants, Beasts)</span></p>
+<p class="line" style="color:var(--muted)">Beginner's Needle · Emberwire Thread · Cinder Resin</p>
+</div></div>
+</section>
+
+<section class="prose">
+<h2>Decided 2026-12-28</h2>
+<ol>
+<li><b>Mirrors are folded</b> into one bar on their original’s card, so looking at them is a choice.</li>
+<li><b>A group sits where its newest weave puts it.</b> A page holds 25 originals, however many mirrors they have. Sorting options can come later if the moving bothers anyone.</li>
+<li><b>If a search or filter matches only a mirror, its original still shows,</b> with just the matching mirrors under it.</li>
+<li><b>A player sees a group only when both realms are in their tab.</b> Otherwise the mirror gets its own card.</li>
+</ol>
+<h2>Approved in the second round</h2>
+<ol>
+<li><b>The Mirror tag’s colour marks the group</b>, not each row: on the bar, and as an edge down the open list. <i>Bar only</i> was the alternative.</li>
+<li><b>The bar stays in view</b> while you scroll an open list. It names the original, and closes the list from anywhere in it.</li>
+<li><b>Closing keeps your place.</b> The bar stays under your finger, and the page closes up below it.</li>
+<li><b>A group opens by itself</b> when a search or filter matches its mirrors. A folded bar would hide what you searched for.</li>
+</ol>
+<p><b>Left for later.</b> “Completed” still counts every run on the map, original and mirrors together. Counting each realm by itself is #160, and each mirror’s row has room for it.</p>
+<p><b>What it takes.</b> See <a href="../mirrors-with-original-plan.md" style="color:inherit">the plan</a>: a grouped list from the API, and the element and monsters stored with each realm.</p>
+</section>
+</div>
+<script>
+const biomes={forest:'#4f9d4a',coast:'#2fb3b0',plains:'#c9b24a'}
+const realms=[
+ {name:'Trailing Warren Beneath Hazelbower',biome:'forest',kind:'Field with dungeon',with:"Beginner's Needle · Mossgreen Thread · Blightsap Varnish",threat:1,src:'Quick Weave',done:3,mirrors:[
+  {"what": "Light · Beasts", "with": "Beginner's Needle · Wheatgold Thread · Beastward Wax", "threat": 3},
+  {"what": "Water · Undead", "with": "Starforged Needle · Reedwoven Thread · Gravedust Lacquer", "threat": 12},
+  {"what": "Frost · Goblinoids", "with": "Beginner's Needle · Frostline Thread · Goblin Tallow", "threat": 3},
+  {"what": "Lightning · Elementals", "with": "Beginner's Needle · Stormcord Thread · Cinder Resin", "threat": 3},
+  {"what": "Fire · Bandits, Humanoids", "with": "Starforged Needle · Emberwire Thread · Brigand's Pitch", "threat": 12},
+  {"what": "Water · Beasts", "with": "Beginner's Needle · Saltbraid Thread · Beastward Wax", "threat": 3},
+  {"what": "Fire · Undead", "with": "Beginner's Needle · Sandspun Thread · Gravedust Lacquer", "threat": 3},
+  {"what": "Light · Bandits, Humanoids", "with": "Beginner's Needle · Wheatgold Thread · Brigand's Pitch", "threat": 3},
+  {"what": "Water · Plants, Beasts", "with": "Beginner's Needle · Reedwoven Thread · Blightsap Varnish", "threat": 2},
+  {"what": "Lightning · Goblinoids", "with": "Starforged Needle · Stormcord Thread · Goblin Tallow", "threat": 12},
+  {"what": "Frost · Undead", "with": "Beginner's Needle · Frostline Thread · Gravedust Lacquer", "threat": 3},
+  {"what": "Fire · Elementals", "with": "Beginner's Needle · Emberwire Thread · Cinder Resin", "threat": 3}]},
+ {name:'Exiled Warren Beneath Ternhook',biome:'coast',kind:'Field with dungeon',with:"Beginner's Needle · Saltbraid Thread · Brigand's Pitch",threat:1,src:'Quick Weave',mirrors:[
+  {what:'Fire · Beasts',with:"Beginner's Needle · Sandspun Thread · Beastward Wax",threat:3}]},
+ {name:'Tattered Sanctum Beneath Harestead',biome:'plains',kind:'Field with dungeon',with:"Beginner's Needle · Wheatgold Thread · Goblin Tallow",threat:1,src:'Quick Weave',mirrors:[]}]
+const knobs={
+ colour:['Mirror colour',[['edge','Bar and edge'],['bar','Bar only']]],
+ list:['List',[['all','Everything'],['search','Search “Emberwire”'],['player','A player’s list']]],
+ width:['Width',[['desktop','Desktop'],['phone','Phone']]],
+ theme:['Theme',[['','Ink & Ember'],['parchment','Parchment']]]}
+const state={colour:'edge',list:'all',width:innerWidth<700?'phone':'desktop',theme:''}
+const open=new Set([0])
+const $=id=>document.getElementById(id)
+const row=(m,r)=>`<li><a class="row" href="#cards" aria-label="${m.what}, mirror of ${r.name}, threat ${m.threat}"><span class="what">${m.what}</span><span class="threat">Threat ${m.threat}</span><span class="with">${m.with}</span></a></li>`
+const main=(r,extra='')=>`<div class="main"><div class="top"><p class="biome" style="--biome:${biomes[r.biome]}">${r.biome} · ${r.kind}</p>${r.done?`<span class="tag done">Completed ×${r.done}</span>`:''}</div><p><a class="name" href="#cards">${r.name}</a></p>${extra}<p class="comps">${r.with}</p><div class="foot"><p class="facts"><b>Threat ${r.threat}</b> · ${r.src}</p>${r.tag||''}</div></div>`
+function group(r,i){
+ let list=r.mirrors, matched=false
+ if(state.list==='search'){list=list.filter(m=>/Emberwire/.test(m.with));if(!list.length)return'';matched=true}
+ if(!list.length)return`<li class="card">${main(r)}</li>`
+ const total=r.mirrors.length, isOpen=open.has(i)
+ const count=matched?`${list.length} of ${total} mirrors match${list.length===1?'es':''}`:`${total} ${total===1?'mirror':'mirrors'}`
+ const button=`<button class="more" data-i="${i}" aria-expanded="${isOpen}"><span>${count}${isOpen?` <span class="of">${matched?"·":"of"} ${r.name}</span>`:''}</span><span class="chev" aria-hidden="true">▾</span></button>`
+ return`<li class="card">${main(r)}<div class="mirrors">${button}${isOpen?`<ul aria-label="Mirrors of ${r.name}">${list.map(m=>row(m,r)).join('')}</ul>`:''}</div></li>`}
+function draw(){
+ $('knobs').innerHTML=Object.entries(knobs).map(([k,[t,o]])=>`<div class="knob"><span>${t}</span><div role="group" aria-label="${t}">${o.map(([v,l])=>`<button data-k="${k}" data-v="${v}" aria-pressed="${state[k]===v}">${l}</button>`).join('')}</div></div>`).join('')
+ $('device').dataset.colour=state.colour
+ for(const d of ['device','device2']){$(d).dataset.width=state.width;$(d).dataset.theme=state.theme}
+ if(state.list==='player'){
+  const [a,,c]=realms, m=a.mirrors.at(-1)
+  $('note').textContent='Mira wove this mirror, but never the original. It gets its own card.'
+  $('cards').innerHTML=[{...a,with:m.with,threat:m.threat,done:0,src:'Woven by Mira',tag:'<span class="tag mirror">Mirror</span>',x:`<p class="facts"><b>${m.what}</b></p>`},{...c,src:'Woven by Mira'}].map(r=>`<li class="card">${main(r,r.x)}</li>`).join('')
+  $('pager').textContent='1–2 of 2 realms'
+ }else{
+  $('note').textContent=state.list==='search'?'Only mirrors use Emberwire Thread, so their original’s group opens by itself.':''
+  $('cards').innerHTML=realms.map(group).join('')
+  $('pager').textContent=state.list==='search'?'1 realm, 2 mirrors':'1–3 of 3 realms, with 13 mirrors'
+ }
+ $('note').hidden=!$('note').textContent}
+document.addEventListener('click',e=>{
+ const k=e.target.closest('[data-k]'), m=e.target.closest('.more')
+ if(e.target.closest('.device a'))e.preventDefault()
+ if(k){state[k.dataset.k]=k.dataset.v;if(k.dataset.k==='list'){open.clear();if(state.list==='search')open.add(0)}draw();document.querySelector(`[data-k="${k.dataset.k}"][data-v="${k.dataset.v}"]`).focus()}
+ if(m){const i=+m.dataset.i;const bar=()=>document.querySelector(`.more[data-i="${i}"]`), was=bar().getBoundingClientRect().top;open.has(i)?open.delete(i):open.add(i);draw();bar().focus({preventScroll:true});scrollBy(0,bar().getBoundingClientRect().top-was)}})
+draw()
+</script>
+</body>
+</html>
