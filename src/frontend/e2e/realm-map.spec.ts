@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { expectMapDrawn } from './helpers.ts'
+import { expectMapDrawn, openRealm } from './helpers.ts'
 
 // Layout, touch and scrolling only a real browser can check. The realm is woven through the API, with a dungeon, so
 // there's a second area to draw.
@@ -14,16 +14,6 @@ async function highlightInFrame(page: Page) {
   const [box, event] = [await boxOf(page, 'frame'), (await page.locator('.rw-highlight rect').first().boundingBox())!]
   const [x, y] = [event.x + event.width / 2, event.y + event.height / 2]
   return x > box.x && x < box.x + box.width && y > box.y && y < box.y + box.height
-}
-
-async function openRealm(page: Page) {
-  const response = await page.request.post('/api/gm/weave', {
-    data: { limits: { rarities: [], biomes: [], elements: [], kinds: ['fieldWithDungeon'], mobTypes: [], includeArchived: false }, width: 50, height: 50, eventCount: 12, settlements: 'random', randomSlots: [] },
-  })
-  expect(response.ok(), await response.text()).toBe(true)
-  const { realmId } = (await response.json()) as { realmId: string }
-  await page.goto(`/realms/${realmId}`)
-  await expectMapDrawn(page)
 }
 
 test.describe('with a mouse and keyboard', () => {

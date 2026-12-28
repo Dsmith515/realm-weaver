@@ -717,6 +717,8 @@
   gap: 6px;
   max-height: 70dvh;
   overflow-y: auto;
+  /* Keeps a control reached with Tab clear of the grab strip stuck to the top, below. */
+  scroll-padding: 4rem 0 calc(0.75rem + env(safe-area-inset-bottom));
   padding: 0.6rem 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
 }
 

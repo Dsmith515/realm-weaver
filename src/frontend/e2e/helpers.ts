@@ -47,3 +47,14 @@ export async function phoneNav(page: Page, link: string) {
     await tabs.getByRole('link', { name: link, exact: true }).click()
   }
 }
+
+/** Weaves a field with a dungeon through the API, and opens it as the GM. */
+export async function openRealm(page: Page) {
+  const response = await page.request.post('/api/gm/weave', {
+    data: { limits: { rarities: [], biomes: [], elements: [], kinds: ['fieldWithDungeon'], mobTypes: [], includeArchived: false }, width: 50, height: 50, eventCount: 12, settlements: 'random', randomSlots: [] },
+  })
+  expect(response.ok(), await response.text()).toBe(true)
+  const { realmId } = (await response.json()) as { realmId: string }
+  await page.goto(`/realms/${realmId}`)
+  await expectMapDrawn(page)
+}

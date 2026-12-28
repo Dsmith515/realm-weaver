@@ -18,6 +18,8 @@ Branch `feature/realm-page-toolbar`. Plan: [realm-map-viewer-plan.md](realm-map-
 ## Review findings addressed
 The draft surviving a trip to the map, focus held by the sheets and the Export menu, Back returning to the row, the tabs pattern, and names that don't repeat the location. See *Design review, reconciled* in the plan.
 
+The first verification round (on `7411f67`) found focus hidden behind the sticky bars in the Key, Export and the header, a count test that failed when a realm rolled one objective, and mirrors told apart by variant alone. All are fixed: scroll clearance in `pages.css` and `nav.css`, `useFocusInView.ts` for Firefox, and the components compared in `RealmsService.cs`. `e2e/realm-focus.spec.ts` covers the focus at four sizes, in Chromium and Firefox.
+
 ## Differences from the plan and mockup
 - `objectiveCounts` is new in the API: the mockup shows the count, and the history is paged. It counts runs with the same encounters, so a mirror's objectives aren't marked done by its original. The map-wide badge, firsts and roster are unchanged (#160).
 - *Pin an objective* and *Unpin* sit under the list. The mockup doesn't show them.
@@ -26,7 +28,7 @@ The draft surviving a trip to the map, focus held by the sheets and the Export m
 - The panel starts closed, as in the mockup. Placements used to start open.
 
 ## Tests
-Backend 802, frontend unit 669, E2E 24 in Chromium: all pass. Lint and build are clean. The Firefox E2E specs weren't run locally (no matching browser installed); CI runs them.
+Backend 803, frontend unit 669, E2E 32 in Chromium: all pass. Lint and build are clean. The Firefox E2E specs weren't run locally (no matching browser installed); CI runs them.
 
 ## Please check most
 - Focus on a real phone and with a screen reader: open a sheet, *Show on map*, *Back to …*, close. Only Chromium was tested.

@@ -256,13 +256,12 @@ internal sealed class RealmsService(RealmsDbContext db, TimeProvider clock) : IR
     /// </summary>
     public async Task<RealmCompletionsDto?> GetCompletionsAsync(Guid realmId, int page = 1, int pageSize = 10, CancellationToken cancellationToken = default)
     {
-        var realm = await db.Realms.Where(r => r.Id == realmId).Select(r => new { r.MapComponentId, r.EncounterVariant }).FirstOrDefaultAsync(cancellationToken);
-        if (realm is null)
+        var mapId = await db.Realms.Where(r => r.Id == realmId).Select(r => (Guid?)r.MapComponentId).FirstOrDefaultAsync(cancellationToken);
+        if (mapId is null)
         {
             return null;
         }
 
-        var mapId = realm.MapComponentId;
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, MaxListSize);
         var ofMap = db.Completions.AsNoTracking().Where(c => c.MapComponentId == mapId);
@@ -290,13 +289,17 @@ internal sealed class RealmsService(RealmsDbContext db, TimeProvider clock) : IR
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 
-        // Counted in the database: the objective is jsonb, and loading a long history to count it is what #101 undid.
+        // Counted in the database: the objective is jsonb, and loading a long history to count it is what #101 undid. Two
+        // mirrors can share a variant, so they're told apart by their components too, as in FindWovenAsync.
         var objectiveCounts = await db.Database.SqlQuery<ObjectiveCount>(
             $"""
             SELECT c.objective ->> 'key' AS key, count(*)::int AS count
-            FROM realms.completions c
-            JOIN realms.realms r ON r.id = c.realm_id
-            WHERE c.map_component_id = {mapId} AND r.encounter_variant = {realm.EncounterVariant}
+            FROM realms.realms shown
+            JOIN realms.realms r ON r.map_component_id = shown.map_component_id AND r.encounter_variant = shown.encounter_variant
+                AND (shown.encounter_variant = 0
+                    OR (r.needle_id, r.thread_id, r.coating_id) IS NOT DISTINCT FROM (shown.needle_id, shown.thread_id, shown.coating_id))
+            JOIN realms.completions c ON c.realm_id = r.id
+            WHERE shown.id = {realmId}
             GROUP BY c.objective ->> 'key'
             """).ToListAsync(cancellationToken);
 

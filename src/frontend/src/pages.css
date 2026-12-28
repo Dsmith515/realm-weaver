@@ -1719,6 +1719,8 @@ button.mobs__placement {
   max-height: calc(min(70vh, 720px) + 6rem);
   padding: 0.75rem;
   overflow: auto;
+  /* The title bar's 40px button, padding and border, with a little space. */
+  scroll-padding: calc(40px + 0.8rem + 1px + 0.35rem) 0 0.75rem;
   border: 1px solid var(--border);
   border-radius: var(--r-card);
   background: var(--surface);
@@ -2566,6 +2568,18 @@ html:has(.page-fill, .page-flow) {
 
 html:has(.page-flow) {
   scroll-padding-bottom: var(--covered-bottom);
+}
+
+/* The realm page has the same bars, but no pager. */
+html:has(.realm__actions) {
+  scroll-padding-top: calc(var(--header-height) + 0.5rem);
+  scroll-padding-bottom: 0.75rem;
+}
+
+@media (max-width: 767px) {
+  html:has(.realm__actions) {
+    scroll-padding-bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + 0.75rem);
+  }
 }
 
 @media (max-height: 500px) {
