@@ -60,7 +60,8 @@ section{padding:26px 0}
 .mirrors ul{margin:0;padding:0;list-style:none}
 [data-colour=edge] .mirrors ul{border-left:4px solid var(--warn)}
 [data-colour=edge] .row{padding-left:calc(1rem - 4px)}
-.row{display:grid;grid-template-columns:1fr auto;gap:0 .75rem;padding:.45rem 1rem;color:inherit;text-decoration:none}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.row{scroll-margin-top:4.5rem;display:grid;grid-template-columns:1fr auto;gap:0 .75rem;padding:.45rem 1rem;color:inherit;text-decoration:none}
 li+li>.row{border-top:1px solid var(--border)}
 .row .what{color:var(--link);font-size:var(--fs-sm);font-weight:600}
 .row .threat{color:var(--text-2);font-size:var(--fs-sm);font-weight:600;white-space:nowrap}
@@ -148,7 +149,7 @@ const knobs={
 const state={colour:'edge',list:'all',width:innerWidth<700?'phone':'desktop',theme:''}
 const open=new Set([0])
 const $=id=>document.getElementById(id)
-const row=(m,r)=>`<li><a class="row" href="#cards" aria-label="${m.what}, mirror of ${r.name}, threat ${m.threat}"><span class="what">${m.what}</span><span class="threat">Threat ${m.threat}</span><span class="with">${m.with}</span></a></li>`
+const row=(m,r)=>`<li><a class="row" href="#cards"><span class="what">${m.what}</span><span class="threat">Threat ${m.threat}</span><span class="with">${m.with}</span></a></li>`
 const main=(r,extra='')=>`<div class="main"><div class="top"><p class="biome" style="--biome:${biomes[r.biome]}">${r.biome} · ${r.kind}</p>${r.done?`<span class="tag done">Completed ×${r.done}</span>`:''}</div><p><a class="name" href="#cards">${r.name}</a></p>${extra}<p class="comps">${r.with}</p><div class="foot"><p class="facts"><b>Threat ${r.threat}</b> · ${r.src}</p>${r.tag||''}</div></div>`
 function group(r,i){
  let list=r.mirrors, matched=false
@@ -156,7 +157,7 @@ function group(r,i){
  if(!list.length)return`<li class="card">${main(r)}</li>`
  const total=r.mirrors.length, isOpen=open.has(i)
  const count=matched?`${list.length} of ${total} mirrors match${list.length===1?'es':''}`:`${total} ${total===1?'mirror':'mirrors'}`
- const button=`<button class="more" data-i="${i}" aria-expanded="${isOpen}"><span>${count}${isOpen?` <span class="of">${matched?"·":"of"} ${r.name}</span>`:''}</span><span class="chev" aria-hidden="true">▾</span></button>`
+ const button=`<button class="more" data-i="${i}" aria-expanded="${isOpen}"><span>${count}${isOpen?` <span class="of">${matched?"·":"of"} ${r.name}</span>`:`<span class="vh"> of ${r.name}</span>`}</span><span class="chev" aria-hidden="true">▾</span></button>`
  return`<li class="card">${main(r)}<div class="mirrors">${button}${isOpen?`<ul aria-label="Mirrors of ${r.name}">${list.map(m=>row(m,r)).join('')}</ul>`:''}</div></li>`}
 function draw(){
  $('knobs').innerHTML=Object.entries(knobs).map(([k,[t,o]])=>`<div class="knob"><span>${t}</span><div role="group" aria-label="${t}">${o.map(([v,l])=>`<button data-k="${k}" data-v="${v}" aria-pressed="${state[k]===v}">${l}</button>`).join('')}</div></div>`).join('')
@@ -164,8 +165,8 @@ function draw(){
  for(const d of ['device','device2']){$(d).dataset.width=state.width;$(d).dataset.theme=state.theme}
  if(state.list==='player'){
   const [a,,c]=realms, m=a.mirrors.at(-1)
-  $('note').textContent='Mira wove this mirror, but never the original. It gets its own card.'
-  $('cards').innerHTML=[{...a,with:m.with,threat:m.threat,done:0,src:'Woven by Mira',tag:'<span class="tag mirror">Mirror</span>',x:`<p class="facts"><b>${m.what}</b></p>`},{...c,src:'Woven by Mira'}].map(r=>`<li class="card">${main(r,r.x)}</li>`).join('')
+  $('note').textContent='Mira wove this mirror, but never the original. It gets its own card, and names its monsters only if she holds the map.'
+  $('cards').innerHTML=[{...a,with:m.with,threat:m.threat,done:0,src:'Woven by Mira',tag:'<span class="tag mirror">Mirror</span>',x:`<p class="facts"><b>${m.what.split(" · ")[0]}</b></p>`},{...c,src:'Woven by Mira'}].map(r=>`<li class="card">${main(r,r.x)}</li>`).join('')
   $('pager').textContent='1–2 of 2 realms'
  }else{
   $('note').textContent=state.list==='search'?'Only mirrors use Emberwire Thread, so their original’s group opens by itself.':''
