@@ -1,10 +1,10 @@
-import { useState } from 'react'
 import { Link } from 'react-router'
 import { errorMessage } from '../api/client'
-import { type HandOutResult, rosterPageSize, useCompleteRun, useCompletions, useHandOutMap, useMapDetails, useRealmRoster } from '../api/queries'
-import type { AttunedNeedle, Realm, RealmObjective, RealmSummary, RosterPlayer, RunCompletion } from '../api/types'
+import { type HandOutResult, rosterPageSize, useCompletions, useMapDetails, useRealmRoster } from '../api/queries'
+import type { AttunedNeedle, RealmObjective, RealmSummary, RosterPlayer, RunCompletion } from '../api/types'
 import { boonLabel } from '../api/types'
 import { Pager } from '../components/Pager'
+import type { CompletionDraft } from './completionDraft'
 
 const skipReasons: Record<string, string> = {
   'already-held': 'already holds it',
@@ -18,24 +18,12 @@ const isDone = (p: RosterPlayer) => p.completions > 0 && p.holdsMap
 /**
  * GM: records that a party completed an objective, or just hands out the map (ADR 0011). Repeatable: a realm can be
  * visited again, so any party can complete it as often as the GM runs it. Rituals never grant maps, so this (or an
- * assign on the Components page) is how a map reaches a player.
+ * assign on the Components page) is how a map reaches a player. What's filled in lives in the draft (useCompletionDraft).
  */
-export function CompleteRealmCard({ realm }: { realm: Realm }) {
-  const { summary, document } = realm
+export function CompleteRealmCard({ summary, objective, draft }: { summary: RealmSummary; objective: RealmObjective; draft: CompletionDraft }) {
+  const { search, setSearch, all, setAll, page, setPage, picked, setPicked, giveMap, setGiveMap, keeper, setKeeper, submittedNames, setSubmittedNames, complete, handOut, busy } = draft
   const map = useMapDetails(summary.mapComponentId)
-  const complete = useCompleteRun(summary.id)
-  const handOut = useHandOutMap(summary.mapComponentId)
-  const objectives = [...(summary.pinnedObjective ? [summary.pinnedObjective] : []), ...(document.objectives ?? []).filter((o) => o.key !== summary.pinnedObjective?.key)]
-  const [objectiveKey, setObjectiveKey] = useState('')
-  const [search, setSearch] = useState('')
-  const [all, setAll] = useState(false)
-  const [page, setPage] = useState(1)
   const roster = useRealmRoster(summary.id, { search: search.trim(), all, page })
-  const [picked, setPicked] = useState<Map<string, RosterPlayer> | undefined>()
-  const [giveMap, setGiveMap] = useState(true)
-  const [keeper, setKeeper] = useState('')
-  // Names of the players just submitted, for the result banners (the selection resets afterwards).
-  const [submittedNames, setSubmittedNames] = useState(new Map<string, string>())
 
   // The weaver starts selected, unless they've already completed it and hold the map.
   const weaver = roster.data?.weaver ?? undefined
@@ -47,8 +35,6 @@ export function CompleteRealmCard({ realm }: { realm: Realm }) {
   const withoutMap = chosen.filter((p) => !p.holdsMap)
   const unique = map.data?.map.map?.flags?.unique ?? false
   const keeperId = chosen.some((p) => p.id === keeper) ? keeper : (chosen[0]?.id ?? '')
-  const chosenObjective = objectiveKey || objectives[0]?.key || ''
-  const busy = complete.isPending || handOut.isPending
 
   const toggle = (players: RosterPlayer[], on: boolean) => {
     const next = new Map(selected)
@@ -67,7 +53,7 @@ export function CompleteRealmCard({ realm }: { realm: Realm }) {
     handOut.reset()
     complete.mutate(
       {
-        objectiveKey: chosenObjective,
+        objectiveKey: objective.key,
         playerIds: chosen.map((p) => p.id),
         // Leaving recipients out hands the map to everyone selected who doesn't hold it yet.
         mapRecipientIds: !giveMap ? [] : unique ? [keeperId] : null,
@@ -95,24 +81,12 @@ export function CompleteRealmCard({ realm }: { realm: Realm }) {
     <section className="complete-realm" aria-label="Completion">
       <form
         className="form complete-realm__form"
-        aria-label="Complete an objective"
+        aria-label={`Complete ${objective.title}`}
         onSubmit={(e) => {
           e.preventDefault()
           submit()
         }}
       >
-        <label className="field__label">
-          <span>Objective</span>
-          <select value={chosenObjective} onChange={(e) => setObjectiveKey(e.target.value)}>
-            {objectives.map((o) => (
-              <option key={o.key} value={o.key}>
-                {objectiveOption(o, summary)}
-                {o.key === summary.pinnedObjective?.key ? ' (GM pin)' : ''}
-              </option>
-            ))}
-          </select>
-        </label>
-
         <fieldset className="roster">
           <legend>Players</legend>
           <div className="roster__filters">
@@ -212,7 +186,7 @@ export function CompleteRealmCard({ realm }: { realm: Realm }) {
           </label>
         )}
         <div className="actions">
-          <button type="submit" className="button--primary" disabled={busy || chosen.length === 0 || !chosenObjective}>
+          <button type="submit" className="button--primary" disabled={busy || chosen.length === 0}>
             Complete objective
           </button>
           <button
@@ -262,14 +236,6 @@ function StatusIcon({ ok, label }: { ok: boolean; label: string }) {
       </svg>
     </span>
   )
-}
-
-/** "E4 · Destroy the nest", with the area when the realm has several, so two objectives with one name can be told apart. */
-function objectiveOption(o: RealmObjective, summary: RealmSummary) {
-  if (!o.eventId) return `${o.title} (whole realm)`
-  const area = summary.areas.length > 1 ? summary.areas.find((a) => a.id === o.areaId) : undefined
-  const where = area ? ` (${area.kind === 'field' ? 'Field' : `Floor ${area.floorNumber}`})` : ''
-  return `${o.eventId} · ${o.title}${where}`
 }
 
 function CompletedBanner({ result, names }: { result: RunCompletion; names: Map<string, string> }) {

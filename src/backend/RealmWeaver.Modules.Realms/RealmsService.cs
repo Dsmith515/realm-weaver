@@ -289,14 +289,31 @@ internal sealed class RealmsService(RealmsDbContext db, TimeProvider clock) : IR
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 
+        // Counted in the database: the objective is jsonb, and loading a long history to count it is what #101 undid. Two
+        // mirrors can share a variant, so they're told apart by their components too, as in FindWovenAsync.
+        var objectiveCounts = await db.Database.SqlQuery<ObjectiveCount>(
+            $"""
+            SELECT c.objective ->> 'key' AS key, count(*)::int AS count
+            FROM realms.realms shown
+            JOIN realms.realms r ON r.map_component_id = shown.map_component_id AND r.encounter_variant = shown.encounter_variant
+                AND (shown.encounter_variant = 0
+                    OR (r.needle_id, r.thread_id, r.coating_id) IS NOT DISTINCT FROM (shown.needle_id, shown.thread_id, shown.coating_id))
+            JOIN realms.completions c ON c.realm_id = r.id
+            WHERE shown.id = {realmId}
+            GROUP BY c.objective ->> 'key'
+            """).ToListAsync(cancellationToken);
+
         return new RealmCompletionsDto(
             [.. entities.Select(c => ToDto(c, c.Id == first?.Id))],
             [.. players.Select(p => new CompleterDto(p.PlayerId, p.Name, p.Completions, p.FirstCompletedAt, firstParty.Contains(p.PlayerId)))],
             playerCount,
             page,
             pageSize,
-            total);
+            total,
+            objectiveCounts.ToDictionary(o => o.Key, o => o.Count));
     }
+
+    private sealed record ObjectiveCount(string Key, int Count);
 
     public async Task<IReadOnlyDictionary<Guid, int>> CountCompletionsByPlayerAsync(Guid mapComponentId, CancellationToken cancellationToken = default) =>
         await db.Completers.AsNoTracking()

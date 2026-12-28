@@ -216,6 +216,15 @@ describe('SvgViewer', () => {
     expect(view()).toEqual(dragged)
   })
 
+  it('fits the whole map for a target with no id', () => {
+    const { rerender } = render(<SvgViewer svg="<svg></svg>" />)
+    zoomIn()
+    zoomIn()
+    dragBy(-50, -50)
+    rerender(<SvgViewer svg="<svg></svg>" target={{}} />)
+    expect(view()).toEqual({ x: 0, y: 8, scale: 0.5 })
+  })
+
   it('keeps the GM’s zoom while another area is drawn for the first time, and fits it if they hadn’t zoomed', () => {
     const { rerender } = render(<SvgViewer svg="<svg></svg>" />)
     rerender(<SvgViewer svg={undefined} status="Drawing the map…" />)

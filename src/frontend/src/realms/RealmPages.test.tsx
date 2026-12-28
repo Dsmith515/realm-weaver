@@ -144,6 +144,8 @@ function rosterOf(rows: typeof weaverRow[], weaver: typeof weaverRow | null = we
   }
 }
 
+const noCompletions = { completions: [], players: [], playerCount: 0, page: 1, pageSize: 10, totalCount: 0, objectiveCounts: {} }
+
 function routes() {
   return {
     'GET /api/realms/:id/roster': rosterOf([weaverRow]),
@@ -151,10 +153,31 @@ function routes() {
     'GET /api/players': [player],
     'GET /api/realms': { items: [summary, mirror], page: 1, pageSize: 25, totalCount: 2, mapFlags: {}, heldMapIds: [] },
     'GET /api/realms/:id': realm,
-    'GET /api/realms/:id/completions': { completions: [], players: [], playerCount: 0, page: 1, pageSize: 10, totalCount: 0 },
+    'GET /api/realms/:id/completions': noCompletions,
     'GET /api/maps/:id/details': mapDetails,
     'GET /api/realms/:id/export': svgFor,
   }
+}
+
+const phone = () =>
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.startsWith('(max-width'), addEventListener: () => {}, removeEventListener: () => {} }))
+
+/** Opens Objectives or Key from the toolbar: the panel beside the map, or on a phone the sheet over it. */
+async function openPanel(user: ReturnType<typeof userEvent.setup>, name: 'Objectives' | 'Key') {
+  await user.click(await screen.findByRole('button', { name: name === 'Key' ? 'Key' : /^Objectives \(\d+\)$/ }))
+  return screen.findByRole(window.matchMedia?.('(max-width: 860px)').matches ? 'dialog' : 'complementary', { name: new RegExp(`^${name}`) })
+}
+
+/** Opens an objective's form. */
+async function openObjective(user: ReturnType<typeof userEvent.setup>, title: RegExp) {
+  const panel = await openPanel(user, 'Objectives')
+  await user.click(within(panel).getByRole('button', { name: title }))
+  return within(panel).findByRole('region', { name: 'Completion' })
+}
+
+const openExport = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(await screen.findByRole('button', { name: 'Export' }))
+  return screen.findByRole('dialog', { name: 'Export' })
 }
 
 describe('Realm pages', () => {
@@ -264,11 +287,20 @@ describe('Realm pages', () => {
       expect(within(cardOf('Forest field + dungeon')).queryByRole('link', { name: /Original realm/ })).not.toBeInTheDocument()
     })
 
-    it('moves the date to the realm page, next to who opened it', async () => {
-      fakeApi({ ...routes(), 'GET /api/realms/:id': { ...realm, summary: { ...realm.summary, weaverName: 'Wanderer' } } })
-      renderApp('/realms/realm-1')
+    it('heads the realm page with only its name, components and warnings, and has the rest in Map details', async () => {
+      fakeApi({ ...routes(), 'GET /api/realms/:id': { ...realm, summary: { ...mirror, weaverName: 'Wanderer' } } })
+      const user = userEvent.setup()
+      renderApp('/realms/realm-2')
 
-      expect(await screen.findByText(new RegExp(`^Woven by Wanderer · ${new Date(summary.createdAt).toLocaleString().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`))).toBeInTheDocument()
+      // Without the trailing "Map" (DESIGN.md).
+      expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(/^Beginner's Mossgreen Beastward Wax Forest Field and DungeonMirror$/)
+      expect(screen.getByText("Beginner's Needle · Wheatgold Thread · Beastward Wax")).toBeInTheDocument()
+      expect(screen.getByText('Mismatched components: danger +1.')).toBeInTheDocument()
+      expect(screen.queryByText(/Woven by|Seed|generator/)).not.toBeInTheDocument()
+
+      await user.click(screen.getByRole('button', { name: 'Map details' }))
+      const facts = await screen.findByRole('region', { name: 'This realm' })
+      expect(within(facts).getByText('Opened').nextElementSibling).toHaveTextContent(`Woven by Wanderer, ${new Date(summary.createdAt).toLocaleString()}`)
     })
 
     it('lists an original realm’s mirrors by the components swapped in', async () => {
@@ -416,8 +448,8 @@ describe('Realm pages', () => {
     const user = userEvent.setup()
     renderApp('/realms/realm-1')
 
-    const placements = await screen.findByRole('complementary', { name: 'Placements' })
-    const buttons = await within(within(placements).getAllByRole('list')[0]).findAllByRole('button')
+    const key = await openPanel(user, 'Key')
+    const buttons = within(within(key).getByRole('list', { name: 'Field' })).getAllByRole('button')
     expect(buttons[0]).toHaveAccessibleName('Spawn point C12')
 
     const svg = await screen.findByTestId('realm-svg')
@@ -426,22 +458,28 @@ describe('Realm pages', () => {
     expect(svg.querySelector('[data-feature-id="S"]')).toHaveClass('rw-highlight')
   })
 
-  it('highlights a placement on the map when it is clicked', async () => {
+  it('goes to an event or feature chosen in the Key, and marks its row', async () => {
     fakeApi(routes())
     const user = userEvent.setup()
     renderApp('/realms/realm-1')
 
     const svg = await screen.findByTestId('realm-svg')
     await waitFor(() => expect(svg.querySelector('[data-event-id="E1"]')).not.toBeNull())
-    const placements = screen.getByRole('complementary', { name: 'Placements' })
-    await user.click(within(placements).getByRole('button', { name: /E1 Wolf den/ }))
+    const key = await openPanel(user, 'Key')
+    const den = within(key).getByRole('button', { name: /E1 Wolf den/ })
+    await user.click(den)
 
     expect(svg.querySelector('[data-event-id="E1"]')).toHaveClass('rw-highlight')
-    expect(within(placements).getByText('3× Grey wolf')).toBeInTheDocument()
+    expect(den).toHaveAttribute('aria-current', 'true')
+    expect(den).toHaveFocus() // beside the map, the list stays where it is
+    expect(screen.queryByRole('button', { name: /^Back to/ })).not.toBeInTheDocument()
+    expect(screen.getByText('Showing E1 Wolf den, Field, on the map.')).toHaveAttribute('role', 'status')
+    expect(within(key).getByText('3× Grey wolf')).toBeInTheDocument()
 
-    await user.click(within(placements).getByRole('button', { name: 'Trap T1 · F6' }))
+    await user.click(within(key).getByRole('button', { name: 'Trap T1 · F6' }))
     expect(svg.querySelector('[data-feature-id="T1"]')).toHaveClass('rw-highlight')
     expect(svg.querySelector('[data-event-id="E1"]')).not.toHaveClass('rw-highlight')
+    expect(den).not.toHaveAttribute('aria-current')
   })
 
   it('shows a settlement’s population and its structures by kind, and shows them on the map only when asked', async () => {
@@ -461,7 +499,8 @@ describe('Realm pages', () => {
     const user = userEvent.setup()
     renderApp('/realms/realm-1')
 
-    expect(await screen.findByText('Bustling · 3× Grey wolf')).toBeInTheDocument()
+    await openPanel(user, 'Key')
+    expect(screen.getByText('Bustling · 3× Grey wolf')).toBeInTheDocument()
     const structures = screen.getByRole('list', { name: 'Structures in E1' })
     expect(within(structures).getByText('Hut cluster ×2: B1 B2:C3, B3 B6:C7')).toBeInTheDocument()
     expect(within(structures).getByText('Training pit (ruined): B2 E2:G4')).toBeInTheDocument()
@@ -471,17 +510,26 @@ describe('Realm pages', () => {
     expect(api.callsTo('GET', '/api/realms/realm-1/export').at(-1)!.query.get('structures')).toBeNull()
     await user.click(screen.getByRole('switch', { name: 'Show structures' }))
     await waitFor(() => expect(api.callsTo('GET', '/api/realms/realm-1/export').at(-1)!.query.get('structures')).toBe('show'))
+    const menu = await openExport(user)
     expect(screen.getByRole('link', { name: 'Download SVG' })).toHaveAttribute('href', '/api/realms/realm-1/export?format=svg&area=field&structures=show')
     expect(screen.getByRole('link', { name: 'Placement sheet (Markdown)' })).toHaveAttribute('href', '/api/realms/realm-1/export?format=md&structures=show')
     expect(screen.getByRole('link', { name: 'JSON' })).toHaveAttribute('href', '/api/realms/realm-1/export?format=json&structures=show')
+
+    // One setting, shown in both places.
+    const include = within(menu).getByRole('switch', { name: 'Include structures' })
+    expect(include).toBeChecked()
+    await user.click(include)
+    expect(screen.getByRole('switch', { name: 'Show structures' })).not.toBeChecked()
+    expect(screen.getByRole('link', { name: 'JSON' })).toHaveAttribute('href', '/api/realms/realm-1/export?format=json')
   })
 
   it('has no structures switch on a realm without structures', async () => {
     fakeApi(routes())
+    const user = userEvent.setup()
     renderApp('/realms/realm-1')
 
-    await screen.findByRole('link', { name: 'Download SVG' })
-    expect(screen.queryByRole('switch', { name: 'Show structures' })).not.toBeInTheDocument()
+    await openExport(user)
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument()
   })
 
   it('switches floors and offers exports for the shown area', async () => {
@@ -489,14 +537,72 @@ describe('Realm pages', () => {
     const user = userEvent.setup()
     renderApp('/realms/realm-1')
 
-    await user.click(await screen.findByRole('tab', { name: 'Floor 1' }))
+    const key = await openPanel(user, 'Key')
+    await user.click(screen.getByRole('tab', { name: 'Floor 1' }))
 
     expect(screen.getByRole('tab', { name: 'Floor 1' })).toHaveAttribute('aria-selected', 'true')
-    const placements = screen.getByRole('complementary', { name: 'Placements' })
-    expect(await within(placements).findByRole('button', { name: /E2 Guard post/ })).toBeInTheDocument()
+    expect(within(within(key).getByRole('list', { name: 'Floor 1' })).getByRole('button', { name: /E2 Guard post/ })).toBeInTheDocument()
     await waitFor(() => expect(api.callsTo('GET', '/api/realms/realm-1/export').at(-1)!.query.get('area')).toBe('floor-1'))
-    expect(screen.getByRole('link', { name: 'Download SVG' })).toHaveAttribute('href', '/api/realms/realm-1/export?format=svg&area=floor-1')
-    expect(screen.getByRole('link', { name: 'JSON' })).toHaveAttribute('href', '/api/realms/realm-1/export?format=json')
+    const menu = await openExport(user)
+    expect(within(within(menu).getByRole('group', { name: 'This area (Floor 1)' })).getByRole('link', { name: 'Download SVG' })).toHaveAttribute('href', '/api/realms/realm-1/export?format=svg&area=floor-1')
+    const whole = within(menu).getByRole('group', { name: 'Whole realm' })
+    expect(within(whole).getByRole('link', { name: 'All maps (zip)' })).toHaveAttribute('href', '/api/realms/realm-1/export?format=zip')
+    expect(within(whole).getByRole('link', { name: 'JSON' })).toHaveAttribute('href', '/api/realms/realm-1/export?format=json')
+  })
+
+  it('moves between the area tabs with the arrow keys, as one tab stop for the map', async () => {
+    fakeApi(routes())
+    const user = userEvent.setup()
+    renderApp('/realms/realm-1')
+
+    const [field, floor] = await screen.findAllByRole('tab')
+    expect(screen.getByRole('tabpanel', { name: 'Field' })).toContainElement(screen.getByRole('group', { name: 'Map' }))
+    expect(field).toHaveAttribute('aria-controls', screen.getByRole('tabpanel').id)
+    expect([field, floor].map((t) => t.tabIndex)).toEqual([0, -1])
+
+    field.focus()
+    await user.keyboard('{ArrowRight}')
+    expect(floor).toHaveFocus()
+    expect(floor).toHaveAttribute('aria-selected', 'true')
+    expect([field, floor].map((t) => t.tabIndex)).toEqual([-1, 0])
+    expect(screen.getByRole('tabpanel', { name: 'Floor 1' })).toBeInTheDocument()
+    await user.keyboard('{ArrowRight}') // round to the first
+    expect(field).toHaveFocus()
+    await user.keyboard('{End}')
+    expect(floor).toHaveFocus()
+  })
+
+  it('has no tabs or zip for a realm with one area', async () => {
+    fakeApi({ ...routes(), 'GET /api/realms/:id': { ...realm, summary: { ...summary, areas: [summary.areas[0]] }, document: { ...realm.document, areas: [realm.document.areas[0]] } } })
+    const user = userEvent.setup()
+    renderApp('/realms/realm-1')
+
+    const menu = await openExport(user)
+    expect(within(menu).queryByRole('link', { name: /All maps/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Map' })).toBeInTheDocument()
+  })
+
+  it('keeps the focus in the Export menu until Escape gives it back to the button', async () => {
+    fakeApi(routes())
+    const user = userEvent.setup()
+    renderApp('/realms/realm-1')
+
+    const menu = await openExport(user)
+    const button = screen.getByRole('button', { name: 'Export' })
+    expect(within(menu).getByRole('link', { name: 'Download SVG' })).toHaveFocus()
+    await user.tab({ shift: true })
+    expect(within(menu).getByRole('link', { name: 'JSON' })).toHaveFocus()
+    await user.tab()
+    expect(within(menu).getByRole('link', { name: 'Download SVG' })).toHaveFocus()
+
+    await user.keyboard('{Escape}')
+    expect(menu).not.toBeInTheDocument()
+    expect(button).toHaveFocus()
+
+    await openExport(user)
+    await user.click(screen.getByRole('heading', { level: 1 }))
+    expect(screen.queryByRole('dialog', { name: 'Export' })).not.toBeInTheDocument()
   })
 
   it('shows the image prompt in a window that copies and downloads it', async () => {
@@ -512,7 +618,7 @@ describe('Realm pages', () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     renderApp('/realms/realm-1')
 
-    await user.click(await screen.findByRole('button', { name: 'Image prompt' }))
+    await user.click(within(await openExport(user)).getByRole('button', { name: 'Image prompt' }))
 
     const dialog = await screen.findByRole('dialog', { name: 'Image prompt' })
     expect(await within(dialog).findByText('Top-down battle map of field.')).toBeInTheDocument()
@@ -526,6 +632,7 @@ describe('Realm pages', () => {
     expect(writeText).toHaveBeenCalledWith('Top-down battle map of field.')
     expect(within(dialog).getByRole('status')).toHaveTextContent('Copied to the clipboard.')
 
+    expect(screen.queryByRole('dialog', { name: 'Export' })).not.toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog', { name: 'Image prompt' })).not.toBeInTheDocument()
   })
@@ -543,7 +650,7 @@ describe('Realm pages', () => {
     })
     renderApp('/realms/realm-1')
 
-    await user.click(await screen.findByRole('button', { name: 'Image prompt' }))
+    await user.click(within(await openExport(user)).getByRole('button', { name: 'Image prompt' }))
     const dialog = await screen.findByRole('dialog', { name: 'Image prompt' })
     await within(dialog).findByText('A prompt.')
     await user.click(within(dialog).getByRole('button', { name: 'Copy to clipboard' }))
@@ -551,37 +658,41 @@ describe('Realm pages', () => {
     expect(within(dialog).getByRole('status')).toHaveTextContent("Couldn't copy")
   })
 
-  it('lists the objectives and shows an objective’s event on its floor', async () => {
-    const api = fakeApi(routes())
+  it('opens an objective in place, with the map beside it following along', async () => {
+    const api = fakeApi({ ...routes(), 'GET /api/realms/:id/completions': { ...noCompletions, objectiveCounts: { 'realm/clear-the-realm': 2 } } })
     const user = userEvent.setup()
     renderApp('/realms/realm-1')
 
-    const objectives = await screen.findByRole('region', { name: 'Objectives' })
-    expect(within(objectives).getByRole('button', { name: /Clear the realm Whole realm/ })).toBeInTheDocument()
+    const panel = await openPanel(user, 'Objectives')
+    expect(await within(panel).findByRole('button', { name: /Clear the realm.* The whole realm Completed ×2$/ })).toBeInTheDocument()
+    const post = within(panel).getByRole('button', { name: /^E2 Take the post.* Guard post, Floor 1 · B2:C3 No completions yet$/ })
+    await user.click(post)
 
-    await user.click(within(objectives).getByRole('button', { name: /Take the post E2 Guard post · B2:C3/ }))
-
+    expect(post).toHaveAttribute('aria-expanded', 'true')
+    expect(post).toHaveFocus()
+    expect(within(panel).getByRole('form', { name: 'Complete Take the post' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Floor 1' })).toHaveAttribute('aria-selected', 'true')
     await waitFor(() => expect(api.callsTo('GET', '/api/realms/realm-1/export').at(-1)!.query.get('area')).toBe('floor-1'))
-    const svg = await screen.findByTestId('realm-svg')
+    const svg = screen.getByTestId('realm-svg')
     await waitFor(() => expect(svg.querySelector('[data-event-id="E2"]')).toHaveClass('rw-highlight'))
-    expect(within(objectives).getByRole('button', { name: /^Take the post/ })).toHaveAttribute('aria-pressed', 'true')
+
+    // One about the whole realm shows the area's whole map, with nothing highlighted.
+    await user.click(within(panel).getByRole('button', { name: /^Clear the realm/ }))
+    expect(within(panel).queryByRole('form', { name: 'Complete Take the post' })).not.toBeInTheDocument()
+    expect(within(panel).getByRole('button', { name: 'Show the whole map' })).toBeInTheDocument()
+    expect(svg.querySelector('.rw-highlight')).toBeNull()
+    expect(screen.getByText('Showing the whole map, Floor 1.')).toHaveAttribute('role', 'status')
   })
 
-  it('shows and hides the objective list’s help without folding the list', async () => {
+  it('shows and hides the objectives’ help', async () => {
     fakeApi(routes())
     const user = userEvent.setup()
     renderApp('/realms/realm-1')
 
-    const objectives = await screen.findByRole('region', { name: 'Objectives' })
-    await user.click(within(objectives).getByText('Objectives', { exact: true }))
-
-    const help = within(objectives).getByRole('button', { name: 'Help: Objective list' })
-    const text = within(objectives).getByText('Any of these can be completed, by any party, as often as the realm is run.')
-    const list = help.closest('details')!
-
+    const panel = await openPanel(user, 'Objectives')
+    const help = within(panel).getByRole('button', { name: 'Help: Objectives' })
+    const text = within(panel).getByText(/^Any of these can be completed, by any party, as often as the realm is run\./)
     expect(help).toHaveAttribute('title', text.textContent)
-    expect(help).toHaveAttribute('aria-expanded', 'false')
     expect(help).toHaveAttribute('aria-controls', text.id)
     expect(text).not.toBeVisible()
 
@@ -589,16 +700,13 @@ describe('Realm pages', () => {
     expect(help).toHaveAttribute('aria-expanded', 'true')
     expect(help).not.toHaveAttribute('title')
     expect(text).toBeVisible()
-    expect(list).toHaveAttribute('open')
 
     await user.click(help)
     expect(help).toHaveAttribute('aria-expanded', 'false')
-    expect(help).toHaveAttribute('title', text.textContent)
     expect(text).not.toBeVisible()
-    expect(list).toHaveAttribute('open')
   })
 
-  it('tags the events that carry an objective in Placements, matching the area as well as the event', async () => {
+  it('tags the events that carry an objective in the Key, matching the area as well as the event', async () => {
     // The fixture's "Take the post" is on Floor 1's E2. A decoy with the field's event id (E1) but Floor 1's area
     // checks that an objective only tags the event in its own area.
     const decoy = { id: 'O3', key: 'floor-1/E1/decoy', templateId: 't', title: 'Somewhere else', description: '', scope: 'event' as const, areaId: 'floor-1', eventId: 'E1' }
@@ -608,12 +716,12 @@ describe('Realm pages', () => {
     renderApp('/realms/realm-1')
 
     // The field (the first area): its E1 carries no objective, and the decoy doesn't count here.
-    const placements = await screen.findByRole('complementary', { name: 'Placements' })
-    expect(await within(placements).findByRole('button', { name: /^E1 / })).not.toHaveTextContent('Objective')
+    const key = await openPanel(user, 'Key')
+    expect(within(within(key).getByRole('list', { name: 'Field' })).getByRole('button', { name: /^E1 / })).not.toHaveTextContent('Objective')
 
     // Floor 1: E2 carries "Take the post", named in the tag's tooltip.
     await user.click(screen.getByRole('tab', { name: 'Floor 1' }))
-    const e2 = await within(placements).findByRole('button', { name: /^E2 / })
+    const e2 = within(within(key).getByRole('list', { name: 'Floor 1' })).getByRole('button', { name: /^E2 / })
     expect(within(e2).getByText('Objective')).toHaveAttribute('title', 'Objective: Take the post')
   })
 
@@ -628,32 +736,34 @@ describe('Realm pages', () => {
     const user = userEvent.setup()
     renderApp('/realms/realm-1')
 
-    const objectives = await screen.findByRole('region', { name: 'Objectives' })
+    const objectives = await openPanel(user, 'Objectives')
     await user.click(within(objectives).getByRole('button', { name: 'Pin an objective (GM)…' }))
     const chooser = await within(objectives).findByRole('form', { name: 'Pin an objective' })
     await user.selectOptions(within(chooser).getByLabelText('Objective to pin'), 'field/E1/slay-the-beast')
     await user.click(within(chooser).getByRole('button', { name: 'Pin' }))
 
     expect(api.callsTo('PUT', '/api/realms/realm-1/pinned-objective')[0].body).toEqual({ key: 'field/E1/slay-the-beast' })
+    // The pin comes first, tagged, here and in the Key.
     expect(await within(objectives).findByText('GM pin')).toBeInTheDocument()
-    expect(within(objectives).getByRole('button', { name: /^Slay or drive off the beast/ })).toBeInTheDocument()
-
-    // The pinned objective tags its event in Placements, like a rolled one.
-    const placements = screen.getByRole('complementary', { name: 'Placements' })
-    const e1 = within(placements).getByRole('button', { name: /^E1 / })
+    const first = (panel: HTMLElement) => within(within(panel).getByRole('list', { name: 'Objectives' })).getAllByRole('button')[0]
+    expect(first(objectives)).toHaveAccessibleName(/^E1 Slay or drive off the beast GM pin/)
+    const key = await openPanel(user, 'Key')
+    expect(first(key)).toHaveAccessibleName(/^E1 Slay or drive off the beast GM pin/)
+    // It tags its event too, like a rolled one.
+    const e1 = within(within(key).getByRole('list', { name: 'Field' })).getByRole('button', { name: /^E1 / })
     expect(within(e1).getByText('Objective')).toHaveAttribute('title', 'Objective: Slay or drive off the beast')
 
-    await user.click(within(objectives).getByRole('button', { name: 'Unpin' }))
-    await waitFor(() => expect(within(objectives).queryByText('GM pin')).not.toBeInTheDocument())
+    await user.click(within(await openPanel(user, 'Objectives')).getByRole('button', { name: 'Unpin' }))
+    await waitFor(() => expect(screen.queryByText('GM pin')).not.toBeInTheDocument())
     expect(api.callsTo('DELETE', '/api/realms/realm-1/pinned-objective')).toHaveLength(1)
-    expect(within(placements).getByRole('button', { name: /^E1 / })).not.toHaveTextContent('Objective')
   })
 
   it('notes that a mirror’s objectives may differ and explains realms without objectives', async () => {
     fakeApi({ ...routes(), 'GET /api/realms/:id': { ...realm, summary: mirror, document: { ...realm.document, objectives: [] } } })
+    const user = userEvent.setup()
     renderApp('/realms/realm-2')
 
-    const objectives = await screen.findByRole('region', { name: 'Objectives' })
+    const objectives = await openPanel(user, 'Objectives')
     expect(within(objectives).getByText(/This is a mirror/)).toBeInTheDocument()
     expect(within(objectives).getByText(/woven before objectives existed/)).toBeInTheDocument()
   })
@@ -683,12 +793,13 @@ describe('Realm pages', () => {
       page: 1,
       pageSize: 10,
       totalCount: 1,
+      objectiveCounts: { [objective.key]: 1 },
     }
     let completed = false
     const api = fakeApi({
       ...routes(),
       'GET /api/realms/:id/roster': rosterOf([friend, weaverRow]),
-      'GET /api/realms/:id/completions': () => (completed ? history : { completions: [], players: [], playerCount: 0, page: 1, pageSize: 10, totalCount: 0 }),
+      'GET /api/realms/:id/completions': () => (completed ? history : noCompletions),
       'POST /api/realms/:id/completion': () => {
         completed = true
         return {
@@ -707,8 +818,9 @@ describe('Realm pages', () => {
     const user = userEvent.setup()
     renderApp('/realms/realm-1')
 
-    const card = await screen.findByRole('region', { name: 'Completion' })
-    const objectives = screen.getByRole('region', { name: 'Objectives' })
+    // Objectives are rows named with their event, so two with the same title can be told apart.
+    const card = await openObjective(user, /^Clear the realm/)
+    const objectives = screen.getByRole('complementary', { name: 'Objectives (2)' })
     expect(await within(objectives).findByText('No one has completed an objective here yet.')).not.toBeVisible() // Player completion starts folded
     // The weaver is ticked by default; the table shows who has completed it and who holds the map.
     const table = within(card).getByRole('table', { name: 'Players' })
@@ -721,10 +833,6 @@ describe('Realm pages', () => {
     await user.click(await within(table).findByRole('checkbox', { name: 'Friend' }))
     expect(within(table).getByRole('checkbox', { name: /Wanderer/ })).toBeChecked()
     expect(within(card).getByText('2 selected, 2 without the map.')).toBeInTheDocument()
-    // Objectives are named with their event, so two with the same title can be told apart.
-    const select = within(card).getByRole('combobox', { name: 'Objective' })
-    expect(within(select).getByRole('option', { name: 'E2 · Take the post (Floor 1)' })).toBeInTheDocument()
-    await user.selectOptions(select, 'Clear the realm (whole realm)')
     await user.click(within(card).getByRole('button', { name: 'Complete objective' }))
 
     expect(api.callsTo('POST', '/api/realms/realm-1/completion')[0].body).toEqual({
@@ -763,7 +871,7 @@ describe('Realm pages', () => {
     const user = userEvent.setup()
     renderApp('/realms/realm-1')
 
-    const card = await screen.findByRole('region', { name: 'Completion' })
+    const card = await openObjective(user, /Take the post/)
     await within(card).findByRole('checkbox', { name: /Wanderer/ })
     await user.click(within(card).getByRole('switch', { name: 'When completing, hand the map to selected players who don’t have it yet' }))
     await user.click(within(card).getByRole('button', { name: 'Complete objective' }))
@@ -784,7 +892,7 @@ describe('Realm pages', () => {
     const user = userEvent.setup()
     renderApp('/realms/realm-1')
 
-    const card = await screen.findByRole('region', { name: 'Completion' })
+    const card = await openObjective(user, /Take the post/)
     const table = within(card).getByRole('table', { name: 'Players' })
     expect(await within(table).findByRole('checkbox', { name: 'Finisher' })).toBeInTheDocument()
     expect(within(table).getByText('2×')).toBeInTheDocument()
@@ -805,42 +913,105 @@ describe('Realm pages', () => {
     expect(api.callsTo('POST', '/api/realms/realm-1/completion')).toHaveLength(0)
   })
 
-  it('folds the placements away so the map can use the full width', async () => {
+  it('swaps Objectives and Key in one panel beside the map, and hides it', async () => {
     fakeApi(routes())
     const user = userEvent.setup()
     renderApp('/realms/realm-1')
 
-    const placements = await screen.findByRole('complementary', { name: 'Placements' })
-    await user.click(within(placements).getByRole('button', { name: 'Hide placements' }))
-    expect(screen.queryByRole('complementary', { name: 'Placements' })).not.toBeInTheDocument()
-    expect(document.querySelector('.realm')).toHaveClass('realm--wide')
+    // The map starts with the whole page.
+    const button = await screen.findByRole('button', { name: 'Objectives (2)' })
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
+    await user.click(button)
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    expect(document.querySelector('.realm')).toHaveClass('realm--with-panel')
 
-    await user.click(screen.getByRole('button', { name: 'Placements' }))
-    expect(screen.getByRole('complementary', { name: 'Placements' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Key' }))
+    expect(screen.getByRole('complementary')).toHaveAccessibleName('Key')
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+
+    await user.click(screen.getByRole('button', { name: 'Hide the panel' }))
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Key' })).toHaveFocus()
+
+    await user.click(button)
+    await user.click(button)
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
   })
 
-  it('opens the placements in a bottom sheet on a phone, and closes it to show the pick on the map', async () => {
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: query === '(max-width: 767px)',
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }))
-    try {
+  it('keeps a completion’s draft while the GM looks elsewhere', async () => {
+    const friend = { id: 'p2', name: 'Friend', completions: 0, holdsMap: false, isWeaver: false }
+    fakeApi({ ...routes(), 'GET /api/realms/:id/roster': rosterOf([friend, weaverRow]) })
+    const user = userEvent.setup()
+    renderApp('/realms/realm-1')
+
+    const card = await openObjective(user, /Take the post/)
+    await user.click(await within(card).findByRole('checkbox', { name: 'Friend' }))
+    await user.click(within(card).getByRole('switch', { name: /^When completing/ }))
+    await openPanel(user, 'Key')
+    await openPanel(user, 'Objectives')
+
+    const again = await screen.findByRole('region', { name: 'Completion' })
+    expect(await within(again).findByRole('checkbox', { name: 'Friend' })).toBeChecked()
+    expect(within(again).getByRole('switch', { name: /^When completing/ })).not.toBeChecked()
+  })
+
+  describe('on a phone', () => {
+    it('goes from the Key’s sheet to the map, and back to the same row', async () => {
+      phone()
       fakeApi(routes())
       const user = userEvent.setup()
       renderApp('/realms/realm-1')
 
-      await user.click(await screen.findByRole('button', { name: 'Placements' }))
-      expect(screen.queryByRole('complementary', { name: 'Placements' })).not.toBeInTheDocument()
-      const sheet = await screen.findByRole('dialog', { name: 'Placements' })
-      await user.click(within(sheet).getByRole('button', { name: /^E1 / }))
+      const sheet = await openPanel(user, 'Key')
+      expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
+      await user.click(within(sheet).getByRole('button', { name: 'Trap T1 · F6' }))
 
-      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Placements' })).not.toBeInTheDocument())
-      await user.click(screen.getByRole('button', { name: 'Placements' }))
-      expect(within(await screen.findByRole('dialog', { name: 'Placements' })).getByRole('button', { name: /^E1 / })).toHaveAttribute('aria-pressed', 'true')
-    } finally {
-      vi.unstubAllGlobals()
-    }
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      const back = screen.getByRole('button', { name: 'Back to Key T1 Trap' })
+      expect(back).toHaveFocus()
+      expect(screen.getByText('Showing T1 Trap, Field, on the map.')).toHaveAttribute('role', 'status')
+
+      await user.click(back)
+      expect(within(await screen.findByRole('dialog', { name: 'Key' })).getByRole('button', { name: 'Trap T1 · F6' })).toHaveFocus()
+      expect(screen.queryByRole('button', { name: /^Back to/ })).not.toBeInTheDocument()
+    })
+
+    it('keeps the whole completion draft through Show on map and back', async () => {
+      phone()
+      const friend = { id: 'p2', name: 'Friend', completions: 0, holdsMap: false, isWeaver: false }
+      const unique = component('map', 'Forest field + dungeon', { ...mapDetails.map, map: { ...mapDetails.map.map!, flags: { mapRequired: false, componentsMustMatch: false, unique: true } } })
+      const api = fakeApi({
+        ...routes(),
+        'GET /api/realms/:id/roster': rosterOf([friend, weaverRow]),
+        'GET /api/maps/:id/details': { ...mapDetails, map: unique },
+        'POST /api/realms/:id/completion': () => new Response(null, { status: 500 }),
+      })
+      const user = userEvent.setup()
+      renderApp('/realms/realm-1')
+
+      // Opening an objective stays in the sheet: the map is behind it.
+      const card = await openObjective(user, /Take the post/)
+      expect(screen.getByRole('tab', { name: 'Field', hidden: true })).toHaveAttribute('aria-selected', 'true')
+      await user.click(await within(card).findByRole('checkbox', { name: 'Friend' }))
+      await user.selectOptions(await within(card).findByRole('combobox', { name: /Who keeps it/ }), 'Friend')
+      await user.click(screen.getByRole('button', { name: 'Show on map' }))
+
+      expect(screen.getByRole('tab', { name: 'Floor 1' })).toHaveAttribute('aria-selected', 'true')
+      await user.click(screen.getByRole('button', { name: 'Back to Objectives E2 Guard post' }))
+
+      const sheet = await screen.findByRole('dialog', { name: 'Objectives (2)' })
+      expect(within(sheet).getByRole('button', { name: /^E2 Take the post/ })).toHaveFocus()
+      const again = within(sheet).getByRole('region', { name: 'Completion' })
+      expect(within(again).getByRole('checkbox', { name: 'Friend' })).toBeChecked()
+      expect(within(again).getByRole('checkbox', { name: /Wanderer/ })).toBeChecked()
+      expect(within(again).getByRole('combobox', { name: /Who keeps it/ })).toHaveDisplayValue('Friend')
+      await user.click(within(again).getByRole('button', { name: 'Complete objective' }))
+      expect(api.callsTo('POST', '/api/realms/realm-1/completion')[0].body).toEqual({
+        objectiveKey: 'floor-1/E2/take-the-post',
+        playerIds: [player.id, 'p2'],
+        mapRecipientIds: ['p2'],
+      })
+    })
   })
 
   describe('completion history', () => {
@@ -864,6 +1035,7 @@ describe('Realm pages', () => {
         page,
         pageSize,
         totalCount: all.length,
+        objectiveCounts: { k: all.length },
       }
     }
 
@@ -872,7 +1044,7 @@ describe('Realm pages', () => {
       const user = userEvent.setup()
       renderApp('/realms/realm-1')
 
-      await user.click(await screen.findByText('Player completion', { exact: false }))
+      await user.click(within(await openPanel(user, 'Objectives')).getByText('Player completion', { exact: false }))
       const players = await screen.findByRole('list', { name: 'Players who completed an objective' })
       expect(within(players).getByText('and 62 more')).toBeInTheDocument()
       expect(screen.getByText(/63 players, 12 completions/)).toBeInTheDocument()
@@ -883,7 +1055,7 @@ describe('Realm pages', () => {
       const user = userEvent.setup()
       renderApp('/realms/realm-1')
 
-      await user.click(await screen.findByText('Player completion', { exact: false }))
+      await user.click(within(await openPanel(user, 'Objectives')).getByText('Player completion', { exact: false }))
       const history = await screen.findByRole('list', { name: 'Completion history' })
       expect(within(history).getAllByRole('listitem').filter((li) => li.parentElement === history)).toHaveLength(10)
 
@@ -899,24 +1071,12 @@ describe('Realm pages', () => {
       const user = userEvent.setup()
       renderApp('/realms/realm-1')
 
-      await user.click(await screen.findByText('Player completion', { exact: false }))
+      await user.click(within(await openPanel(user, 'Objectives')).getByText('Player completion', { exact: false }))
       const history = await screen.findByRole('list', { name: 'Completion history' })
       expect(within(history).getByRole('link', { name: 'On a mirror ↗' })).toHaveAttribute('href', '/realms/realm-2')
       const needle = within(history).getAllByText(/Scout Needle/)[0]
       expect(needle).toHaveAttribute('title', 'Attuned needle: Scout Needle (Keen Eye, Trap sense)')
     })
-  })
-
-  it('starts the Objectives region folded, opening on the objective list only', async () => {
-    fakeApi(routes())
-    renderApp('/realms/realm-1')
-
-    const region = await screen.findByRole('region', { name: 'Objectives' })
-    const fold = (title: string) => within(region).getByRole('heading', { name: new RegExp(`^${title}`) }).closest('details')!
-    expect(fold('Objectives')).not.toHaveAttribute('open')
-    expect(fold('Objective list')).toHaveAttribute('open')
-    expect(fold('Complete an objective')).not.toHaveAttribute('open')
-    expect(fold('Player completion')).not.toHaveAttribute('open')
   })
 
   it('opens the map details for the GM', async () => {

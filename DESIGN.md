@@ -42,9 +42,7 @@ The detailed visuals of each item above (exact radius and type scale, the elevat
 
 The independent review (Codex, 2026-12-03) and its reconciliation are in the *Revised after the independent review* section of `docs/design/ui-review-2026-12/index.html`. Its three amendments were approved on 2026-12-03 and are folded into *Approved* above.
 
-**Open for UI-2:**
-- **The phone toolbar.** On a phone the realm page also needs Map details and Export, next to the area picker, Objectives and Placements. The mockup tucks Map details and Export under a ⋯ menu as a placeholder. Whether everything fits is settled when UI-2 is built.
-- **The shared side panel.** Objectives and Placements share one side panel, which the maintainer likes. It may be critiqued again before UI-2.
+**Settled for UI-2** by the approved plan ([realm-map-viewer-plan.md](docs/design/realm-map-viewer-plan.md), 2026-12-25), which updates the UI-2 item above: Map details and Export stay in the header on a phone, with no ⋯ menu; Placements is now **Key**; the area tabs are folder tabs on the map's top edge; and Objectives and Key share one side panel.
 
 ## Not to reintroduce
 - New fonts or a component library.

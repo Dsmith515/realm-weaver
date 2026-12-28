@@ -82,6 +82,64 @@ public class RunCompletionEndpointTests(RealmWeaverApiFactory factory)
     }
 
     [Fact]
+    public async Task Objective_counts_cover_every_run_with_the_same_encounters_but_not_a_mirrors()
+    {
+        using var client = factory.CreateClient();
+        var player = await CreatePlayerWithAsync(client, MossgreenThread, MossgreenThread, MossgreenThread, BeastwardWax, BeastwardWax, BrigandsPitch);
+        var first = await PerformOkAsync(client, SmallField(player.Id));
+        var objectives = await ObjectivesAsync(client, first.RealmId);
+        var replay = await PerformOkAsync(client, new RitualSelection(player.Id, MapId: first.MapId));
+        // A realm may roll a single objective, so the first and last can be the same one.
+        (Guid RealmId, string Key)[] completions = [(first.RealmId, objectives[0].Key), (replay.RealmId, objectives[0].Key), (replay.RealmId, objectives[^1].Key)];
+        foreach (var (realmId, key) in completions)
+        {
+            await CompleteAsync(client, realmId, new CompleteRunInput(key, [player.Id]));
+        }
+
+        var mirror = await PerformOkAsync(client, SmallField(player.Id, coating: BrigandsPitch) with { MapId = first.MapId, Width = null, Height = null, EventCount = null });
+        Assert.True((await GetRealmAsync(client, mirror.RealmId)).Summary.IsMirror);
+
+        Task<RealmCompletionsDto> HistoryAsync(Guid realmId) => client.GetJsonAsync<RealmCompletionsDto>($"/api/realms/{realmId}/completions?pageSize=1");
+        var expected = completions.CountBy(c => c.Key).ToDictionary();
+        Assert.Equal(expected, (await HistoryAsync(first.RealmId)).ObjectiveCounts);
+        Assert.Equal(expected, (await HistoryAsync(replay.RealmId)).ObjectiveCounts);
+
+        // The history is still the map's, but a mirror's own objectives start uncompleted.
+        var ofMirror = await HistoryAsync(mirror.RealmId);
+        Assert.Equal(3, ofMirror.TotalCount);
+        Assert.Empty(ofMirror.ObjectiveCounts);
+    }
+
+    [Fact]
+    public async Task Objective_counts_tell_apart_two_mirrors_that_share_an_encounter_variant()
+    {
+        using var client = factory.CreateClient();
+        var player = await CreatePlayerWithAsync(client, MossgreenThread, MossgreenThread, WheatgoldThread, BeastwardWax, BrigandsPitch, BrigandsPitch);
+        var original = await PerformOkAsync(client, SmallField(player.Id));
+        RitualSelection Mirror(Guid thread) => new(player.Id, BeginnerNeedle, thread, BrigandsPitch, original.MapId);
+        var one = await PerformOkAsync(client, Mirror(MossgreenThread));
+        var other = await PerformOkAsync(client, Mirror(WheatgoldThread));
+
+        // The variant is one of a million, so a real collision is too rare to find: make one.
+        await using (var connection = new Npgsql.NpgsqlConnection(factory.ConnectionString))
+        {
+            await connection.OpenAsync();
+            await using var command = new Npgsql.NpgsqlCommand("UPDATE realms.realms SET encounter_variant = 7 WHERE id = ANY($1)", connection)
+            {
+                Parameters = { new() { Value = new[] { one.RealmId, other.RealmId } } },
+            };
+            Assert.Equal(2, await command.ExecuteNonQueryAsync());
+        }
+
+        var key = (await ObjectivesAsync(client, one.RealmId))[0].Key;
+        await CompleteAsync(client, one.RealmId, new CompleteRunInput(key, [player.Id]));
+
+        Task<RealmCompletionsDto> HistoryAsync(Guid realmId) => client.GetJsonAsync<RealmCompletionsDto>($"/api/realms/{realmId}/completions");
+        Assert.Equal(1, (await HistoryAsync(one.RealmId)).ObjectiveCounts[key]);
+        Assert.Empty((await HistoryAsync(other.RealmId)).ObjectiveCounts);
+    }
+
+    [Fact]
     public async Task The_history_comes_a_page_at_a_time_newest_first_with_every_completer()
     {
         using var client = factory.CreateClient();

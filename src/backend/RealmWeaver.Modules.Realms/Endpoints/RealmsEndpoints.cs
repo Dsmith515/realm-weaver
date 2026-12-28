@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Text;
 
 using Microsoft.AspNetCore.Builder;
@@ -15,7 +16,7 @@ namespace RealmWeaver.Modules.Realms.Endpoints;
 
 internal static class RealmsEndpoints
 {
-    private static readonly string[] Formats = ["svg", "prompt", "json", "md"];
+    private static readonly string[] Formats = ["svg", "prompt", "json", "md", "zip"];
 
     public static void Map(IEndpointRouteBuilder app)
     {
@@ -33,7 +34,7 @@ internal static class RealmsEndpoints
         realms.MapDelete("/{id:guid}/pinned-objective", UnpinAsync).WithName("UnpinObjective");
         realms.MapGet("/{id:guid}/export", ExportAsync).WithName("ExportRealm")
             .Produces<string>(StatusCodes.Status200OK, "image/svg+xml", "text/plain", "text/markdown", "application/json")
-            .WithDescription("format=svg|prompt (one area; area defaults to the first) or json|md (the whole realm). structures=hide|show (default hide) leaves settlement buildings out of, or puts them in, every format. view=gm|player (default gm; svg only): the player view draws terrain and grid with no markers, seed or placement legend.");
+            .WithDescription("format=svg|prompt (one area; area defaults to the first) or json|md|zip (the whole realm; the zip holds every area's SVG and image prompt). structures=hide|show (default hide) leaves settlement buildings out of, or puts them in, every format. view=gm|player (default gm; svg only): the player view draws terrain and grid with no markers, seed or placement legend.");
     }
 
     private static async Task<Results<Ok<RealmCompletionsDto>, ProblemHttpResult, ValidationProblem>> CompletionsAsync(
@@ -126,6 +127,11 @@ internal static class RealmsEndpoints
         var options = new RenderOptions(normalizedStructures == "show", normalizedView == "player" ? RenderView.Player : RenderView.Gm);
         var areaId = area ?? document.Areas[0].Id;
         var baseName = $"realm-{id.ToString("N")[..8]}";
+        if (normalizedFormat == "zip")
+        {
+            return TypedResults.File(ZipAreas(document, options, baseName, realm.Summary.CreatedAt), "application/zip", $"{baseName}-maps.zip");
+        }
+
         var (content, contentType, fileName) = normalizedFormat switch
         {
             "svg" => (SvgExporter.Render(document, areaId, options), "image/svg+xml", $"{baseName}-{areaId}.svg"),
@@ -135,5 +141,29 @@ internal static class RealmsEndpoints
         };
 
         return TypedResults.File(Encoding.UTF8.GetBytes(content), contentType, fileName);
+    }
+
+    /// <summary>Every area's SVG and image prompt, named as their single downloads are. Drawn one at a time, so only the zip builds up in memory.</summary>
+    private static byte[] ZipAreas(RealmDocument document, RenderOptions options, string baseName, DateTimeOffset createdAt)
+    {
+        using var buffer = new MemoryStream();
+        using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            foreach (var area in document.Areas)
+            {
+                Add($"{baseName}-{area.Id}.svg", SvgExporter.Render(document, area.Id, options));
+                Add($"{baseName}-{area.Id}.prompt.txt", PromptExporter.Build(document, area.Id, options));
+            }
+
+            void Add(string name, string content)
+            {
+                var entry = zip.CreateEntry(name);
+                entry.LastWriteTime = createdAt;
+                using var stream = entry.Open();
+                stream.Write(Encoding.UTF8.GetBytes(content));
+            }
+        }
+
+        return buffer.ToArray();
     }
 }

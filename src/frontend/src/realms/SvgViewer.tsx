@@ -7,12 +7,10 @@ interface SvgViewerProps {
   status?: ReactNode
   /** The id of an event (`E3`) or feature (`T1`) to highlight. The exporter tags them with data attributes. */
   highlight?: string
-  /** An event or feature to zoom to and bring to the middle of the frame, once per target object. */
-  target?: { id: string }
+  /** Somewhere to go, once per target object: an event or feature to zoom to and centre, or with no id the whole map. */
+  target?: { id?: string }
   /** Controls laid over the map's top-left corner. */
   overlay?: ReactNode
-  /** Extra controls above the map, at the right end. */
-  tools?: ReactNode
 }
 
 const minScale = 0.2
@@ -47,7 +45,7 @@ interface View extends Point {
  *
  * It stays mounted while another area is drawn (`svg` undefined), so a zoom the GM chose carries over.
  */
-export function SvgViewer({ svg, status, highlight, target, overlay, tools }: SvgViewerProps) {
+export function SvgViewer({ svg, status, highlight, target, overlay }: SvgViewerProps) {
   const frame = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const help = useId()
@@ -179,10 +177,15 @@ export function SvgViewer({ svg, status, highlight, target, overlay, tools }: Sv
   }, [svg, highlight])
 
   // Goes to a new target as soon as its area is drawn. Remembering the last one keeps a redraw from undoing a drag.
-  const shown = useRef<{ id: string } | undefined>(undefined)
+  const shown = useRef<SvgViewerProps['target']>(undefined)
   useEffect(() => {
     const map = content.current
-    if (!map || !target || shown.current === target) return
+    if (!map || svg === undefined || !target || shown.current === target) return
+    if (!target.id) {
+      shown.current = target
+      fit(true)
+      return
+    }
     const element = find(map, target.id)
     if (!element) return
     shown.current = target
@@ -251,7 +254,6 @@ export function SvgViewer({ svg, status, highlight, target, overlay, tools }: Sv
 
   return (
     <div className="svg-viewer">
-      {tools && <div className="svg-viewer__tools">{tools}</div>}
       <div className="svg-viewer__stage">
         {overlay}
         <div

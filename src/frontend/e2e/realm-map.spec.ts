@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { expectMapDrawn } from './helpers.ts'
+import { expectMapDrawn, openRealm } from './helpers.ts'
 
 // Layout, touch and scrolling only a real browser can check. The realm is woven through the API, with a dungeon, so
 // there's a second area to draw.
@@ -9,14 +9,11 @@ const frame = (page: Page) => page.getByRole('group', { name: 'Map', exact: true
 const scale = async (page: Page) => Number((await page.locator('.svg-viewer__scale').textContent())!.replace('%', ''))
 const boxOf = async (page: Page, of: 'map' | 'frame') => (await (of === 'map' ? content(page) : frame(page)).boundingBox())!
 
-async function openRealm(page: Page) {
-  const response = await page.request.post('/api/gm/weave', {
-    data: { limits: { rarities: [], biomes: [], elements: [], kinds: ['fieldWithDungeon'], mobTypes: [], includeArchived: false }, width: 50, height: 50, eventCount: 12, settlements: 'random', randomSlots: [] },
-  })
-  expect(response.ok(), await response.text()).toBe(true)
-  const { realmId } = (await response.json()) as { realmId: string }
-  await page.goto(`/realms/${realmId}`)
-  await expectMapDrawn(page)
+/** The highlighted event's middle is inside the frame. Not at its centre: one by the map's edge can't get there. */
+async function highlightInFrame(page: Page) {
+  const [box, event] = [await boxOf(page, 'frame'), (await page.locator('.rw-highlight rect').first().boundingBox())!]
+  const [x, y] = [event.x + event.width / 2, event.y + event.height / 2]
+  return x > box.x && x < box.x + box.width && y > box.y && y < box.y + box.height
 }
 
 test.describe('with a mouse and keyboard', () => {
@@ -53,6 +50,24 @@ test.describe('with a mouse and keyboard', () => {
     expect(await scale(page)).toBe(zoomed)
   })
 
+  test('the Key beside the map zooms to what you choose, and Export downloads every map', async ({ page }) => {
+    await openRealm(page)
+    await page.getByRole('button', { name: 'Key' }).click()
+    const key = page.getByRole('complementary', { name: 'Key' })
+    const fitted = await scale(page)
+    const [map, panel] = [await boxOf(page, 'frame'), (await key.boundingBox())!]
+    expect(map.x + map.width).toBeLessThanOrEqual(panel.x)
+
+    await key.getByRole('list', { name: 'Field' }).getByRole('button', { name: /^E1 / }).click()
+    await expect.poll(() => scale(page)).toBeGreaterThan(fitted)
+    await expect.poll(() => highlightInFrame(page)).toBe(true)
+
+    await page.getByRole('button', { name: 'Export' }).click()
+    const download = page.waitForEvent('download')
+    await page.getByRole('link', { name: 'All maps (zip)' }).click()
+    expect((await download).suggestedFilename()).toMatch(/-maps\.zip$/)
+  })
+
   test('the map’s paper follows the theme', async ({ page }) => {
     await openRealm(page)
     const paper = () => content(page).locator('#paper').evaluate((e) => getComputedStyle(e).fill)
@@ -74,16 +89,44 @@ test.describe('on a phone', () => {
     await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   }
 
+  test('Objectives opens over the map, and a trip to the map and back keeps the form as it was', async ({ page }) => {
+    await openRealm(page)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+    const opener = page.getByRole('button', { name: /^Objectives/ })
+    await opener.click()
+    const sheet = page.getByRole('dialog', { name: /^Objectives/ })
+    const row = sheet.getByRole('list', { name: 'Objectives' }).getByRole('button', { name: /^E\d+ / }).first()
+    await row.click()
+    const handOver = sheet.getByRole('switch', { name: /^When completing/ })
+    await handOver.uncheck()
+    await sheet.getByRole('button', { name: 'Show on map' }).click()
+
+    const back = page.getByRole('button', { name: /^Back to Objectives/ })
+    await expect(back).toBeFocused()
+    await expect(sheet).toBeHidden()
+    await expect(page.locator('.rw-highlight')).toHaveCount(1)
+    await back.click()
+    await expect(row).toBeFocused()
+    await expect(handOver).not.toBeChecked()
+
+    // Escape closes the sheet and gives the focus back to its button.
+    await page.keyboard.press('Escape')
+    await expect(sheet).toBeHidden()
+    await expect(opener).toBeFocused()
+  })
+
   test('one finger scrolls the page past the fitted map, two zoom it, and then one pans it', async ({ page }) => {
     await openRealm(page)
-    await frame(page).evaluate((e) => e.scrollIntoView({ block: 'center' }))
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
     let box = await boxOf(page, 'frame')
     const buttons = (await page.locator('.svg-viewer__zoom').boundingBox())!
     const map = await boxOf(page, 'map')
     expect(map.x + map.width).toBeLessThanOrEqual(buttons.x + 1)
 
-    const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    // From the top of the page, which has little more than the map to scroll by, on the part of the map above the tab bar.
+    const middle = { x: box.x + box.width / 2, y: box.y + 90 }
+    const room = () => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight - window.scrollY)
+    expect(await room()).toBeGreaterThan(80)
     const scrolled = () => page.evaluate(() => window.scrollY)
     const top = await scrolled()
     await gesture(page, [0, 20, 40, 60, 80].map((d) => [{ x: middle.x, y: middle.y - d }]))

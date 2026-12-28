@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Net;
 using System.Text.Json;
 
@@ -32,6 +33,36 @@ public class RealmEndpointTests(RealmWeaverApiFactory factory)
             Assert.Equal("image/svg+xml", svg.Content.Headers.ContentType?.MediaType);
             Assert.StartsWith("<svg", (await svg.Content.ReadAsStringAsync()).TrimStart(), StringComparison.Ordinal);
             Assert.EndsWith($"-{area.Id}.svg", svg.Content.Headers.ContentDisposition?.FileName?.Trim('"'), StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task All_maps_come_as_one_zip_with_the_same_files_as_the_single_downloads()
+    {
+        using var client = factory.CreateClient();
+        var player = await CreatePlayerWithAsync(client, MossgreenThread, BrigandsPitch);
+        var ritual = await PerformOkAsync(client, SmallField(player.Id, coating: BrigandsPitch));
+        var areas = (await GetRealmAsync(client, ritual.RealmId)).Summary.Areas;
+        Task<HttpResponseMessage> ExportAsync(string query) =>
+            client.GetAsync(new Uri($"/api/realms/{ritual.RealmId}/export?structures=show&{query}", UriKind.Relative));
+
+        var response = await ExportAsync("format=zip");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("application/zip", response.Content.Headers.ContentType?.MediaType);
+        Assert.EndsWith("-maps.zip", response.Content.Headers.ContentDisposition?.FileName?.Trim('"'), StringComparison.Ordinal);
+        await using var zip = new ZipArchive(await response.Content.ReadAsStreamAsync());
+        Assert.Equal(areas.Count * 2, zip.Entries.Count);
+        foreach (var area in areas)
+        {
+            foreach (var format in (string[])["svg", "prompt"])
+            {
+                var single = await ExportAsync($"format={format}&area={area.Id}");
+                var entry = zip.GetEntry(single.Content.Headers.ContentDisposition!.FileName!.Trim('"'));
+                Assert.NotNull(entry);
+                using var reader = new StreamReader(await entry.OpenAsync());
+                Assert.Equal(await single.Content.ReadAsStringAsync(), await reader.ReadToEndAsync());
+            }
         }
     }
 
