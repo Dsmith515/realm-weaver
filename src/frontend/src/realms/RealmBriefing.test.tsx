@@ -44,6 +44,8 @@ const summary = {
   mapComponentId: 'map-1',
   kind: 'field',
   biome: 'forest',
+  element: 'earth',
+  mobTypes: ['beast'],
   width: 24,
   height: 20,
   floorCount: 0,

@@ -46,6 +46,8 @@ public sealed record RealmSummaryDto(
     Guid MapComponentId,
     RealmKind Kind,
     Biome Biome,
+    Element Element,
+    IReadOnlyList<string> MobTypes,
     int Width,
     int Height,
     int FloorCount,
@@ -129,6 +131,18 @@ public sealed record RealmCompletionResult(CompletionResult Result, RealmComplet
 /// <summary>A page of realm summaries.</summary>
 public sealed record RealmSummaryPage(IReadOnlyList<RealmSummaryDto> Items, int Page, int PageSize, int TotalCount);
 
+/// <summary>
+/// A realm with the mirrors shown under it. <see cref="Matches"/> is false when the realm is only there to give its
+/// matching mirrors a place. <see cref="MirrorCount"/> counts every mirror the viewer can see under it, and
+/// <see cref="Mirrors"/> holds the newest of the <see cref="MatchingMirrorCount"/> that match. A mirror with no original
+/// the viewer can see is a group of its own.
+/// </summary>
+public sealed record RealmGroupDto(
+    RealmSummaryDto Realm, bool Matches, int MirrorCount, int MatchingMirrorCount, IReadOnlyList<RealmSummaryDto> Mirrors);
+
+/// <summary>A page of groups. <see cref="TotalCount"/> counts groups, and <see cref="MirrorCount"/> the matching mirrors in all of them.</summary>
+public sealed record RealmGroupPage(IReadOnlyList<RealmGroupDto> Items, int Page, int PageSize, int TotalCount, int MirrorCount);
+
 /// <summary>Who opened a realm: a GM Quick Weave (no player) or a player's ritual.</summary>
 public enum RealmSource
 {
@@ -187,6 +201,14 @@ public interface IRealmsModule
 
     /// <summary>A page of realm summaries matching <paramref name="query"/>, newest first. Documents aren't loaded.</summary>
     Task<RealmSummaryPage> ListAsync(RealmListQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The realms matching <paramref name="query"/>, with each map's mirrors under their original: the oldest realm of the
+    /// map that isn't a mirror, among those matching <paramref name="visible"/>. Groups are ordered by their newest
+    /// matching realm. <paramref name="visible"/> is everything the viewer may know of, and its page is ignored: nothing
+    /// outside it is counted or returned, and a mirror whose original is outside it doesn't name that original.
+    /// </summary>
+    Task<RealmGroupPage> ListGroupsAsync(RealmListQuery query, RealmListQuery visible, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Records that <paramref name="players"/> completed one of the realm's rolled objectives (or its pin). Repeatable:

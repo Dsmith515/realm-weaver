@@ -79,6 +79,7 @@ public static class DemoRules
 
         // Realms and maps: a shared world, so reads and the GM's pins are open.
         ["ListRealms"] = DemoRule.Open,
+        ["ListRealmGroups"] = DemoRule.Open,
         ["GetRealm"] = DemoRule.Open,
         ["CountMirrors"] = DemoRule.Open,
         ["ListCompletions"] = DemoRule.Open,

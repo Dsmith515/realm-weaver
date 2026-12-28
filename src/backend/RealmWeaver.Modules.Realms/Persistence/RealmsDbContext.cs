@@ -23,6 +23,11 @@ internal sealed class Realm
 
     public Biome Biome { get; set; }
 
+    // Copied from the document, so lists can show them without loading it.
+    public Element Element { get; set; }
+
+    public List<string> MobTypes { get; set; } = [];
+
     public int Width { get; set; }
 
     public int Height { get; set; }
@@ -135,6 +140,7 @@ internal sealed class RealmsDbContext(DbContextOptions<RealmsDbContext> options)
             realm.ToTable("realms");
             realm.Property(r => r.Kind).HasConversion<string>().HasMaxLength(24);
             realm.Property(r => r.Biome).HasConversion<string>().HasMaxLength(24);
+            realm.Property(r => r.Element).HasConversion<string>().HasMaxLength(24);
             realm.Property(r => r.GeneratorVersion).HasMaxLength(20);
             realm.Property(r => r.Document).HasColumnType("jsonb");
             realm.Property(r => r.Areas).HasColumnType("jsonb");
