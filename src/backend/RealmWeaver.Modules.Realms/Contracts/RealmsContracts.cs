@@ -99,7 +99,9 @@ public sealed record CompleterDto(Guid Id, string Name, int Completions, DateTim
 /// <summary>
 /// A page of a map's completion history, newest first (<see cref="TotalCount"/> across all pages), and the players who
 /// have completed something on it: the earliest ones, at most <see cref="MaxPlayers"/>, whatever the page.
-/// <see cref="PlayerCount"/> counts all of them.
+/// <see cref="PlayerCount"/> counts all of them. <see cref="ObjectiveCounts"/> says how often each objective (by key) was
+/// completed on this realm or another run with the same encounters: a mirror rolls its own objectives, so its original's
+/// completions don't count towards them. Objectives with none are left out.
 /// </summary>
 public sealed record RealmCompletionsDto(
     IReadOnlyList<RealmCompletionDto> Completions,
@@ -107,7 +109,8 @@ public sealed record RealmCompletionsDto(
     int PlayerCount,
     int Page,
     int PageSize,
-    int TotalCount)
+    int TotalCount,
+    IReadOnlyDictionary<string, int> ObjectiveCounts)
 {
     public const int MaxPlayers = 50;
 }

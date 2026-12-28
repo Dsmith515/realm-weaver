@@ -4,6 +4,7 @@ import { useRealmBriefing, useRealmSvg } from '../api/queries'
 import type { RealmBriefing as Briefing } from '../api/types'
 import { label } from '../api/types'
 import { usePlayerSelection } from '../player/playerContext'
+import { AreaTabs } from './AreaTabs'
 import { BackToRealms } from './BackToRealms'
 import { MirrorBadge } from './MirrorBadge'
 import { MapStatus } from './MapStatus'
@@ -108,17 +109,10 @@ function HeldMap({ briefing }: { briefing: Briefing }) {
           <FindList title="Resource nodes" names={finds.resourceNodes} />
         </>
       )}
-      {areas.length > 1 && (
-        <div role="tablist" aria-label="Areas" className="tabs">
-          {areas.map((a) => (
-            <button key={a.id} role="tab" type="button" aria-selected={a.id === areaId} onClick={() => setAreaId(a.id)}>
-              {a.kind === 'field' ? 'Field' : `Floor ${a.floorNumber}`}
-            </button>
-          ))}
-        </div>
-      )}
       <div className="realm__map">
-        <SvgViewer svg={svg.data} status={<MapStatus error={svg.error} />} />
+        <AreaTabs areas={areas} selected={areaId} onSelect={setAreaId}>
+          <SvgViewer svg={svg.data} status={<MapStatus error={svg.error} />} />
+        </AreaTabs>
       </div>
     </>
   )

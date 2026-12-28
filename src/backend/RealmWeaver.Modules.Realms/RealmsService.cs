@@ -256,12 +256,13 @@ internal sealed class RealmsService(RealmsDbContext db, TimeProvider clock) : IR
     /// </summary>
     public async Task<RealmCompletionsDto?> GetCompletionsAsync(Guid realmId, int page = 1, int pageSize = 10, CancellationToken cancellationToken = default)
     {
-        var mapId = await db.Realms.Where(r => r.Id == realmId).Select(r => (Guid?)r.MapComponentId).FirstOrDefaultAsync(cancellationToken);
-        if (mapId is null)
+        var realm = await db.Realms.Where(r => r.Id == realmId).Select(r => new { r.MapComponentId, r.EncounterVariant }).FirstOrDefaultAsync(cancellationToken);
+        if (realm is null)
         {
             return null;
         }
 
+        var mapId = realm.MapComponentId;
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, MaxListSize);
         var ofMap = db.Completions.AsNoTracking().Where(c => c.MapComponentId == mapId);
@@ -289,14 +290,27 @@ internal sealed class RealmsService(RealmsDbContext db, TimeProvider clock) : IR
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 
+        // Counted in the database: the objective is jsonb, and loading a long history to count it is what #101 undid.
+        var objectiveCounts = await db.Database.SqlQuery<ObjectiveCount>(
+            $"""
+            SELECT c.objective ->> 'key' AS key, count(*)::int AS count
+            FROM realms.completions c
+            JOIN realms.realms r ON r.id = c.realm_id
+            WHERE c.map_component_id = {mapId} AND r.encounter_variant = {realm.EncounterVariant}
+            GROUP BY c.objective ->> 'key'
+            """).ToListAsync(cancellationToken);
+
         return new RealmCompletionsDto(
             [.. entities.Select(c => ToDto(c, c.Id == first?.Id))],
             [.. players.Select(p => new CompleterDto(p.PlayerId, p.Name, p.Completions, p.FirstCompletedAt, firstParty.Contains(p.PlayerId)))],
             playerCount,
             page,
             pageSize,
-            total);
+            total,
+            objectiveCounts.ToDictionary(o => o.Key, o => o.Count));
     }
+
+    private sealed record ObjectiveCount(string Key, int Count);
 
     public async Task<IReadOnlyDictionary<Guid, int>> CountCompletionsByPlayerAsync(Guid mapComponentId, CancellationToken cancellationToken = default) =>
         await db.Completers.AsNoTracking()

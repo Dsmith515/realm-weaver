@@ -489,7 +489,7 @@ export interface ExportView {
   player?: boolean
 }
 
-export function exportUrl(realmId: string, format: 'svg' | 'prompt' | 'json' | 'md', area?: string, view: ExportView = {}) {
+export function exportUrl(realmId: string, format: 'svg' | 'prompt' | 'json' | 'md' | 'zip', area?: string, view: ExportView = {}) {
   const query = new URLSearchParams({ format })
   if (area) query.set('area', area)
   if (view.structures) query.set('structures', 'show')

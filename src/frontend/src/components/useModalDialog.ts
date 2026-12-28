@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent, type SyntheticEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type MouseEvent, type SyntheticEvent } from 'react'
 
 /**
  * Drives a native modal `<dialog>` from React state. The dialog stays mounted and is opened with `showModal()` and
@@ -16,7 +16,9 @@ export function useModalDialog(open: boolean, onClose: () => void) {
   const [shown, setShown] = useState(open)
   if (open && !shown) setShown(true)
 
-  useEffect(() => {
+  // A layout effect, so the dialog is already open when an effect inside it moves the focus, and it has handed focus
+  // back by the time the page's own effects run.
+  useLayoutEffect(() => {
     const dialog = ref.current
     if (!dialog) return
     if (open && !dialog.open) dialog.showModal()

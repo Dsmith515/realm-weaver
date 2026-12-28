@@ -82,6 +82,31 @@ public class RunCompletionEndpointTests(RealmWeaverApiFactory factory)
     }
 
     [Fact]
+    public async Task Objective_counts_cover_every_run_with_the_same_encounters_but_not_a_mirrors()
+    {
+        using var client = factory.CreateClient();
+        var player = await CreatePlayerWithAsync(client, MossgreenThread, MossgreenThread, MossgreenThread, BeastwardWax, BeastwardWax, BrigandsPitch);
+        var first = await PerformOkAsync(client, SmallField(player.Id));
+        var objectives = await ObjectivesAsync(client, first.RealmId);
+        await CompleteAsync(client, first.RealmId, new CompleteRunInput(objectives[0].Key, [player.Id]));
+        var replay = await PerformOkAsync(client, new RitualSelection(player.Id, MapId: first.MapId));
+        await CompleteAsync(client, replay.RealmId, new CompleteRunInput(objectives[0].Key, [player.Id]));
+        await CompleteAsync(client, replay.RealmId, new CompleteRunInput(objectives[^1].Key, [player.Id]));
+        var mirror = await PerformOkAsync(client, SmallField(player.Id, coating: BrigandsPitch) with { MapId = first.MapId, Width = null, Height = null, EventCount = null });
+        Assert.True((await GetRealmAsync(client, mirror.RealmId)).Summary.IsMirror);
+
+        Task<RealmCompletionsDto> HistoryAsync(Guid realmId) => client.GetJsonAsync<RealmCompletionsDto>($"/api/realms/{realmId}/completions?pageSize=1");
+        var expected = new Dictionary<string, int> { [objectives[0].Key] = 2, [objectives[^1].Key] = 1 };
+        Assert.Equal(expected, (await HistoryAsync(first.RealmId)).ObjectiveCounts);
+        Assert.Equal(expected, (await HistoryAsync(replay.RealmId)).ObjectiveCounts);
+
+        // The history is still the map's, but a mirror's own objectives start uncompleted.
+        var ofMirror = await HistoryAsync(mirror.RealmId);
+        Assert.Equal(3, ofMirror.TotalCount);
+        Assert.Empty(ofMirror.ObjectiveCounts);
+    }
+
+    [Fact]
     public async Task The_history_comes_a_page_at_a_time_newest_first_with_every_completer()
     {
         using var client = factory.CreateClient();

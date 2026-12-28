@@ -30,6 +30,7 @@ test('a new player performs a random ritual, the GM completes an objective and h
   await viewAs(page, 'GM')
   await expectMapDrawn(page)
 
+  await page.getByRole('button', { name: 'Export' }).click()
   for (const [link, extension] of [['Download SVG', '.svg'], ['Placement sheet (Markdown)', '.md'], ['JSON', '.json']] as const) {
     const download = page.waitForEvent('download')
     await page.getByRole('link', { name: link }).click()
@@ -40,13 +41,12 @@ test('a new player performs a random ritual, the GM completes an objective and h
   await expect(page.getByRole('dialog')).toContainText('battle map')
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
 
-  // The GM completes an objective (the first is chosen) and hands the map to the weaver, who is ticked by default.
-  // The Objectives region starts folded, opening on the objective list; completing is a fold of its own.
-  const objectives = page.getByRole('region', { name: 'Objectives' })
-  await objectives.getByText('Objectives', { exact: true }).click()
-  await objectives.getByRole('button', { name: 'Help: Objective list' }).click()
+  // The GM completes the first objective and hands the map to the weaver, who is ticked by default.
+  await page.getByRole('button', { name: /^Objectives/ }).click()
+  const objectives = page.getByRole('complementary', { name: /^Objectives/ })
+  await objectives.getByRole('button', { name: 'Help: Objectives' }).click()
   await expect(objectives.getByText('as often as the realm is run')).toBeVisible()
-  await objectives.getByText('Complete an objective (GM)').click()
+  await objectives.getByRole('list', { name: 'Objectives' }).getByRole('button').first().click()
   const completion = page.getByRole('region', { name: 'Completion' })
   await expect(completion.getByRole('checkbox', { name: /\(weaver\)/ })).toBeChecked()
   await completion.getByRole('button', { name: 'Complete objective' }).click()

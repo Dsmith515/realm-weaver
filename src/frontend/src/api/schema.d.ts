@@ -433,7 +433,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description format=svg|prompt (one area; area defaults to the first) or json|md (the whole realm). structures=hide|show (default hide) leaves settlement buildings out of, or puts them in, every format. view=gm|player (default gm; svg only): the player view draws terrain and grid with no markers, seed or placement legend. */
+        /** @description format=svg|prompt (one area; area defaults to the first) or json|md|zip (the whole realm; the zip holds every area's SVG and image prompt). structures=hide|show (default hide) leaves settlement buildings out of, or puts them in, every format. view=gm|player (default gm; svg only): the player view draws terrain and grid with no markers, seed or placement legend. */
         get: operations["ExportRealm"];
         put?: never;
         post?: never;
@@ -1147,6 +1147,9 @@ export interface components {
             pageSize: number;
             /** Format: int32 */
             totalCount: number;
+            objectiveCounts: {
+                [key: string]: number;
+            };
         };
         RealmComponentsDto: {
             mapName: string;

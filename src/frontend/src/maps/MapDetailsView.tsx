@@ -1,10 +1,11 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { errorMessage } from '../api/client'
 import { useMapDetails } from '../api/queries'
 import type { DigestEntry, MapDetails, MobPlacement, MobTally, Realm, SettlementEntry } from '../api/types'
 import { label } from '../api/types'
 import { Modal } from '../components/Modal'
+import { useTakesFocus } from '../components/useTakesFocus'
 import { areaLabel, componentsLine, sourceOf } from '../realms/realmText'
 import { tagHelp } from './tagHelp'
 
@@ -222,10 +223,7 @@ function MobBreakdown({ mobs, byArea, onShow, returnTo }: MobBreakdownProps) {
 /** One event holding a mob. A button when it can be shown on the map: named for the event, described by count and place. */
 function MobPlacementRow({ placement, onShow, takesFocus }: { placement: MobPlacement; onShow?: () => void; takesFocus: boolean }) {
   const id = useId()
-  const button = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    if (takesFocus) button.current?.focus()
-  }, [takesFocus])
+  const button = useTakesFocus(takesFocus)
 
   const event = `${placement.eventId} ${placement.eventName}`
   const row = (

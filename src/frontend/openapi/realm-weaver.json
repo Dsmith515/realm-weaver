@@ -1522,7 +1522,7 @@
         "tags": [
           "Realms"
         ],
-        "description": "format=svg|prompt (one area; area defaults to the first) or json|md (the whole realm). structures=hide|show (default hide) leaves settlement buildings out of, or puts them in, every format. view=gm|player (default gm; svg only): the player view draws terrain and grid with no markers, seed or placement legend.",
+        "description": "format=svg|prompt (one area; area defaults to the first) or json|md|zip (the whole realm; the zip holds every area\u0027s SVG and image prompt). structures=hide|show (default hide) leaves settlement buildings out of, or puts them in, every format. view=gm|player (default gm; svg only): the player view draws terrain and grid with no markers, seed or placement legend.",
         "operationId": "ExportRealm",
         "parameters": [
           {
@@ -4238,7 +4238,8 @@
           "playerCount",
           "page",
           "pageSize",
-          "totalCount"
+          "totalCount",
+          "objectiveCounts"
         ],
         "type": "object",
         "properties": {
@@ -4269,6 +4270,13 @@
           "totalCount": {
             "type": "integer",
             "format": "int32"
+          },
+          "objectiveCounts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32"
+            }
           }
         }
       },

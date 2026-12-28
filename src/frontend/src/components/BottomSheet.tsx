@@ -14,7 +14,7 @@ interface BottomSheetProps {
 
 /**
  * A phone bottom sheet: a native modal `<dialog>` (useModalDialog) sliding up from the bottom, with a grab bar to drag
- * down or tap to close (useSwipeDown). The phone navigation's groups and the realm page's placements use it.
+ * down or tap to close (useSwipeDown). The phone navigation's groups and the realm page's Objectives and Key use it.
  */
 export function BottomSheet({ open, onClose, label, title, children }: BottomSheetProps) {
   const { shown, props } = useModalDialog(open, onClose)

@@ -20,9 +20,9 @@ test('a player who doesn’t hold the map follows the ritual result into a brief
 
   // No map.
   await expect(page.locator('.svg-viewer')).toHaveCount(0)
-  await expect(page.getByRole('link', { name: 'Download SVG' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Export' })).toHaveCount(0)
   // No locations: no placements list, nothing listed by where it is, and objectives give hints only.
-  await expect(page.getByRole('complementary', { name: 'Placements' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Key' })).toHaveCount(0)
   for (const list of ['Creatures', 'Mobs', 'Potential loot', 'Resource nodes', 'Settlements']) {
     await expect(page.getByRole('list', { name: list })).toHaveCount(0)
   }
