@@ -3178,10 +3178,6 @@ th[aria-sort] .sort-header__arrow {
   font-weight: 600;
 }
 
-.mirror-group__row:is(:hover, :focus-visible) .mirror-group__what {
-  text-decoration: underline;
-}
-
 .mirror-group__with {
   grid-column: 1 / -1;
   color: var(--muted);
@@ -3198,4 +3194,53 @@ th[aria-sort] .sort-header__arrow {
   font-size: var(--fs-sm);
 }
 
-/* The mirrors' colours (docs/learning/css-mirror-group.md) go below this line. */
+/* The mirrors' colours */
+.mirror-group__bar {
+  border-top-color: color-mix(in srgb, var(--warn) 65%, var(--surface));
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.mirror-group__bar:hover {
+  background: color-mix(in srgb, var(--warn) 28%, var(--surface));
+  color: var(--text);
+}
+
+.mirror-group__bar[aria-expanded='true'] {
+  border-bottom: 1px solid color-mix(in srgb, var(--warn) 65%, var(--surface));
+}
+
+.mirror-group__list {
+  border-left: 3px solid var(--warn);
+}
+
+.mirror-group__row {
+  padding-left: calc(1rem - 3px);
+}
+
+.mirror-group__list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.mirror-group__row:hover {
+  background: var(--surface-hover);
+}
+
+.mirror-group__row:hover .mirror-group__with {
+  color: var(--text-2);
+}
+
+.mirror-group__list:last-child {
+  border-radius: 0 0 calc(var(--r-card) - 1px) calc(var(--r-card) - 1px);
+}
+
+.mirror-group__list:last-child li:last-child .mirror-group__row:hover {
+  border-radius: 0 0 calc(var(--r-card) - 1px) calc(var(--r-card) - 4px) / 0 0 calc(var(--r-card) - 1px) calc(var(--r-card) - 1px);
+}
+
+.mirror-group__row:is(:hover, :focus-visible) .mirror-group__what {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
