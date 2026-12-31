@@ -2,7 +2,7 @@
 
 **From** Claude Code, **for** the maintainer, and for Codex as the independent reviewer (AGENTS.md, *Agent roles*). Resolves [#159](https://github.com/Dsmith515/realm-weaver/issues/159). Mockup: [mirrors-with-original/index.html](mirrors-with-original/index.html), approved by the maintainer on 2026-12-28.
 
-**Status:** design approved and Codex's review [reconciled](#codexs-review-reconciled-2026-12-28); the revised plan was approved by the maintainer the same day. The API is merged (#163), and the page is built except for the maintainer's CSS ([guide](../learning/css-mirror-group.md)).
+**Status:** design approved and Codex's review [reconciled](#codexs-review-reconciled-2026-12-28); the revised plan was approved by the maintainer the same day. The API is merged (#163), and the page is built, with the maintainer's CSS ([guide](../learning/css-mirror-group.md)).
 
 ## What was decided (2026-12-28)
 | Part | Decision |

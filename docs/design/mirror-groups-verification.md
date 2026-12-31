@@ -12,6 +12,7 @@
 | Realms | Open groups are kept in the history entry, for Back and for *← Realms*. | `realms/realmListAddress.ts`, `BackToRealms.tsx` |
 | Realms | The page before stays up while loading only for the same player and tab. | `api/queries.ts` (`useRealmGroups`) |
 | Realm, briefing | A line under a mirror's name says what it holds. The GM's also names what the original holds. | `realms/MirrorLine.tsx`, `RealmView.tsx`, `RealmBriefing.tsx` |
+| Realms | The bar's gold, the list's edge and the rows' hover colours: the maintainer's piece ([guide](../learning/css-mirror-group.md)). | the end of `pages.css` |
 | All | `--top-bar`: what the header covers right now. | `nav.css`, `pages.css` |
 
 It covers the ten findings of the plan's review, as reconciled in the plan.
@@ -19,9 +20,9 @@ It covers the ten findings of the plan's review, as reconciled in the plan.
 ## Tests
 - Unit: `RealmPages.test.tsx`, *mirrors under their original*.
 - Browser: `e2e/realms-list.spec.ts`, at four screen sizes. Chromium was run locally; CI also runs Firefox.
+- By hand, in Chromium: the bar's and a hovered row's text contrast in all seven themes (lowest 4.65), and the list's bottom corners in Ember and Parchment.
 
 ## Known limits
-- The bar's gold and the list's edge are the maintainer's piece ([`css-mirror-group.md`](../learning/css-mirror-group.md)). Until they're in, both are grey: that isn't a defect.
 - An open group leaves empty space beside it on a desktop (accepted).
 - Not tried on a real phone or with a screen reader.
 
