@@ -12,6 +12,7 @@ export const keys = {
   allComponents: ['components'] as const,
   settings: ['settings'] as const,
   realms: (filter: RealmFilter) => ['realms', filter] as const,
+  realmGroups: (filter: RealmFilter) => ['realms', 'groups', filter] as const,
   allRealms: ['realms'] as const,
   realm: (id: string) => ['realm', id] as const,
   briefing: (realmId: string, playerId: string | undefined) => ['briefing', realmId, playerId ?? ''] as const,
@@ -288,16 +289,30 @@ export function usePlayerCatalog(playerId: string | undefined, filter: PlayerCat
   })
 }
 
-/** A page of realms, with each map's rule flags and the maps the named player holds, for the list's tags. */
+/** Realms one by one, newest first: for example every mirror of a map. */
 export function useRealms(filter: RealmFilter, enabled = true) {
   return useQuery({
     queryKey: keys.realms(filter),
     queryFn: () => unwrap(api.GET('/api/realms', { params: { query: clean(filter) } })),
     enabled,
+  })
+}
+
+/**
+ * A page of realms with their mirrors under them, each map's rule flags, and the maps the named player holds. The page
+ * before stays up while the next one loads, but never another player's, or another of a player's tabs: those are lists
+ * of what someone else can see.
+ */
+export function useRealmGroups(filter: RealmFilter, enabled = true) {
+  const sameViewer = (shown: RealmFilter) => shown.playerId === filter.playerId && (!filter.playerId || shown.scope === filter.scope)
+  return useQuery({
+    queryKey: keys.realmGroups(filter),
+    queryFn: () => unwrap(api.GET('/api/realms/groups', { params: { query: clean(filter) } })),
+    enabled,
     // Kept longer than the default 5 minutes, so Back from a realm read for a while still draws the list at once. The
     // browser can only return to its old place on a page that's already tall enough.
     gcTime: 30 * 60_000,
-    placeholderData: keepPreviousData,
+    placeholderData: (previous, query) => (enabled && query && sameViewer(query.queryKey[2]) ? previous : undefined),
   })
 }
 

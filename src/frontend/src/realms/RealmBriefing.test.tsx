@@ -66,7 +66,10 @@ function routes(overrides: Record<string, unknown> = {}) {
   return {
     'GET /api/info': { name: 'Realm Weaver', version: '1.0.0' },
     'GET /api/players': [player],
-    'GET /api/realms': { items: [summary], page: 1, pageSize: 25, totalCount: 1, mapFlags: {}, heldMapIds: [] },
+    'GET /api/realms/groups': {
+      items: [{ realm: summary, matches: true, mirrorCount: 0, matchingMirrorCount: 0, mirrors: [] }],
+      page: 1, pageSize: 25, totalCount: 1, mirrorCount: 0, mapFlags: {}, heldMapIds: [],
+    },
     'GET /api/realms/:id/briefing': briefing,
     'GET /api/realms/:id/completions': { completions: [], players: [], playerCount: 0, page: 1, pageSize: 10, totalCount: 0 },
     ...overrides,
@@ -152,7 +155,7 @@ describe('Player realm briefing', () => {
     expect(await screen.findByRole('link', { name: 'Forest field' })).toHaveAttribute('href', '/realms/realm-1')
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Woven', 'Assigned', 'Completed'])
     expect(screen.queryByRole('tab', { name: 'Quick Weave' })).not.toBeInTheDocument()
-    const query = api.callsTo('GET', '/api/realms')[0].query
+    const query = api.callsTo('GET', '/api/realms/groups')[0].query
     expect(query.get('playerId')).toBe(player.id)
     expect(query.get('scope')).toBe('ritual')
   })

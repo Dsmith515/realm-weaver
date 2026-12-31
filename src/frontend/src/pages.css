@@ -1551,8 +1551,18 @@ button.mobs__placement {
   color: var(--muted);
 }
 
-.realm__original {
+.realm__mirror {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.6rem;
   margin: 0 0 0.35rem;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.realm__mirror .badge {
+  margin-left: 0;
 }
 
 .realm__mismatch {
@@ -2650,7 +2660,7 @@ th[aria-sort] .sort-header__arrow {
 }
 
 /* A link inside a sentence keeps its underline: there, colour alone is too easy to miss. */
-.realm__original a {
+.realm__mirror a {
   text-decoration: underline;
 }
 
@@ -3033,17 +3043,6 @@ th[aria-sort] .sort-header__arrow {
   margin-right: 0.5rem;
 }
 
-.realm-card__original {
-  color: var(--warn);
-  font-size: var(--fs-sm);
-  white-space: nowrap;
-  text-decoration: none;
-}
-
-.realm-card__original:is(:hover, :focus-visible) {
-  text-decoration: underline;
-}
-
 .realm-card__components {
   padding-bottom: 0.6rem;
 }
@@ -3064,11 +3063,6 @@ th[aria-sort] .sort-header__arrow {
   position: absolute;
   inset: 0;
   border-radius: var(--r-card);
-}
-
-.realm-card__original {
-  position: relative;
-  z-index: 1;
 }
 
 .realm-card .map-tag {
@@ -3112,3 +3106,96 @@ th[aria-sort] .sort-header__arrow {
 .realm-card__name:focus-visible {
   outline: none;
 }
+
+.realm-card__holds {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+/* Mirrors on their original's card (src/realms/RealmMirrorGroup.tsx). This part makes it work: the bar that sticks, the
+   rows' layout, and keyboard focus stopping clear of the bar. An open list doesn't stretch the card beside it. */
+.realm-cards {
+  align-items: start;
+}
+
+/* Above the name's link, which covers the whole card, and out to the card's edges. */
+.mirror-group {
+  --mirror-bar: 2.75rem; /* measured by useBarHeight, because the bar's text can wrap */
+  position: relative;
+  z-index: 1;
+  margin: 0.8rem -1rem -0.8rem;
+  border-radius: 0 0 calc(var(--r-card) - 1px) calc(var(--r-card) - 1px);
+  background: var(--surface-2);
+}
+
+/* The background can't be see-through: the rows scroll behind it. */
+.mirror-group__bar {
+  position: sticky;
+  top: var(--top-bar);
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.3rem 1rem;
+  border-width: 1px 0 0;
+  border-radius: 0;
+  background: var(--surface-2);
+  text-align: left;
+  transition: top 0.2s ease;
+}
+
+.mirror-group__bar[aria-expanded='false'] {
+  border-radius: 0 0 calc(var(--r-card) - 1px) calc(var(--r-card) - 1px);
+}
+
+.mirror-group__bar[aria-expanded='true'] .mirror-group__chevron {
+  transform: rotate(180deg);
+}
+
+.mirror-group__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mirror-group__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 0.75rem;
+  padding: 0.45rem 1rem;
+  scroll-margin-top: var(--mirror-bar);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  text-decoration: none;
+}
+
+.mirror-group__what {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.mirror-group__row:is(:hover, :focus-visible) .mirror-group__what {
+  text-decoration: underline;
+}
+
+.mirror-group__with {
+  grid-column: 1 / -1;
+  color: var(--muted);
+}
+
+/* Inside, so the bar and the card's edge don't cut the ring off. */
+.mirror-group :is(.mirror-group__bar, .mirror-group__row):focus-visible {
+  outline-offset: -2px;
+}
+
+.realm-card .mirror-group__more {
+  padding: 0.5rem 1rem;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+/* The mirrors' colours (docs/learning/css-mirror-group.md) go below this line. */

@@ -25,6 +25,8 @@
   --rail-width: 68px;
   /* What the tab bar covers at the bottom of the screen right now: nothing on a wide screen. */
   --bottom-bar: 0px;
+  /* What the header covers at the top of the screen right now. */
+  --top-bar: var(--header-height);
   /* The desktop footer's height. */
   --footer-height: 48px;
   /* How much of the footer is on screen now (Layout sets it as the page scrolls); the rail's menu leaves just that. */
@@ -670,6 +672,10 @@
 
   .app--bars-hidden:not(:has(.app-header :focus-visible, .app-tabbar :focus-visible)) .app-tabbar {
     transform: translateY(100%);
+  }
+
+  .app--bars-hidden:not(:has(.app-header :focus-visible, .app-tabbar :focus-visible)) {
+    --top-bar: 0px;
   }
 
   /* On a short wide screen the rail's menu follows the header up, so no gap opens above the icons. */

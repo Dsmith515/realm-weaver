@@ -1,7 +1,12 @@
 import { Link, useLocation } from 'react-router'
-import { realmListPath } from './realmListAddress'
+import { realmListPath, toggledGroups } from './realmListAddress'
 
-/** A realm page's link to the Realms page: the same tab, filters and page it was opened from. */
+/** A realm page's link to the Realms page: the same tab, filters, page and open mirrors it was opened from. */
 export function BackToRealms({ children }: { children: string }) {
-  return <Link to={realmListPath(useLocation().state)}>{children}</Link>
+  const { state } = useLocation()
+  return (
+    <Link to={realmListPath(state)} state={{ toggledGroups: toggledGroups(state) }}>
+      {children}
+    </Link>
+  )
 }

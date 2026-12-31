@@ -1,9 +1,10 @@
 import { Link } from 'react-router'
+import type { ReactNode } from 'react'
 import type { MapFlags, RealmSummary } from '../api/types'
 import { label } from '../api/types'
 import type { FromRealmList } from './realmListAddress'
 import { CompletedTag, RealmTags } from './RealmTags'
-import { componentsLine, realmTitle, sourceOf } from './realmText'
+import { componentsLine, realmTitle, sourceOf, whatItHolds } from './realmText'
 
 interface RealmCardProps {
   realm: RealmSummary
@@ -12,13 +13,16 @@ interface RealmCardProps {
   gm?: boolean
   /** The list's own address, so the realm's page can link back to it. */
   from: FromRealmList
+  /** The realm's mirrors, folded at the foot of the card. */
+  children?: ReactNode
 }
 
 /**
  * One realm in the Realms list. The name's link is the card's main link, and the CSS stretches it over the whole card
- * (docs/learning/css-realm-card.md). A mirror has a second link, to its original, so the card itself can't be a link.
+ * (docs/learning/css-realm-card.md). Its mirrors have links of their own, so the card itself can't be a link. A mirror
+ * is only a card itself when the viewer can't see its original, so it says what it holds and doesn't name the original.
  */
-export function RealmCard({ realm, flags, holdsMap, gm, from }: RealmCardProps) {
+export function RealmCard({ realm, flags, holdsMap, gm, from, children }: RealmCardProps) {
   return (
     <li className="realm-card">
       <div className="realm-card__top">
@@ -31,15 +35,8 @@ export function RealmCard({ realm, flags, holdsMap, gm, from }: RealmCardProps) 
         <Link className="realm-card__name" to={`/realms/${realm.id}`} state={from}>
           {realmTitle(realm)}
         </Link>
-        {realm.originalRealmId && (
-          <>
-            {' '}
-            <Link className="realm-card__original" to={`/realms/${realm.originalRealmId}`} state={from} title="Open the original realm, woven from this map first">
-              Original realm ↗
-            </Link>
-          </>
-        )}
       </p>
+      {realm.isMirror && whatItHolds(realm) && <p className="realm-card__holds">{whatItHolds(realm)}</p>}
       {realm.components && <p className="realm-card__components">{componentsLine(realm.components)}</p>}
       <div className="realm-card__foot">
         <p className="realm-card__facts">
@@ -58,6 +55,7 @@ export function RealmCard({ realm, flags, holdsMap, gm, from }: RealmCardProps) 
         </p>
         <RealmTags realm={realm} flags={flags} holdsMap={holdsMap} gm={gm} />
       </div>
+      {children}
     </li>
   )
 }

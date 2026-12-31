@@ -30,7 +30,7 @@ describe('App footer and back to top', () => {
   })
 
   it('shows the footer on every page, but leaves it to the landing and About pages on a phone', async () => {
-    fakeApi({ 'GET /api/info': { name: 'Realm Weaver', version: '1.0.0' }, 'GET /api/realms': { items: [], page: 1, pageSize: 25, totalCount: 0, mapFlags: {}, heldMapIds: [] } })
+    fakeApi({ 'GET /api/info': { name: 'Realm Weaver', version: '1.0.0' }, 'GET /api/realms/groups': { items: [], page: 1, pageSize: 25, totalCount: 0, mirrorCount: 0, mapFlags: {}, heldMapIds: [] } })
     renderApp('/realms')
 
     await screen.findByRole('heading', { name: 'Realms' })

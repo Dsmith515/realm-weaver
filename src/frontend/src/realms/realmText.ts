@@ -1,4 +1,5 @@
 import type { RealmObjective, RealmSummary } from '../api/types'
+import { mobTypes } from '../catalog/describe'
 import { label } from '../api/types'
 
 /** A realm goes by its map's name. One too old to have recorded its map goes by its biome and kind. */
@@ -14,6 +15,11 @@ export function realmHeading(realm: RealmSummary): string {
 /** What a realm was woven from, besides its map: "Beginner's Needle · Mossgreen Thread · Beastward Wax". */
 export function componentsLine({ needle, thread, coating }: NonNullable<RealmSummary['components']>): string {
   return [needle.name, thread.name, coating.name].join(' · ')
+}
+
+/** What a mirror changes: its element and monsters, "Fire · Elemental". A player without the map isn't told the monsters. */
+export function whatItHolds({ element, mobTypes: tags }: Pick<RealmSummary, 'element' | 'mobTypes'>): string {
+  return [element !== 'none' && label(element), mobTypes(tags)].filter(Boolean).join(' · ')
 }
 
 /** An area as its tab names it: "Field" or "Floor 2". */

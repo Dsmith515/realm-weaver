@@ -169,7 +169,7 @@ React Router, TanStack Query and **dnd-kit** for drag and drop.
      - The objective list names each objective's event (E4, plus the floor when there are several). Placements can be hidden so the map uses the full width, and quiet buttons look like buttons.
    - **8i. Navigation, roles, brand and the player preview** (ADR 0012; PRs #57–#60, #63 and round 3):
      - A left rail on desktop (icons, or pinned open with labels) and, on phones, a bottom tab bar with sheets, a menu drawer and bars that hide on scroll. On/off settings are switches.
-     - The Player page's Supplies modal. The Realms list has role tabs (GM: All, Quick Weave, Player-made; player: Woven, Assigned, Completed), search and filters (kind, biome, mirrors, map rules), card tags, "Woven by …" and a link from a mirror to its original.
+     - The Player page's Supplies modal. The Realms list has role tabs (GM: All, Quick Weave, Player-made; player: Woven, Assigned, Completed), search and filters (kind, biome, mirrors, map rules), card tags, "Woven by …" and each map's mirrors folded under their original (#159).
      - The realm page: completion icons, a sticky Placements panel (a bottom sheet on phones), paged completion history, each player's attuned needle recorded on their completion (ADR 0008 amended), and a map that stops panning at its edges.
      - Round 3: a read-only Components page for players, as much as the GM shares (nothing, what they've held, or everything), with map rule tags for both roles; rituals suggest settlement structures instead of placing them; Placements tags events that carry an objective (GM only; the maintainer's piece for 8i).
      - A back-to-top button, a footer, short-screen layouts and folding filters.

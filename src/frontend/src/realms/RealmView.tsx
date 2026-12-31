@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
-import { useRealmSvg } from '../api/queries'
-import type { Realm, RealmObjective } from '../api/types'
+import { useRealms, useRealmSvg } from '../api/queries'
+import type { Realm, RealmObjective, RealmSummary } from '../api/types'
 import { BottomSheet } from '../components/BottomSheet'
 import { useMediaQuery } from '../components/useMediaQuery'
 import { MapDetailsModal, type MobSpot } from '../maps/MapDetailsView'
@@ -11,11 +11,11 @@ import { useCompletionDraft } from './completionDraft'
 import { ExportMenu } from './ExportMenu'
 import { KeyPanel } from './KeyPanel'
 import { MapStatus } from './MapStatus'
-import { MirrorBadge } from './MirrorBadge'
+import { MirrorLine } from './MirrorLine'
 import { ObjectivesPanel } from './ObjectivesPanel'
 import { PromptDialog } from './PromptDialog'
 import { RealmMirrors } from './RealmMirrors'
-import { areaLabel, componentsLine, realmHeading, realmTitle } from './realmText'
+import { areaLabel, componentsLine, realmHeading, realmTitle, whatItHolds } from './realmText'
 import { SvgViewer } from './SvgViewer'
 
 type PanelName = 'objectives' | 'key'
@@ -38,7 +38,6 @@ const listNames = { objectives: 'Objectives', key: 'Key', details: 'Map details'
  */
 export function RealmView({ realm }: { realm: Realm }) {
   const { summary, document } = realm
-  const location = useLocation()
   const [areaId, setAreaId] = useState(summary.areas[0]?.id)
   const [highlight, setHighlight] = useState<string>()
   /** Where a list last sent the map. A new object each time, so choosing the same row again goes back there. */
@@ -159,16 +158,9 @@ export function RealmView({ realm }: { realm: Realm }) {
       <p>
         <BackToRealms>← Realms</BackToRealms>
       </p>
-      <h1 className="realm-heading">
-        {realmHeading(summary)}
-        {summary.isMirror && <MirrorBadge />}
-      </h1>
+      <h1 className="realm-heading">{realmHeading(summary)}</h1>
+      {summary.isMirror && <GmMirrorLine mirror={summary} />}
       {summary.components && <p className="realm__components">{componentsLine(summary.components)}</p>}
-      {summary.originalRealmId && (
-        <p className="realm__original">
-          A mirror of <Link to={`/realms/${summary.originalRealmId}`} state={location.state}>the original realm</Link>: same layout, rerolled encounters.
-        </p>
-      )}
       {summary.dangerModifier > 0 && <p className="realm__mismatch">Mismatched components: danger +{summary.dangerModifier}.</p>}
       <div className="actions realm__actions">
         <button ref={buttons.details} type="button" aria-haspopup="dialog" onClick={() => openDetails()}>
@@ -272,5 +264,27 @@ function BackChip({ to, from, onBack }: { to: string; from: Destination; onBack:
       <span aria-hidden="true">‹</span>
       <span className="back-chip__to">Back to {to}</span> <small>{from.name}</small>
     </button>
+  )
+}
+
+/** What a mirror holds, and what its original held. The original is a realm of the same map, so the flat list finds it. */
+function GmMirrorLine({ mirror }: { mirror: RealmSummary }) {
+  // Carried along, so the original's page still links back to the list this realm was opened from.
+  const { state } = useLocation()
+  const id = mirror.originalRealmId
+  const original = useRealms({ mapId: mirror.mapComponentId, mirror: false, pageSize: 100 }, !!id).data?.items.find((r) => r.id === id)
+  const held = original && whatItHolds(original)
+  return (
+    <MirrorLine holds={whatItHolds(mirror)}>
+      {id && (
+        <>
+          Same map as{' '}
+          <Link to={`/realms/${id}`} state={state}>
+            the original
+          </Link>
+          {held && ` (${held})`}
+        </>
+      )}
+    </MirrorLine>
   )
 }
