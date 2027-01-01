@@ -6,7 +6,7 @@ import { label } from '../api/types'
 import { usePlayerSelection } from '../player/playerContext'
 import { AreaTabs } from './AreaTabs'
 import { BackToRealms } from './BackToRealms'
-import { MirrorBadge } from './MirrorBadge'
+import { MirrorLine } from './MirrorLine'
 import { MapStatus } from './MapStatus'
 import { SvgViewer } from './SvgViewer'
 
@@ -43,8 +43,8 @@ function BriefingView({ briefing, hasPlayer }: { briefing: Briefing; hasPlayer: 
       </p>
       <h1 className="realm-heading">
         {b.mapName ?? `${label(b.biome)} ${label(b.kind).toLowerCase()}`}
-        {b.isMirror && <MirrorBadge />}
       </h1>
+      {b.isMirror && <MirrorLine holds={b.element === 'none' ? '' : label(b.element)} />}
       {b.wovenFrom.length > 0 && <p>{b.wovenFrom.join(' · ')}</p>}
       <dl className="facts">
         <dt>Realm kind</dt>

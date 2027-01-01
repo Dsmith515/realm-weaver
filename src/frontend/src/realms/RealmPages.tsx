@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { errorMessage } from '../api/client'
-import { useRealm, useRealms, type RealmRule, type RealmScope } from '../api/queries'
+import { useRealm, useRealmGroups, type RealmRule, type RealmScope } from '../api/queries'
 import type { Biome, RealmKind } from '../api/types'
 import { biomes, label, realmKinds } from '../api/types'
 import { FilterBar } from '../components/FilterBar'
@@ -13,7 +13,8 @@ import { BackToRealms } from './BackToRealms'
 import { RealmCard } from './RealmCard'
 import { RealmBriefing } from './RealmBriefing'
 import { RealmView } from './RealmView'
-import { readRealmList, writeRealmList, type RealmListFilters, type RealmListView } from './realmListAddress'
+import { RealmMirrorGroup } from './RealmMirrorGroup'
+import { readRealmList, toggledGroups, writeRealmList, type RealmListFilters, type RealmListView } from './realmListAddress'
 
 const realmsPageSize = 25
 
@@ -50,12 +51,20 @@ export function RealmsPage() {
   const visit = (location.state as { visit?: string } | null)?.visit ?? location.key
   // Replaces the address instead of adding to the history, so Back leaves the list in one press.
   const show = (next: RealmListView) => setParams(writeRealmList(next, scopes), { replace: true, state: { visit } })
+  // A group of mirrors starts folded, unless only its mirrors match: folded, it would hide what was searched for. The
+  // ones toggled by hand are kept in the history entry, so Back from a mirror finds its list open, at the same place.
+  const toggled = toggledGroups(location.state)
+  const toggle = (id: string) =>
+    setParams(params, { replace: true, state: { visit, toggledGroups: toggled.includes(id) ? toggled.filter((t) => t !== id) : [...toggled, id] } })
+  const from = { realmList: location.search, toggledGroups: toggled }
   // Another tab or filter shows another list, which starts at page 1.
   const filter = (change: RealmListFilters) => show({ ...view, ...change, page: 1 })
 
   const query = { scope, playerId: gm ? undefined : playerId, ...filters, q: filters.q?.trim() || undefined }
-  const realms = useRealms({ ...query, page, pageSize: realmsPageSize }, gm || !!playerId)
-  const result = realms.data
+  const hasViewer = gm || !!playerId
+  const realms = useRealmGroups({ ...query, page, pageSize: realmsPageSize }, hasViewer)
+  // With no player chosen, the query is the GM's Player-made one, which may be cached. Not asking doesn't hide that.
+  const result = hasViewer ? realms.data : undefined
   const held = new Set(result?.heldMapIds)
   const filtered = Object.values(filters).some((v) => v !== undefined)
 
@@ -136,22 +145,32 @@ export function RealmsPage() {
           </p>
         ))}
       <ul ref={list} className="realm-cards">
-        {result?.items.map((realm) => (
+        {result?.items.map((group) => (
           <RealmCard
-            key={realm.id}
-            realm={realm}
-            flags={result.mapFlags[realm.mapComponentId]}
-            holdsMap={!gm && held.has(realm.mapComponentId)}
+            key={group.realm.id}
+            realm={group.realm}
+            flags={result.mapFlags[group.realm.mapComponentId]}
+            holdsMap={!gm && held.has(group.realm.mapComponentId)}
             gm={gm}
-            from={{ realmList: location.search }}
-          />
+            from={from}
+          >
+            {group.matchingMirrorCount > 0 && (
+              <RealmMirrorGroup group={group} open={group.matches === toggled.includes(group.realm.id)} onToggle={() => toggle(group.realm.id)} from={from} />
+            )}
+          </RealmCard>
         ))}
       </ul>
       {result && result.totalCount > 0 && (
-        <Pager page={result.page} pageSize={result.pageSize} totalCount={result.totalCount} noun="realms" onPage={(next) => show({ ...view, page: next })} />
+        <Pager page={result.page} pageSize={result.pageSize} totalCount={result.totalCount} noun={counted(result)} onPage={(next) => show({ ...view, page: next })} />
       )}
     </section>
   )
+}
+
+/** After the pager's count: "realms, with 13 mirrors". */
+function counted({ totalCount, mirrorCount }: { totalCount: number; mirrorCount: number }) {
+  const realms = totalCount === 1 ? 'realm' : 'realms'
+  return mirrorCount === 0 ? realms : `${realms}, with ${mirrorCount} ${mirrorCount === 1 ? 'mirror' : 'mirrors'}`
 }
 
 /** The GM sees the whole realm; a player gets a briefing without the map's secrets (Milestone 8i, ADR 0012). */

@@ -1,6 +1,6 @@
 # Your piece: the realm card's CSS
 
-> **Status:** built (2026-12-15). The CSS is at the end of `src/frontend/src/pages.css`, and the markup is in `src/frontend/src/realms/RealmCard.tsx`.
+> **Status:** built (2026-12-15). The CSS is at the end of `src/frontend/src/pages.css`, and the markup is in `src/frontend/src/realms/RealmCard.tsx`. Since then the *Original realm* link has gone: mirrors now fold under their original ([`css-mirror-group.md`](css-mirror-group.md)).
 
 You'll style the new realm cards: two columns, a quieter layout, and a card that opens its realm wherever you click. It's all CSS, in `src/frontend/src/pages.css`. **The look is yours:** type what's here, see it work, then change what you like. The plan is in [`realms-list-plan.md`](../design/realms-list-plan.md).
 

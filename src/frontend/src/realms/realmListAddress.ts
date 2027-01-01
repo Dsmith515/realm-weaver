@@ -45,6 +45,14 @@ export function writeRealmList(view: RealmListView, tabs: readonly RealmScope[])
 /** What a link to a realm carries along, so that page's "← Realms" link can return to the list it was opened from. */
 export interface FromRealmList {
   realmList: string
+  /** The groups of mirrors opened or closed by hand on that list. */
+  toggledGroups?: readonly string[]
+}
+
+/** The groups toggled on the list this history entry shows, or was opened from. */
+export function toggledGroups(state: unknown): readonly string[] {
+  const ids = (state as Partial<FromRealmList> | null)?.toggledGroups
+  return Array.isArray(ids) ? ids : []
 }
 
 /** The Realms page's address, with the list a realm was opened from when there was one. */

@@ -17,6 +17,7 @@ Each technology gets a page here, written in the PR that introduces it. Every pa
 | CSS theme tokens | [`css-theme-tokens.md`](css-theme-tokens.md) | UI-1 | The realm-name, Completed, rarity and kind tokens |
 | React components and props | [`react-rarity-dot.md`](react-rarity-dot.md) | UI-1 | The rarity dot, and kind edges on player cards |
 | CSS layout and the whole-card link | [`css-realm-card.md`](css-realm-card.md) | Realms list | The realm card's CSS |
+| Sticky bars and state in CSS | [`css-mirror-group.md`](css-mirror-group.md) | Mirrors with their original | The mirrors' gold bar and edge |
 | Seeded word lists | [`realm-names.md`](realm-names.md) | Realms list | The realm name lists |
 | GitHub Actions and delivery | [`github-actions.md`](github-actions.md) | D3 | The `promote-demo` job |
 | Load testing with k6 | [`k6.md`](k6.md) | Load-test gate | The Quick Weave and burst scenarios |

@@ -191,13 +191,13 @@ public class DemoLimitsTests(DemoApiFactory factory)
         await using var app = factory.With(("DemoMode:MaxRealmSize", "20"));
         using var visitor = DemoApiFactory.CreateVisitor(app);
         var player = (await StatusAsync(visitor)).PlayerId!.Value;
-        foreach (var componentId in new[] { WheatgoldThread, BeastwardWax })
+        foreach (var componentId in new[] { WheatgoldThread, BrigandsPitch })
         {
             var grant = await visitor.PostJsonAsync($"/api/components/{componentId}/assign", new AssignComponentInput(player, 3));
             Assert.Equal(HttpStatusCode.OK, grant.StatusCode);
         }
 
-        var selection = new RitualSelection(player, BeginnerNeedle, WheatgoldThread, BeastwardWax);
+        var selection = new RitualSelection(player, BeginnerNeedle, WheatgoldThread, BrigandsPitch);
         var key = $"capped-{Guid.NewGuid()}";
 
         var first = await PerformOkAsync(visitor, selection, key);

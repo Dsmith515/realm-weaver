@@ -27,6 +27,7 @@ export type RealmSummary = Schemas['RealmSummaryDto']
 /** A player's attuned needle as it was when they completed an objective. */
 export type AttunedNeedle = Schemas['AttunedNeedleDto']
 export type RealmListPage = Schemas['RealmListPage']
+export type RealmGroup = Schemas['RealmGroupDto']
 export type MapFlags = Schemas['MapFlags']
 export type Realm = Schemas['RealmDto']
 export type RealmArea = Schemas['RealmArea']
