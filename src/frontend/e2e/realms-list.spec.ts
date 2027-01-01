@@ -123,6 +123,34 @@ for (const { name, ...viewport } of sizes) {
       expect(await hiddenStops(page, 'Shift+Tab', 20)).toEqual([])
     })
 
+    test('room is kept for the pager however many lines it takes, and a bar opened above it stays clear', async ({ page }) => {
+      await longRealmsList(page)
+      // At the top of the page, where a phone's tab bar shows too.
+      const room = () =>
+        page.evaluate(() => {
+          const covered = window.innerHeight - document.querySelector('.pager')!.getBoundingClientRect().top
+          return parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) - covered
+        })
+      await expect.poll(room).toBeGreaterThanOrEqual(0)
+
+      // Folded, the bar is one line, just above the pager. Opening it adds the original's name, which can wrap.
+      const gap = () =>
+        page.evaluate(() => document.querySelector('.pager')!.getBoundingClientRect().top - document.querySelector('.mirror-group__bar')!.getBoundingClientRect().bottom)
+      await mirrorsBar(page).focus()
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await page.evaluate((by) => window.scrollBy(0, by), -(await gap()) + 1)
+      await page.keyboard.press('Enter')
+      await expect(page.locator('.mirror-group__row')).toHaveCount(mirrorCount)
+      await expect.poll(gap).toBeGreaterThanOrEqual(0)
+    })
+
+    test('the stuck bars don’t slide with reduced motion', async ({ page }) => {
+      await longRealmsList(page)
+      for (const bar of ['.app-header', '.pager', '.mirror-group__bar']) {
+        expect(await page.locator(bar).first().evaluate((el) => getComputedStyle(el).transitionDuration), bar).toBe('0s')
+      }
+    })
+
     test('the mirrors’ bar stays on screen while they scroll, and closing it there keeps its place', async ({ page }) => {
       await longRealmsList(page)
       await mirrorsBar(page).click()

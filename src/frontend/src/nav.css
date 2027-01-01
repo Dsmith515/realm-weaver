@@ -11,13 +11,14 @@
   --tabbar-height: 60px;
   /* The least height of a pager stuck to the bottom of the screen (pages.css). */
   --pager-height: 3.5rem;
-  /* The most the stuck pager and the phone's tab bar can cover, plus a little space. */
-  --covered-bottom: calc(var(--pager-height) + 0.75rem);
+  /* The most the stuck pager and the phone's tab bar can cover, plus a little space. Pager.tsx measures the pager as
+     --pager-covers, because its text can wrap. */
+  --covered-bottom: calc(var(--pager-covers, var(--pager-height)) + 0.75rem);
 }
 
 @media (max-width: 767px) {
   :root {
-    --covered-bottom: calc(var(--pager-height) + var(--tabbar-height) + env(safe-area-inset-bottom) + 0.75rem);
+    --covered-bottom: calc(var(--pager-covers, var(--pager-height)) + var(--tabbar-height) + env(safe-area-inset-bottom) + 0.75rem);
   }
 }
 
@@ -840,7 +841,8 @@
   .app-sheet__body,
   .nav-item__caret,
   .back-to-top,
-  .pager,
+  .page-flow .pager,
+  .mirror-group__bar,
   .nav-menu--rail .nav-item__label {
     transition: none;
   }

@@ -358,6 +358,19 @@ describe('Realm pages', () => {
       expect(await screen.findByRole('link', { name: 'the original' })).toHaveAttribute('href', '/realms/realm-1')
     })
 
+    it('says what the original holds, however many realms its map has', async () => {
+      const original = { ...summary, element: 'water' as const, mobTypes: ['undead'] }
+      const api = fakeApi({
+        ...routes(),
+        'GET /api/realms': { items: [], page: 1, pageSize: 100, totalCount: 101, mapFlags: {}, heldMapIds: [] },
+        'GET /api/realms/:id': (call: ApiCall) => ({ ...realm, summary: call.path.endsWith('/realm-1') ? original : mirror }),
+      })
+      renderApp('/realms/realm-2')
+
+      await waitFor(() => expect(screen.getByText('Mirror').closest('p')).toHaveTextContent('Same map as the original (Water · Undead)'))
+      expect(api.callsTo('GET', '/api/realms/realm-1')).toHaveLength(1)
+    })
+
     it('sends search and filters to the API and starts again at page 1', async () => {
       const api = fakeApi({
         ...routes(),
@@ -485,7 +498,7 @@ describe('Realm pages', () => {
       fakeApi(withGroups({ ...group, matchingMirrorCount: 0, mirrors: [] }, { ...onlyMirrors, realm: { ...original, id: 'realm-9' }, mirrorCount: 51, matchingMirrorCount: 51 }))
       renderApp('/realms')
 
-      expect(await screen.findByText('These are the newest 1. Search to find the others.')).toBeInTheDocument()
+      expect(await screen.findByText('These are the newest 1. Search to narrow them down.')).toBeInTheDocument()
       expect(screen.getAllByRole('button', { name: /mirrors/ })).toHaveLength(1)
     })
 
@@ -501,6 +514,20 @@ describe('Realm pages', () => {
 
       await user.selectOptions(screen.getByRole('combobox', { name: 'Biome' }), 'forest')
       expect(await screen.findByRole('button', { name: '2 mirrors of Trailing Warren' })).toHaveAttribute('aria-expanded', 'false')
+    })
+
+    it('never shows the GM’s list in a player’s view with no player chosen', async () => {
+      fakeApi({ ...withGroups(group), 'GET /api/players': [] })
+      const user = userEvent.setup()
+      renderApp('/realms')
+
+      await user.click(await screen.findByRole('tab', { name: 'Player-made' }))
+      await screen.findByRole('link', { name: 'Trailing Warren' })
+      await user.click(within(screen.getByRole('group', { name: 'Viewing as' })).getByRole('button', { name: 'Player' }))
+
+      expect(await screen.findByText('Choose a player in the header.')).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Trailing Warren' })).not.toBeInTheDocument()
+      expect(screen.queryByText(/^Page 1 of/)).not.toBeInTheDocument()
     })
 
     it('never shows one player’s list while another’s loads', async () => {

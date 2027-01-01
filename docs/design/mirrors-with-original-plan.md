@@ -10,7 +10,7 @@
 | Where mirrors go | Inside their original's card, folded into one bar. Looking at them is a choice. |
 | Colour | The Mirror tag's colour (`--warn`) on the bar, and as an edge down the open list. No tag on each row. |
 | A mirror's row | What changed: element and monsters, then threat, then its components line. |
-| Finding your way | The bar sticks while an open list scrolls, and names the original. Closing keeps the bar where it was tapped. |
+| Finding your way | The bar sticks while an open list scrolls, and names the original. Closing keeps the bar where it was tapped, unless the page is then too short to scroll that far ([why](#codexs-review-of-the-page-reconciled-2026-12-31)). |
 | Order and pages | A group sits where its newest weave puts it. A page holds 25 groups. Sort options may come later. |
 | A search or filter that matches only a mirror | The original still shows, with just the matching mirrors, opened. |
 | A player's list | Grouped only when both realms are in that tab. Otherwise the mirror gets its own card. |
@@ -32,7 +32,7 @@ A map can have several realms that aren't mirrors: Quick Weave reopens the first
 1. **Element and monsters on the summary.** `RealmSummaryDto` gains `Element` and `MobTypes`. Both are in the stored document (`request.element`, `request.mobTags`), but the list deliberately doesn't load documents, so they become columns on `realms.realms`, set in `SaveAsync`. The migration fills existing rows with one `UPDATE` from the jsonb document, so no database reset is needed. The columns also prepare #133's element filter, which isn't part of this.
 2. **`GET /api/realms/groups`**, with the same parameters as `GET /api/realms`. Each item has the realm, whether it matches, its visible and matching mirror counts, and its newest 50 matching mirrors. `totalCount` counts groups, and `mirrorCount` the matching mirrors inside them, across all pages. Map flags and held maps come back as today.
    - The flat list stays as it is: the realm page's *Mirrors* dialog uses it, and it answers a different question.
-   - The mirrors come in the same response, so opening a group is instant and *Mirrors only* doesn't send 25 more requests. Past 50, a last line says these are the newest 50 and that searching finds the rest, as the *Mirrors* dialog does past 100.
+   - The mirrors come in the same response, so opening a group is instant and *Mirrors only* doesn't send 25 more requests. Past 50, a last line says these are the newest 50 and to search to narrow them down.
    - A fixed number of queries, whatever the page holds. Grouping, counting and paging happen in the database.
    - **For a player:** `MobTypes` is empty unless they hold the map, and `OriginalRealmId` is null unless the original is visible.
    - It gets its own entry in `DemoRules` (`Open`, like `ListRealms`).
@@ -81,3 +81,15 @@ Codex reviewed `7623b30`. All ten findings hold, some with a lighter fix than pr
 Codex preferred keeping the oldest visible original and the separate endpoint. Both stay.
 
 **Found while checking 10, not part of this work:** ADR 0015 says a demo visitor's items are readable only through their own session. The realm list (`playerId`, `scope=assigned`), the briefing and the GM's roster all say whether any player holds a map. The roster needs that to hand out maps, so the ADR probably needs an amendment ("holding a map is shared") more than the code needs a change. The maintainer accepted the exposure for the demo; an issue tracks the amendment.
+
+## Codex's review of the page, reconciled (2026-12-31)
+Codex reviewed `dfad2a5` (#165). All six findings hold.
+
+| # | Finding | Result |
+|---|---|---|
+| 1 | The GM's cached list shows in Player view while no player is chosen | **Fixed.** The code on `main` had it too. |
+| 2 | Closing the last group moves its bar down | **Accepted by the maintainer.** The page gets too short to hold the bar's place. The bar stays on screen, and the only cure is a large blank space under the list. |
+| 3 | A pager that wraps covers the row with keyboard focus | **Fixed.** The pager is measured, and a bar opened just above it scrolls clear. |
+| 4 | Search can't single out every mirror past the newest 50 | **Reworded**: the line no longer promises it. Mirrors with the same components hold the same encounters, so only repeat runs are out of reach. #133's player filter would tell most of them apart. |
+| 5 | The original's contents go missing after 100 realms on a map | **Fixed.** It's looked up by its id. |
+| 6 | The mirrors' bar slides with reduced motion on | **Fixed**, and for the pager, which did the same. |

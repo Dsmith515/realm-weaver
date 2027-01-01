@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
-import { useRealms, useRealmSvg } from '../api/queries'
+import { useRealm, useRealmSvg } from '../api/queries'
 import type { Realm, RealmObjective, RealmSummary } from '../api/types'
 import { BottomSheet } from '../components/BottomSheet'
 import { useMediaQuery } from '../components/useMediaQuery'
@@ -267,24 +267,24 @@ function BackChip({ to, from, onBack }: { to: string; from: Destination; onBack:
   )
 }
 
-/** What a mirror holds, and what its original held. The original is a realm of the same map, so the flat list finds it. */
+/** What a mirror holds, and what its original held. */
 function GmMirrorLine({ mirror }: { mirror: RealmSummary }) {
+  return <MirrorLine holds={whatItHolds(mirror)}>{mirror.originalRealmId && <SameMapAs id={mirror.originalRealmId} />}</MirrorLine>
+}
+
+/** Asks for the original by its id: a map can have any number of realms, so a page of them may not reach it. */
+function SameMapAs({ id }: { id: string }) {
   // Carried along, so the original's page still links back to the list this realm was opened from.
   const { state } = useLocation()
-  const id = mirror.originalRealmId
-  const original = useRealms({ mapId: mirror.mapComponentId, mirror: false, pageSize: 100 }, !!id).data?.items.find((r) => r.id === id)
-  const held = original && whatItHolds(original)
+  const original = useRealm(id).data
+  const held = original && whatItHolds(original.summary)
   return (
-    <MirrorLine holds={whatItHolds(mirror)}>
-      {id && (
-        <>
-          Same map as{' '}
-          <Link to={`/realms/${id}`} state={state}>
-            the original
-          </Link>
-          {held && ` (${held})`}
-        </>
-      )}
-    </MirrorLine>
+    <>
+      Same map as{' '}
+      <Link to={`/realms/${id}`} state={state}>
+        the original
+      </Link>
+      {held && ` (${held})`}
+    </>
   )
 }

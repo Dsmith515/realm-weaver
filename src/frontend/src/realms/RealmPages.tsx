@@ -61,8 +61,10 @@ export function RealmsPage() {
   const filter = (change: RealmListFilters) => show({ ...view, ...change, page: 1 })
 
   const query = { scope, playerId: gm ? undefined : playerId, ...filters, q: filters.q?.trim() || undefined }
-  const realms = useRealmGroups({ ...query, page, pageSize: realmsPageSize }, gm || !!playerId)
-  const result = realms.data
+  const hasViewer = gm || !!playerId
+  const realms = useRealmGroups({ ...query, page, pageSize: realmsPageSize }, hasViewer)
+  // With no player chosen, the query is the GM's Player-made one, which may be cached. Not asking doesn't hide that.
+  const result = hasViewer ? realms.data : undefined
   const held = new Set(result?.heldMapIds)
   const filtered = Object.values(filters).some((v) => v !== undefined)
 

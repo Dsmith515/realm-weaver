@@ -57,7 +57,7 @@ export function RealmMirrorGroup({ group, open, onToggle, from }: RealmMirrorGro
               <MirrorRow key={mirror.id} mirror={mirror} from={from} />
             ))}
           </ul>
-          {matching > mirrors.length && <p className="mirror-group__more">These are the newest {mirrors.length}. Search to find the others.</p>}
+          {matching > mirrors.length && <p className="mirror-group__more">These are the newest {mirrors.length}. Search to narrow them down.</p>}
         </>
       )}
     </div>
@@ -100,6 +100,8 @@ function useHeldPlace(bar: React.RefObject<HTMLElement | null>, open: boolean) {
     const moved = bar.current.getBoundingClientRect().top - Math.max(pressedAt.current, header)
     pressedAt.current = undefined
     if (Math.abs(moved) > 1) window.scrollBy(0, moved)
+    // Open, the bar also names the original, so its text can wrap and grow down behind the pager.
+    if (open) bar.current.scrollIntoView?.({ block: 'nearest' })
   }, [bar, open])
   return () => {
     pressedAt.current = bar.current?.getBoundingClientRect().top

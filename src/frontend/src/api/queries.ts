@@ -290,11 +290,10 @@ export function usePlayerCatalog(playerId: string | undefined, filter: PlayerCat
 }
 
 /** Realms one by one, newest first: for example every mirror of a map. */
-export function useRealms(filter: RealmFilter, enabled = true) {
+export function useRealms(filter: RealmFilter) {
   return useQuery({
     queryKey: keys.realms(filter),
     queryFn: () => unwrap(api.GET('/api/realms', { params: { query: clean(filter) } })),
-    enabled,
   })
 }
 
