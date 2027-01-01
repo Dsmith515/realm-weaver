@@ -161,16 +161,10 @@ export function RealmsPage() {
         ))}
       </ul>
       {result && result.totalCount > 0 && (
-        <Pager page={result.page} pageSize={result.pageSize} totalCount={result.totalCount} noun={counted(result)} onPage={(next) => show({ ...view, page: next })} />
+        <Pager page={result.page} pageSize={result.pageSize} totalCount={result.totalCount} noun={result.totalCount === 1 ? 'realm' : 'realms'} onPage={(next) => show({ ...view, page: next })} />
       )}
     </section>
   )
-}
-
-/** After the pager's count: "realms, with 13 mirrors". */
-function counted({ totalCount, mirrorCount }: { totalCount: number; mirrorCount: number }) {
-  const realms = totalCount === 1 ? 'realm' : 'realms'
-  return mirrorCount === 0 ? realms : `${realms}, with ${mirrorCount} ${mirrorCount === 1 ? 'mirror' : 'mirrors'}`
 }
 
 /** The GM sees the whole realm; a player gets a briefing without the map's secrets (Milestone 8i, ADR 0012). */

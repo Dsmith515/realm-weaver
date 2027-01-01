@@ -464,7 +464,7 @@ describe('Realm pages', () => {
       const bar = await screen.findByRole('button', { name: '2 mirrors of Trailing Warren' })
       expect(bar).toHaveAttribute('aria-expanded', 'false')
       expect(screen.queryByRole('list', { name: 'Mirrors of Trailing Warren' })).not.toBeInTheDocument()
-      expect(screen.getByText('Page 1 of 1 · 1 realm, with 2 mirrors')).toBeInTheDocument()
+      expect(screen.getByText('Page 1 of 1 · 1 realm')).toBeInTheDocument()
 
       bar.focus()
       await user.keyboard('{Enter}')
