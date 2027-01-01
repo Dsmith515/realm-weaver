@@ -46,7 +46,7 @@ A map can have several realms that aren't mirrors: Quick Weave reopens the first
 4. The card can't clip its overflow, because that would cut off the tags' tooltips. The bar and list round their own corners.
 5. **A mirror on its own card** keeps the Mirror tag and gains the element and monsters line (the element alone for a player without the map). For a player, the *Original realm* link goes: it points at a realm that isn't in their list. The GM never sees that card unless the map has no original.
 6. **Realm page header:** `MirrorBadge` becomes the mirror line from the mockup. The player's briefing says *Mirror* and its element, without the original.
-7. The pager counts cards, then the mirrors inside them: "1–25 of 61 realms, with 13 mirrors".
+7. The pager counts cards only: "Page 1 of 3 · 61 realms". Each card's bar says how many mirrors it has.
 8. **Switching player or a player's tab** never shows the last one's list while the next loads. Today's hook keeps the previous page unconditionally; it will only do so for the same viewer.
 
 ## Tests
@@ -75,7 +75,7 @@ Codex reviewed `7623b30`. All ten findings hold, some with a lighter fix than pr
 | 6, 7 | Loading past 20, and Back to a row past 20 | **Removed instead.** Up to 50 mirrors come with the group, and there is no loading more. |
 | 7 | *← Realms* forgets the open groups | **Accepted.** The link carries them too. |
 | 8 | Accessible names | **Accepted**, and fixed in the mockup. |
-| 9 | The pager calls groups realms | **Accepted.** It adds the mirrors: "1–25 of 61 realms, with 13 mirrors", as in the mockup. |
+| 9 | The pager calls groups realms | **Accepted, then dropped.** It added the mirrors ("61 realms, with 13 mirrors"). After seeing it on staging the maintainer found that unnecessary, as the pager pages through cards and each card's bar gives its own count. |
 | 10 | A demo rule for the new endpoint | **Accepted.** `Open`, like the flat list. |
 
 Codex preferred keeping the oldest visible original and the separate endpoint. Both stay.
